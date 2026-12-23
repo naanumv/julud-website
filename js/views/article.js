@@ -2,7 +2,7 @@
 // related articles and comments.
 import { app, avatar, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session, nameOf } from '../app.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
-import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, $ } from '../ui.js';
+import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, leadSummary, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { card } from './cards.js';
@@ -35,7 +35,7 @@ export async function articleView(main, { slug }) {
         <nav class="crumbs" aria-label="${esc(t('breadcrumb'))}"><a href="${url('/')}">${esc(t('home'))}</a>${icon('chevron', 'flip')}${s ? sectionChip(s) : ''}</nav>
         ${post.is_breaking ? `<span class="badge-live">${esc(t('breaking'))}</span>` : ''}
         <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
-        ${post.excerpt ? `<p class="dek">${esc(post.excerpt)}</p>` : ''}
+        ${leadSummary(post.excerpt, post.body_text) ? `<p class="dek">${esc(leadSummary(post.excerpt, post.body_text))}</p>` : ''}
         <div class="byline">
           ${avatar(post.author)}
           <div>
