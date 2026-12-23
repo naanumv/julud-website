@@ -34,6 +34,8 @@ It is built to be inclusive: every page works fully with screen readers and keyb
 - **Comments**: approve, hide or delete.
 - **Site settings**: name, tagline and about text in both languages, contact email, social links, default language.
 
+**Telegram channel**: when an article goes live, the site posts its picture, title, summary and link to the owner's Telegram channel, once. Scheduled articles are posted within 15 minutes of their time. The owner can switch this off in Site settings.
+
 **For Google and sharing**: clean article links, page titles and descriptions, share previews (Open Graph), article details for Google (structured data), a sitemap, an RSS feed and robots.txt, all kept up to date automatically.
 
 **Staying signed in**: after signing in, a person stays signed in on that device until they press Sign out.
@@ -62,7 +64,8 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
 2. In **Site configuration > Environment variables**, add:
    - `SUPABASE_URL`: the Project URL
    - `SUPABASE_ANON_KEY`: the publishable key
-   - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only by the owner's People tool on the server)
+   - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only on the server, by the owner's People tool and the Telegram poster)
+   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID` (optional): the bot's token from @BotFather and the channel's @name or number. Add the bot to the channel as an admin that can post. Without these two, nothing is sent to Telegram.
 3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.
 4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
 
@@ -84,7 +87,7 @@ js/studio/               Studio (overview, writer, editor, owner tools)
 js/store/supabase.js     live data
 js/store/demo.js         preview data (with demo-data.js)
 netlify/edge-functions/  share previews and Google details, sitemap, RSS, robots.txt
-netlify/functions/       owner-only account tool (/api/users)
+netlify/functions/       owner-only account tool (/api/users), Telegram posting (/api/telegram and a 15-minute check for scheduled articles)
 supabase/schema.sql      tables, security rules, storage and starter sections
 ```
 

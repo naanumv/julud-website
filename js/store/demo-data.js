@@ -178,7 +178,7 @@ function words(html) { return html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(
 export function sampleData() {
   return {
     settings: {
-      id: 1, site_name: 'Juloodh', default_lang: 'en', contact_email: 'hello@example.com',
+      id: 1, site_name: 'Juloodh', default_lang: 'en', telegram_on: true, logo_url: null, contact_email: 'hello@example.com',
       tagline_en: 'Thoughts, knowledge and news from the islands',
       tagline_dv: 'ރަށްތަކުން ފިކުރާއި، މަޢުލޫމާތާއި، ޚަބަރު',
       about_en: 'A personal space where Muhammad Juloodh writes about the environment, faith, ethics, everyday knowledge and the news that matters.',

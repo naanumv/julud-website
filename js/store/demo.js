@@ -170,6 +170,8 @@ export const store = {
     save();
   },
 
+  async announce() { /* Telegram posting runs only on the live site. */ },
+
   async trackView(id) {
     const p = db.posts.find(x => x.id === id && isLive(x));
     if (!p) return;

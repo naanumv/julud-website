@@ -45,6 +45,7 @@ create table if not exists public.site_settings (
   updated_at   timestamptz not null default now()
 );
 alter table public.site_settings add column if not exists logo_url text;
+alter table public.site_settings add column if not exists telegram_on boolean not null default true;
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
 
 -- Sections (categories). Each gets an automatic layout on the site.
@@ -104,6 +105,8 @@ create table if not exists public.posts (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+-- When the article was posted to the Telegram channel (set only by the site's server).
+alter table public.posts add column if not exists telegram_sent_at timestamptz;
 create index if not exists posts_public_idx on public.posts (status, published_at desc);
 create index if not exists posts_section_idx on public.posts (section_id);
 create index if not exists posts_author_idx on public.posts (author_id);
@@ -199,13 +202,17 @@ create trigger settings_touch before update on public.site_settings
   for each row execute function public.touch_updated_at();
 
 -- Views and likes can only change through the counter functions below,
--- never by editing a post directly.
+-- never by editing a post directly. The Telegram mark is set only by the
+-- site's server (secret key), so no one can block or repeat a channel post.
 create or replace function public.protect_counters() returns trigger
 language plpgsql as $$
 begin
   if coalesce(current_setting('app.counter', true), '') <> 'on' then
     new.views := old.views;
     new.likes := old.likes;
+  end if;
+  if coalesce(auth.role(), '') <> 'service_role' then
+    new.telegram_sent_at := old.telegram_sent_at;
   end if;
   return new;
 end;

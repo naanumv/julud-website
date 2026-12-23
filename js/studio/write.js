@@ -246,6 +246,7 @@ export async function writeView(box, id) {
     const wasLive = isLiveNow();
     try { await save({ quiet: true, extra }); } catch { return; }
     local.set('last-section', d.section_id);
+    if (extra.status === 'published' && !later) app.store.announce(post.id);
     const link = shareUrl('/article/' + post.slug);
     const headline = extra.status === 'review' ? t('sent_for_review') : later ? t('scheduled_done', { time: fmtDate(new Date(form.elements.at.value).toISOString(), true) }) : wasLive ? t('updated_done') : t('published_done');
     celebrate();

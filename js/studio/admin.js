@@ -349,6 +349,10 @@ export async function siteView(box) {
       <label class="opt"><input type="radio" name="default_lang" value="en" ${s.default_lang !== 'dv' ? 'checked' : ''}><span>English</span></label>
       <label class="opt"><input type="radio" name="default_lang" value="dv" ${s.default_lang === 'dv' ? 'checked' : ''}><span lang="dv">ދިވެހި</span></label>
     </fieldset>
+    <fieldset class="opts"><legend>${esc(t('telegram_channel'))}</legend>
+      <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
+      <p class="hint">${esc(t('telegram_hint'))}</p>
+    </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
       <div class="two">${SOCIAL.map(k => `<label class="field"><span>${k === 'x' ? 'X' : k[0].toUpperCase() + k.slice(1)}</span><input name="soc_${k}" type="url" value="${esc(soc[k] || '')}" placeholder="https://" dir="ltr"></label>`).join('')}</div>
@@ -388,7 +392,7 @@ export async function siteView(box) {
       await app.store.saveSettings({
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
         about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(),
-        default_lang: form.elements.default_lang.value, social,
+        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked,
       });
       await refresh();
       toast(t('settings_saved'));

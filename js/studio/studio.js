@@ -184,7 +184,11 @@ async function postsView(box, _id, query) {
         toast(t('post_deleted'));
       }
       if (act === 'unpublish') { await app.store.savePost({ id, status: 'draft' }); toast(t('post_unpublished')); }
-      if (act === 'publish') { await app.store.savePost({ id, status: 'published', published_at: new Date().toISOString() }); toast(t('post_published')); }
+      if (act === 'publish') {
+        await app.store.savePost({ id, status: 'published', published_at: new Date().toISOString() });
+        app.store.announce(id);
+        toast(t('post_published'));
+      }
       await load();
     } catch { toast(t('something_wrong'), 'error'); }
   });
