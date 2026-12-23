@@ -1,4 +1,6 @@
-// Posts a newly published article to the owner's Telegram channel, once.
+// Posts a newly published article to the owner's Telegram channel, once:
+// the cover photo first (when there is one), the title, summary and link,
+// and a "Read the article" button that opens it.
 // Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID on Netlify; without them,
 // or with the switch off in Site settings, it does nothing.
 import { keyHeaders } from './db.js';
@@ -28,6 +30,8 @@ export async function tg(method, payload) {
 }
 const telegram = async (method, payload) => !!(await tg(method, payload));
 
+const READ_BUTTON = ['Read the article', 'ލިޔުން ކިޔާ'];
+
 const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 
 // Sends one article. Returns 'sent', 'skipped' or 'failed'.
@@ -39,18 +43,20 @@ export async function announce(postId, siteUrl) {
   // that are live and went live within the last day are sent.
   const now = new Date();
   const claimed = await db(
-    `posts?id=eq.${encodeURIComponent(postId)}&status=eq.published&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&telegram_sent_at=is.null&select=slug,title,excerpt,cover_url`,
+    `posts?id=eq.${encodeURIComponent(postId)}&status=eq.published&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&telegram_sent_at=is.null&select=slug,title,excerpt,cover_url,lang`,
     { method: 'PATCH', body: { telegram_sent_at: now.toISOString() } },
   );
   const post = claimed?.[0];
   if (!post) return 'skipped';
   const link = `${siteUrl.replace(/\/$/, '')}/article/${post.slug}`;
   const excerpt = post.excerpt.length > 600 ? post.excerpt.slice(0, 600).replace(/\s+\S*$/, '') + '…' : post.excerpt;
-  const text = `<b>${html(post.title)}</b>\n\n${html(excerpt)}\n\n${html(link)}`;
+  const text = [`<b>${html(post.title)}</b>`, html(excerpt), html(link)].filter(Boolean).join('\n\n');
   const chat_id = env('TELEGRAM_CHANNEL_ID');
+  // A "Read the article" button under the post, in the article's language.
+  const reply_markup = { inline_keyboard: [[{ text: READ_BUTTON[post.lang === 'dv' ? 1 : 0], url: link }]] };
   let ok = false;
-  if (post.cover_url) ok = await telegram('sendPhoto', { chat_id, photo: post.cover_url, caption: text, parse_mode: 'HTML' });
-  if (!ok) ok = await telegram('sendMessage', { chat_id, text, parse_mode: 'HTML', link_preview_options: { url: link, prefer_large_media: true } });
+  if (post.cover_url) ok = await telegram('sendPhoto', { chat_id, photo: post.cover_url, caption: text, parse_mode: 'HTML', reply_markup });
+  if (!ok) ok = await telegram('sendMessage', { chat_id, text, parse_mode: 'HTML', link_preview_options: { url: link, prefer_large_media: true }, reply_markup });
   if (!ok) {
     // Let it try again next time.
     await db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body: { telegram_sent_at: null } });
