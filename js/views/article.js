@@ -128,17 +128,25 @@ export async function articleView(main, { slug }) {
   likeBtn.disabled = !live;
 
   async function share() {
+    // Shared the same way as the Telegram channel post: the title, the
+    // summary and the link, with the photo where the app can take one.
     const link = shareUrl('/article/' + post.slug);
+    const summary = (post.excerpt || '').length > 600 ? post.excerpt.slice(0, 600).replace(/\s+\S*$/, '') + '…' : post.excerpt || '';
+    const text = [post.title, summary].filter(Boolean).join('\n\n');
+    const message = text + '\n\n' + link;
     if (navigator.share) {
-      try { await navigator.share({ title: post.title, text: post.excerpt, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      const data = { title: post.title, text, url: link };
+      const photo = post.cover_url && navigator.canShare && await coverFile();
+      if (photo && navigator.canShare({ files: [photo] })) Object.assign(data, { files: [photo], text: message, url: undefined });
+      try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     const enc = encodeURIComponent;
     const targets = [
-      ['whatsapp', 'WhatsApp', `https://wa.me/?text=${enc(post.title + ' ' + link)}`],
+      ['whatsapp', 'WhatsApp', `https://wa.me/?text=${enc(message)}`],
       ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${enc(link)}`],
       ['xsocial', 'X', `https://x.com/intent/post?text=${enc(post.title)}&url=${enc(link)}`],
-      ['telegram', 'Telegram', `https://t.me/share/url?url=${enc(link)}&text=${enc(post.title)}`],
-      ['mail', t('email'), `mailto:?subject=${enc(post.title)}&body=${enc(link)}`],
+      ['telegram', 'Telegram', `https://t.me/share/url?url=${enc(link)}&text=${enc(text)}`],
+      ['mail', t('email'), `mailto:?subject=${enc(post.title)}&body=${enc(summary ? summary + '\n\n' + link : link)}`],
     ];
     modal({
       title: t('share_this'),
@@ -147,6 +155,17 @@ export async function articleView(main, { slug }) {
         <p class="share-url" dir="ltr">${esc(link)}</p>`,
       onOpen: dlg => dlg.querySelector('[data-copy]').addEventListener('click', () => copyText(link)),
     });
+  }
+
+  // The cover photo as a file, for sharing. It is already on screen, so it
+  // usually comes from the browser's cache; give up after a moment.
+  async function coverFile() {
+    try {
+      const res = await Promise.race([fetch(post.cover_url), new Promise((_, no) => setTimeout(no, 2500))]);
+      const blob = await res.blob();
+      if (!res.ok || !blob.type.startsWith('image/')) return null;
+      return new File([blob], `${post.slug}.${blob.type.split('/')[1].replace('jpeg', 'jpg')}`, { type: blob.type });
+    } catch { return null; }
   }
 
   main.addEventListener('click', async e => {

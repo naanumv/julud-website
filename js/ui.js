@@ -104,12 +104,13 @@ export function confirmDialog(text, okLabel, danger = false) {
   });
 }
 
-export async function copyText(text) {
+// Copies a link (or, with kind 'code', a code) and says so.
+export async function copyText(text, kind = 'link') {
   try {
     await navigator.clipboard.writeText(text);
-    toast(t('link_copied'));
+    toast(t(kind === 'code' ? 'code_copied' : 'link_copied'));
   } catch {
-    modal({ title: t('copy_link'), body: `<label class="field"><span>${esc(t('copy_this_link'))}</span><input readonly value="${esc(text)}"></label>` });
+    modal({ title: t(kind === 'code' ? 'copy_code' : 'copy_link'), body: `<label class="field"><span>${esc(t(kind === 'code' ? 'copy_this_code' : 'copy_this_link'))}</span><input readonly value="${esc(text)}"></label>` });
   }
 }
 

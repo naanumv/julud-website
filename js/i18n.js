@@ -67,6 +67,9 @@ const S = {
   done: ['Done', 'ނިމުނީ'],
   please_confirm: ['Please confirm', 'ކަށަވަރުކޮށްދެއްވާ'],
   link_copied: ['Link copied', 'ލިންކް ކޮޕީކުރެވިއްޖެ'],
+  code_copied: ['Code copied', 'ކޯޑު ކޮޕީކުރެވިއްޖެ'],
+  copy_code: ['Copy code', 'ކޯޑު ކޮޕީކުރޭ'],
+  copy_this_code: ['Copy this code', 'މި ކޯޑު ކޮޕީކުރައްވާ'],
   copy_link: ['Copy link', 'ލިންކް ކޮޕީކުރޭ'],
   copy_this_link: ['Copy this link', 'މި ލިންކް ކޮޕީކުރައްވާ'],
   copy: ['Copy', 'ކޮޕީ'],
@@ -357,6 +360,7 @@ const S = {
   scheduled_done: ['Scheduled for {time}', '{time} އަށް ޝެޑިއުލްކުރެވިއްޖެ'],
   updated_done: ['Article updated', 'ލިޔުން އަޕްޑޭޓްކުރެވިއްޖެ'],
   published_done: ['Published!', 'ޝާއިޢުކުރެވިއްޖެ!'],
+  published_to_channel: ['Published, and posted to the Telegram channel.', 'ޝާއިޢުކުރެވިއްޖެ، އަދި ޓެލެގްރާމް ޗެނަލަށްވެސް ފޮނުވިއްޖެ.'],
   write_another: ['Write another', 'އިތުރު ލިޔުމެއް'],
   view_article: ['View article', 'ލިޔުން ބަލާ'],
 

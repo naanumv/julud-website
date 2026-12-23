@@ -63,7 +63,9 @@ const ownerNameMissing = () => {
 // (see store.announce). It never holds up the work; if Telegram refuses,
 // a note says the channel post could not be changed.
 export async function syncChannel(id, action) {
-  if ((await app.store.announce(id, action)) === 'failed') toast(t('tg_channel_failed'), 'error');
+  const result = await app.store.announce(id, action);
+  if (result === 'failed') toast(t('tg_channel_failed'), 'error');
+  return result;
 }
 
 export function statusBadge(p) {

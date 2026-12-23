@@ -3,7 +3,7 @@
 // with its name, @username and Telegram number, and can unlink any one of
 // them. Every result is shown in the panel and read out.
 import { app, canPublish } from '../app.js';
-import { esc, icon, fmtDate, confirmDialog } from '../ui.js';
+import { esc, icon, fmtDate, confirmDialog, copyText } from '../ui.js';
 import { t } from '../i18n.js';
 
 const MAX_ACCOUNTS = 5;
@@ -65,9 +65,12 @@ export async function telegramPanel(panel) {
     try {
       if (act === 'code') {
         const code = await app.store.telegramCode();
-        panel.innerHTML = `${head}<p class="tg-code" tabindex="-1">${esc(t('tg_code_text', { code: code.split('').join(' '), bot }))}</p>
-          <div class="row-btns">${openBot(code)}<button type="button" class="btn primary" data-tg="check">${esc(t('tg_check'))}</button></div>${result}`;
+        // Tapping the code, or Copy code, copies it.
+        panel.innerHTML = `${head}<p class="tg-code" tabindex="-1" data-tg="copy" data-code="${esc(code)}">${esc(t('tg_code_text', { code: code.split('').join(' '), bot }))}</p>
+          <div class="row-btns"><button type="button" class="btn" data-tg="copy" data-code="${esc(code)}">${icon('copy')}<span>${esc(t('copy_code'))}</span></button>${openBot(code)}<button type="button" class="btn primary" data-tg="check">${esc(t('tg_check'))}</button></div>${result}`;
         panel.querySelector('.tg-code').focus();
+      } else if (act === 'copy') {
+        await copyText(btn.dataset.code, 'code');
       } else if (act === 'check') {
         const before = accounts.length;
         accounts = await app.store.telegramAccounts();

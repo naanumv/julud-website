@@ -1,7 +1,7 @@
 // The one-screen writer: title, cover photo, text, section, Publish.
 // Drafts save by themselves; publishing can be now or at a set time.
 import { app, session, profile, nameOf, isStaff, canPublish, sectionName, setMeta, shareUrl } from '../app.js';
-import { esc, icon, toast, modal, announce, local, fmtDate, postedHtml, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, toLocalInput, copyText, $ } from '../ui.js';
+import { esc, icon, toast, showToast, modal, announce, local, fmtDate, postedHtml, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, toLocalInput, copyText, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
@@ -252,8 +252,18 @@ export async function writeView(box, id) {
     local.set('last-section', d.section_id);
     // A new article goes to the channel; an article that was live already has
     // its channel post follow a new title or photo (or go, if it moved later).
-    if (wasLive) syncChannel(post.id, 'update');
-    else if (extra.status === 'published' && !later) syncChannel(post.id);
+    const channel = wasLive ? syncChannel(post.id, 'update') : extra.status === 'published' && !later ? syncChannel(post.id) : null;
+    // Published now: open the article itself, and say what happened there
+    // (shown, and read out with the page). Sharing is on the article.
+    if (extra.status === 'published' && !later) {
+      const result = wasLive ? null : await Promise.race([channel, new Promise(r => setTimeout(r, 6000))]);
+      const done = wasLive ? t('updated_done') : t(result === 'sent' ? 'published_to_channel' : 'published_done');
+      celebrate();
+      showToast(done);
+      app.flash = done;
+      go('/article/' + post.slug, true); // Back goes where they came from, not to the editor
+      return;
+    }
     const link = shareUrl('/article/' + post.slug);
     const headline = extra.status === 'review' ? t('sent_for_review') : later ? t('scheduled_done', { time: fmtDate(new Date(form.elements.at.value).toISOString(), true) }) : wasLive ? t('updated_done') : t('published_done');
     celebrate();
@@ -266,10 +276,10 @@ export async function writeView(box, id) {
         ? [{ label: t('copy_link'), value: 'copy' }, { label: t('write_another'), value: 'new' }, { label: t(later ? 'preview' : 'view_article'), value: 'view', kind: 'primary' }]
         : [{ label: t('write_another'), value: 'new' }, { label: t('all_articles'), value: 'list', kind: 'primary' }],
     });
-    if (choice === 'copy') { await copyText(link); go('/studio/posts'); }
-    else if (choice === 'new') go('/studio/write');
-    else if (choice === 'view') go('/article/' + post.slug);
-    else if (choice === 'list') go('/studio/posts');
+    if (choice === 'copy') { await copyText(link); go('/studio/posts', true); }
+    else if (choice === 'new') go('/studio/write', true);
+    else if (choice === 'view') go('/article/' + post.slug, true);
+    else if (choice === 'list') go('/studio/posts', true);
     else box.querySelector('[data-primary] span').textContent = primaryLabel();
   }
 
