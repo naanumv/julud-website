@@ -1,11 +1,11 @@
 // Web push: tells readers who turned notifications on that a new article is
 // live, once per article. Standard VAPID web push, no paid service: the
 // message is encrypted for each reader's browser (RFC 8291) and signed with
-// the site's key (RFC 8292). Needs VAPID_PRIVATE_KEY on Netlify.
+// the site's own key (RFC 8292), which the site makes and keeps in the
+// database the first time it is needed. Nothing to set up on Netlify.
 import { createECDH, createHmac, createCipheriv, createPrivateKey, randomBytes, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { db } from './telegram.js';
-import { VAPID_PUBLIC_KEY } from '../../js/push-key.js';
 
 const env = name => process.env[name] || '';
 const DAY = 864e5;
@@ -22,7 +22,23 @@ export function validEndpoint(url) {
   } catch { return false; }
 }
 
-export const pushReady = () => !!(env('VAPID_PRIVATE_KEY') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
+export const pushReady = () => !!(env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
+
+// The site's key pair: read it, or make it once. If two requests make one at
+// the same moment, the database keeps the first and both use that one.
+let keys = null;
+export async function siteKeys() {
+  if (keys) return keys;
+  let [row] = (await db('push_keys?id=eq.1&select=public_key,private_key')) || [];
+  if (!row) {
+    const ecdh = createECDH('prime256v1');
+    ecdh.generateKeys();
+    await db('push_keys?on_conflict=id', { method: 'POST', prefer: 'resolution=ignore-duplicates', body: { id: 1, public_key: b64u(ecdh.getPublicKey()), private_key: b64u(ecdh.getPrivateKey()) } });
+    [row] = (await db('push_keys?id=eq.1&select=public_key,private_key')) || [];
+  }
+  if (row) keys = { publicKey: row.public_key, privateKey: row.private_key };
+  return keys;
+}
 
 // RFC 8291 (aes128gcm) encryption of one message for one browser.
 // salt and ecdh are only passed in by tests; normally both are fresh each time.
@@ -47,19 +63,19 @@ export function encrypt(payload, p256dhB64u, authB64u, salt = randomBytes(16), e
 }
 
 // RFC 8292: a short signed note proving the message comes from this site.
-export function vapidHeader(endpoint, subject) {
-  const pub = fromB64u(VAPID_PUBLIC_KEY);
-  const key = createPrivateKey({ key: { kty: 'EC', crv: 'P-256', d: env('VAPID_PRIVATE_KEY'), x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)) }, format: 'jwk' });
+export function vapidHeader(endpoint, subject, { publicKey, privateKey }) {
+  const pub = fromB64u(publicKey);
+  const key = createPrivateKey({ key: { kty: 'EC', crv: 'P-256', d: privateKey, x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)) }, format: 'jwk' });
   const head = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
   const claims = b64u(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject }));
   const signature = sign('sha256', Buffer.from(`${head}.${claims}`), { key, dsaEncoding: 'ieee-p1363' });
-  return `vapid t=${head}.${claims}.${b64u(signature)}, k=${VAPID_PUBLIC_KEY}`;
+  return `vapid t=${head}.${claims}.${b64u(signature)}, k=${publicKey}`;
 }
 
-async function sendOne(sub, payload, siteUrl) {
+async function sendOne(sub, payload, siteUrl, siteKey) {
   const res = await fetch(sub.endpoint, {
     method: 'POST',
-    headers: { Authorization: vapidHeader(sub.endpoint, siteUrl), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal' },
+    headers: { Authorization: vapidHeader(sub.endpoint, siteUrl, siteKey), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal' },
     body: encrypt(payload, sub.p256dh, sub.auth),
   }).catch(() => null);
   if (res && (res.status === 404 || res.status === 410)) {
@@ -82,6 +98,8 @@ export async function notifyReaders(postId, siteUrl) {
   );
   const post = claimed?.[0];
   if (!post) return 'skipped';
+  const siteKey = await siteKeys();
+  if (!siteKey) return 'skipped';
   const base = siteUrl.replace(/\/$/, '');
   const payload = JSON.stringify({
     title: post.title, body: post.excerpt.slice(0, 180), url: `${base}/article/${post.slug}`,
@@ -89,7 +107,7 @@ export async function notifyReaders(postId, siteUrl) {
   });
   for (let from = 0; ; from += 500) {
     const subs = (await db(`push_subscriptions?select=endpoint,p256dh,auth&order=created_at&offset=${from}&limit=500`)) || [];
-    for (let i = 0; i < subs.length; i += 25) await Promise.all(subs.slice(i, i + 25).map(s => sendOne(s, payload, base)));
+    for (let i = 0; i < subs.length; i += 25) await Promise.all(subs.slice(i, i + 25).map(s => sendOne(s, payload, base, siteKey)));
     if (subs.length < 500) break;
   }
   return 'sent';

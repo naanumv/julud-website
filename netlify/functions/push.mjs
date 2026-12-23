@@ -3,14 +3,17 @@
 // the reader is stored except what their browser needs to receive a message.
 import { Buffer } from 'node:buffer';
 import { db } from '../shared/telegram.js';
-import { validEndpoint, pushReady } from '../shared/push.js';
+import { validEndpoint, pushReady, siteKeys } from '../shared/push.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const keyLength = (s, n) => typeof s === 'string' && /^[A-Za-z0-9_-]+={0,2}$/.test(s) && Buffer.from(s, 'base64url').length === n;
 
 export default async req => {
-  // The site asks first whether notifications are set up, to show the button.
-  if (req.method === 'GET') return json({ ready: pushReady() });
+  // The site asks first for the public key, which also shows it is set up.
+  if (req.method === 'GET') {
+    const key = pushReady() ? await siteKeys() : null;
+    return json(key ? { ready: true, key: key.publicKey } : { ready: false });
+  }
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!pushReady()) return json({ error: 'not_set_up' }, 503);
   const body = await req.json().catch(() => ({}));

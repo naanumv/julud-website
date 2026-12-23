@@ -4,7 +4,6 @@
 import { app } from './app.js';
 import { t } from './i18n.js';
 import { esc, icon, toast, local } from './ui.js';
-import { VAPID_PUBLIC_KEY } from './push-key.js';
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -17,13 +16,14 @@ async function currentSubscription() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-// Whether the server has its notification key (asked once per visit).
-let ready;
-const serverReady = () => (ready ??= fetch('/api/push').then(r => r.json()).then(d => !!d.ready).catch(() => false));
+// The site's public notification key, asked once per visit; empty when
+// notifications are not set up.
+let siteKey;
+const serverKey = () => (siteKey ??= fetch('/api/push').then(r => r.json()).then(d => (d.ready && d.key) || '').catch(() => ''));
 
 // 'hidden' | 'ios-install' | 'blocked' | 'on' | 'off'
 export async function pushState() {
-  if (app.store.mode !== 'live' || app.settings?.push_on === false || !(await serverReady())) return 'hidden';
+  if (app.store.mode !== 'live' || app.settings?.push_on === false || !(await serverKey())) return 'hidden';
   if (!supported()) return isIos() && !installed() ? 'ios-install' : 'hidden';
   if (Notification.permission === 'denied') return 'blocked';
   return (await currentSubscription()) ? 'on' : 'off';
@@ -38,7 +38,7 @@ export async function turnOn() {
   const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   await navigator.serviceWorker.ready;
   if ((await Notification.requestPermission()) !== 'granted') return false;
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(await serverKey()) });
   try { await send({ action: 'subscribe', subscription: sub.toJSON() }); } catch (err) { await sub.unsubscribe(); throw err; }
   return true;
 }

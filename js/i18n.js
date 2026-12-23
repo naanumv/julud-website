@@ -497,7 +497,7 @@ const S = {
   push_no_thanks: ['No thanks', 'ނޫން، ޝުކުރިއްޔާ'],
   push_setting: ['Notifications to readers', 'ކިޔުންތެރިންނަށް ނޮޓިފިކޭޝަން'],
   push_toggle: ['Notify readers when an article is published', 'ލިޔުމެއް ޝާއިޢުކުރެވުމުން ކިޔުންތެރިންނަށް ނޮޓިފިކޭޝަން ފޮނުވާ'],
-  push_hint: ['Readers get them only if they turn them on. Each article is sent once, when it goes live; scheduled articles within 15 minutes of their time. Needs the VAPID_PRIVATE_KEY setting on Netlify.', 'ކިޔުންތެރިންނަށް ލިބޭނީ އެމީހުން ހުޅުއްވައިފިނަމަ. ކޮންމެ ލިޔުމެއް ޝާއިޢުވުމުން އެއް ފަހަރު ފޮނުވޭނެ. ޝެޑިއުލްކުރާ ލިޔުންތައް ފޮނުވޭނީ އޭގެ ގަޑި ޖެހުމުން 15 މިނެޓު ތެރޭގައި. މިކަމަށް ނެޓްލިފައިގައި VAPID_PRIVATE_KEY ސެޓިންގް ހުންނަން ޖެހޭ.'],
+  push_hint: ['Readers get them only if they turn them on. Each article is sent once, when it goes live; scheduled articles within 15 minutes of their time.', 'ކިޔުންތެރިންނަށް ލިބޭނީ އެމީހުން ހުޅުއްވައިފިނަމަ. ކޮންމެ ލިޔުމެއް ޝާއިޢުވުމުން އެއް ފަހަރު ފޮނުވޭނެ. ޝެޑިއުލްކުރާ ލިޔުންތައް ފޮނުވޭނީ އޭގެ ގަޑި ޖެހުމުން 15 މިނެޓު ތެރޭގައި.'],
   contact_phone: ['Contact phone', 'ގުޅޭނެ ފޯނު ނަންބަރު'],
   contact_phone_hint: ['Shown at the bottom of every page as a call button. Example: +960 777 1234', 'ކޮންމެ ޞަފްޙާއެއްގެ އެންމެ ތިރީގައި ގުޅާ ބަޓަނެއްގެ ގޮތުގައި ފެންނާނެ. މިސާލު: +960 777 1234'],
   phone_invalid: ['Use only numbers, spaces, dashes and +', 'ނަންބަރާއި، ހުސްތަނާއި، ޑޭޝާއި + އެކަނި ބޭނުންކުރައްވާ'],

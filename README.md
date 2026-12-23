@@ -36,7 +36,7 @@ It is built to be inclusive: every page works fully with screen readers and keyb
 
 **Telegram channel**: when an article goes live, the site posts its picture, title, summary and link to the owner's Telegram channel, once. Scheduled articles are posted within 15 minutes of their time. The owner can switch this off in Site settings.
 
-**Notifications**: readers can turn on notifications for new articles (a button in the footer, and a short invitation under each article; the browser only asks after they press it). Each article is sent once when it goes live, like the Telegram post. Works on Android and computers; on iPhone and iPad only after the reader adds the site to the Home Screen. The owner can switch it off in Site settings. Free standard web push, no outside service.
+**Notifications**: readers can turn on notifications for new articles (a button in the footer, and a short invitation under each article; the browser only asks after they press it). Each article is sent once when it goes live, like the Telegram post. Works on Android and computers; on iPhone and iPad only after the reader adds the site to the Home Screen. The owner can switch it off in Site settings. Free standard web push, no outside service; the site makes its own notification key the first time it is needed, so nothing extra is set up on Netlify.
 
 **Tap to call and email**: the contact phone and email in Site settings show at the bottom of every page as call and email buttons. Phone numbers (Maldivian 7-digit, +960 and other + numbers) and email addresses written in articles, pages and profiles become tap-to-call and tap-to-email links when shown; the stored text is not changed.
 
@@ -72,8 +72,6 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
    - `SUPABASE_ANON_KEY`: the publishable key
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only on the server, by the owner's People tool and the Telegram poster)
    - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID` (optional): the bot's token from @BotFather and the channel's @name or number. Add the bot to the channel as an admin that can post. Without these two, nothing is sent to Telegram.
-
-   - `VAPID_PRIVATE_KEY` (for notifications): the private half of the site's notification key. Its public half is in `js/push-key.js`. Without it, readers don't see the notification button.
 
    For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and presses **Connect the writing bot** in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Press it again if the bot token ever changes.
 3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.

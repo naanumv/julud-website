@@ -143,6 +143,16 @@ create table if not exists public.push_subscriptions (
   created_at timestamptz not null default now()
 );
 
+-- The site's own notification key pair, made by the site's server the first
+-- time it is needed. Only the server (secret key) can read it; browsers get
+-- the public half from /api/push.
+create table if not exists public.push_keys (
+  id          int primary key default 1 check (id = 1),
+  public_key  text not null,
+  private_key text not null,
+  created_at  timestamptz not null default now()
+);
+
 -- Reader comments. New comments wait for approval.
 create table if not exists public.comments (
   id          uuid primary key default gen_random_uuid(),
@@ -338,6 +348,8 @@ alter table public.comments         enable row level security;
 alter table public.post_views_daily enable row level security;
 alter table public.telegram_sessions enable row level security;
 alter table public.push_subscriptions enable row level security;
+alter table public.push_keys enable row level security;
+revoke all on public.push_keys from anon, authenticated;
 
 -- Profiles: you see yourself; the owner sees everyone. You may change only
 -- your own details, photo and "show publicly" switches. Roles, and the owner's
