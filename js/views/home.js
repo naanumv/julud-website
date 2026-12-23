@@ -7,6 +7,7 @@ import { esc, icon } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { continueReading } from '../reader.js';
+import { greetingHtml } from '../greeting.js';
 import { linkifyContacts } from '../contact.js';
 
 export async function homeView(main) {
@@ -30,6 +31,7 @@ export async function homeView(main) {
   const leadSection = sectionById(lead.section_id);
   main.innerHTML = `
   <h1 class="sr-only" tabindex="-1">${esc(app.settings.site_name)}: ${esc(pick(app.settings, 'tagline'))}</h1>
+  <div class="band greet-band">${greetingHtml()}</div>
   <section class="hero band" aria-label="${esc(t('top_stories'))}" style="--c:${esc(leadSection?.color || 'var(--brand)')}">
     <div class="hero-main">
       ${card(lead, 'hero', { headingLevel: 2 })}
