@@ -1,1 +1,108 @@
-# julud-website
+# Julud website
+
+A personal article and news website in English and Dhivehi. Visitors read without signing in. The owner and the writers he adds sign in to the **Studio** to write, schedule and publish.
+
+It is built to be inclusive: every page works fully with screen readers and keyboards, and sighted visitors get a magazine look with colour, artwork and gentle animation.
+
+## What it does
+
+**For readers**
+- Home page with the main story, latest headlines, every section in its own automatic layout, most-read list and "continue reading".
+- Breaking news bar at the top, with a pause button.
+- Article pages with reading time, a progress bar, contents for long articles, related articles, likes and comments (shown after approval).
+- **Listen** button that reads the article aloud with the device's own voices, highlighting each paragraph.
+- **Save for later** (kept on the device), instant search as you type, share buttons (WhatsApp, Facebook, X, Telegram, email, copy link).
+- Full **English and Dhivehi interface**: a language button on every page switches everything, with the layout mirrored for Dhivehi.
+- **Reading settings** on every page: light or dark colours, four text sizes, high contrast, reduced motion.
+- Keyboard shortcuts: `/` search, `L` language, `R` reading settings, `H` home, `P` listen, `S` save, `?` list of shortcuts.
+
+**For writers (the Studio)**
+- One-screen writer: title, cover photo, text, section, **Publish**. Drafts save by themselves every few seconds, with a backup on the device.
+- Publish now or at a set date and time (scheduled posts go live by themselves).
+- Paste from anywhere, including AI tools: headings, lists and links are kept.
+- Pictures shrink automatically before upload, and each one needs a description for blind readers.
+- Built-in **Thaana keyboard** (phonetic layout) for typing Dhivehi on any keyboard.
+- Dhivehi or English is detected automatically for each article; links are made from the title (Dhivehi titles are romanised).
+- Overview with reads over the last 14 days, most-read articles and drafts.
+
+**For the owner**
+- **People**: add writers and editors with a first password, change roles, give a new password, remove.
+  - Owner: everything. Editor: writes, edits and publishes any article, checks comments. Writer: writes their own articles and sends them for review (or publishes directly, if the owner allows it).
+- **Sections and pages**: add, rename, recolour and reorder sections; add pages such as About and Contact, each with an optional Dhivehi version. Each gets a polished layout and artwork automatically.
+- **Comments**: approve, hide or delete.
+- **Site settings**: name, tagline and about text in both languages, contact email, social links, default language.
+
+**For Google and sharing**: clean article links, page titles and descriptions, share previews (Open Graph), article details for Google (structured data), a sitemap, an RSS feed and robots.txt, all kept up to date automatically.
+
+**Staying signed in**: after signing in, a person stays signed in on that device until they press Sign out.
+
+## Try it first (preview mode)
+
+With `js/config.js` left empty, the site runs on sample articles in the browser. Open it with any static file server, for example `npx serve .`, then sign in from the Sign in page with the Owner, Editor or Writer button.
+
+## Putting it online (free)
+
+Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, database, pictures) and Netlify (hosting).
+
+### 1. Supabase
+1. Create a new project. Choose a strong database password and keep it safe.
+2. Open **SQL Editor > New query**, paste all of `supabase/schema.sql`, and press **Run**.
+3. Open **Authentication > Sign In / Providers** and turn **off** "Allow new users to sign up". Only the owner adds people.
+4. Open **Authentication > Users > Add user > Create new user**. Enter the owner's email and a password, and tick "Auto Confirm User". The first account becomes the **owner** automatically.
+5. Open **Project Settings > API** and copy the **Project URL**, the **anon public** key and the **service_role** key (the last one is secret).
+
+### 2. The code
+1. In `js/config.js`, paste the Project URL and the anon public key.
+2. Put the whole folder in a new GitHub repository (for example `julud-website`).
+
+### 3. Netlify
+1. **Add new site > Import an existing project**, and pick the GitHub repository. Leave the build command empty; the publish folder is `.` (already set in `netlify.toml`).
+2. In **Site configuration > Environment variables**, add:
+   - `SUPABASE_URL`: the Project URL
+   - `SUPABASE_ANON_KEY`: the anon public key
+   - `SUPABASE_SERVICE_ROLE_KEY`: the service_role key (secret; used only by the owner's People tool on the server)
+3. Deploy. In **Domain management** you can rename the address, for example `julud.netlify.app`.
+4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
+
+Then open `/login` on the site and sign in as the owner.
+
+## How it is built
+
+No build step: plain HTML, CSS and JavaScript modules, served as they are.
+
+```
+index.html               the page shell
+css/style.css            all styles (light, dark, high contrast, Dhivehi)
+js/config.js             Supabase address and public key
+js/main.js               starts the site: header, ticker, footer, routes, search, shortcuts
+js/i18n.js               every interface text in English and Dhivehi
+js/app.js, router.js, ui.js, reader.js, sanitize.js, art.js   shared parts
+js/views/                reader pages (home, article, lists, pages, sign in)
+js/studio/               Studio (overview, writer, editor, owner tools)
+js/store/supabase.js     live data
+js/store/demo.js         preview data (with demo-data.js)
+netlify/edge-functions/  share previews and Google details, sitemap, RSS, robots.txt
+netlify/functions/       owner-only account tool (/api/users)
+supabase/schema.sql      tables, security rules, storage and starter sections
+```
+
+Security: every rule about who may read or change what is enforced in the database (row level security in `schema.sql`), not only in the page. Article text is cleaned before it is shown. The service key is only used on Netlify's server, and only after checking that the caller is the owner.
+
+## Thaana keyboard (phonetic layout)
+
+| Key | Letter | Key | Letter | Key | Letter |
+|---|---|---|---|---|---|
+| h | ހ | S | ށ | n | ނ |
+| r | ރ | b | ބ | L | ޅ |
+| k | ކ | w | އ | v | ވ |
+| m | މ | f | ފ | d | ދ |
+| t | ތ | l | ލ | g | ގ |
+| N | ޏ | s | ސ | D | ޑ |
+| z | ޒ | T | ޓ | y | ޔ |
+| p | ޕ | j | ޖ | c | ޗ |
+| a | ަ | A | ާ | i | ި |
+| I | ީ | u | ު | U | ޫ |
+| e | ެ | E | ޭ | o | ޮ |
+| O | ޯ | q | ް | , | ، |
+
+On phones, a Dhivehi keyboard app usually works better than this option.

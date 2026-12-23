@@ -1,0 +1,350 @@
+-- =====================================================================
+-- Julud website: database, security rules and image storage
+-- Paste this whole file into Supabase > SQL Editor > New query > Run.
+-- It is safe to run again: it only creates what is missing.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 1. Tables
+-- ---------------------------------------------------------------------
+
+-- One row per person who can sign in. Created automatically when an
+-- account is added in Supabase Auth (see handle_new_user below).
+create table if not exists public.profiles (
+  id           uuid primary key references auth.users (id) on delete cascade,
+  email        text not null,
+  display_name text not null default '',
+  bio          text not null default '',
+  avatar_url   text,
+  role         text not null default 'writer' check (role in ('owner', 'editor', 'writer')),
+  can_publish  boolean not null default false,
+  created_at   timestamptz not null default now()
+);
+
+-- Site-wide settings. Exactly one row (id = 1).
+create table if not exists public.site_settings (
+  id           int primary key default 1 check (id = 1),
+  site_name    text not null default 'Julud',
+  tagline_en   text not null default 'Thoughts, knowledge and news',
+  tagline_dv   text not null default '',
+  about_en     text not null default '',
+  about_dv     text not null default '',
+  contact_email text not null default '',
+  default_lang text not null default 'en' check (default_lang in ('en', 'dv')),
+  social       jsonb not null default '{}'::jsonb,
+  updated_at   timestamptz not null default now()
+);
+insert into public.site_settings (id) values (1) on conflict (id) do nothing;
+
+-- Sections (categories). Each gets an automatic layout on the site.
+create table if not exists public.sections (
+  id             uuid primary key default gen_random_uuid(),
+  slug           text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  name_en        text not null,
+  name_dv        text not null default '',
+  description_en text not null default '',
+  description_dv text not null default '',
+  color          text not null default '#0e5a70' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  position       int not null default 0,
+  in_menu        boolean not null default true,
+  created_at     timestamptz not null default now()
+);
+
+-- Free pages such as About or Contact, with an optional Dhivehi version.
+create table if not exists public.pages (
+  id         uuid primary key default gen_random_uuid(),
+  slug       text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  title      text not null,
+  body       text not null default '',
+  title_dv   text not null default '',
+  body_dv    text not null default '',
+  cover_url  text,
+  cover_alt  text not null default '',
+  published  boolean not null default true,
+  in_menu    boolean not null default false,
+  in_footer  boolean not null default true,
+  position   int not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+-- Articles. A post with status 'published' and a future published_at is a
+-- scheduled post: the security rules below hide it until that moment, so
+-- scheduling works without any timer.
+create table if not exists public.posts (
+  id              uuid primary key default gen_random_uuid(),
+  slug            text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  title           text not null default '',
+  excerpt         text not null default '',
+  body            text not null default '',
+  body_text       text not null default '',
+  cover_url       text,
+  cover_alt       text not null default '',
+  section_id      uuid references public.sections (id) on delete set null,
+  author_id       uuid references public.profiles (id) on delete set null,
+  status          text not null default 'draft' check (status in ('draft', 'review', 'published')),
+  published_at    timestamptz,
+  lang            text not null default 'en' check (lang in ('en', 'dv')),
+  tags            text[] not null default '{}',
+  is_breaking     boolean not null default false,
+  is_featured     boolean not null default false,
+  reading_minutes int not null default 1,
+  views           int not null default 0,
+  likes           int not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index if not exists posts_public_idx on public.posts (status, published_at desc);
+create index if not exists posts_section_idx on public.posts (section_id);
+create index if not exists posts_author_idx on public.posts (author_id);
+
+-- Reader comments. New comments wait for approval.
+create table if not exists public.comments (
+  id          uuid primary key default gen_random_uuid(),
+  post_id     uuid not null references public.posts (id) on delete cascade,
+  author_name text not null check (char_length(author_name) between 1 and 60),
+  body        text not null check (char_length(body) between 2 and 2000),
+  status      text not null default 'pending' check (status in ('pending', 'approved', 'hidden')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists comments_post_idx on public.comments (post_id, status);
+
+-- Views per article per day, for the owner's statistics.
+create table if not exists public.post_views_daily (
+  post_id uuid not null references public.posts (id) on delete cascade,
+  day     date not null default current_date,
+  views   int not null default 0,
+  primary key (post_id, day)
+);
+
+-- Public author cards: only the safe columns of profiles (no email, no role).
+create or replace view public.authors as
+  select id, display_name, bio, avatar_url from public.profiles;
+
+-- ---------------------------------------------------------------------
+-- 2. Helper functions used by the security rules
+-- ---------------------------------------------------------------------
+
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid()
+$$;
+
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role in ('owner', 'editor') from public.profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.can_publish() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select role in ('owner', 'editor') or can_publish
+                   from public.profiles where id = auth.uid()), false)
+$$;
+
+-- New account => new profile. The very first account becomes the owner;
+-- everyone after that starts as a writer (the owner changes roles in Studio).
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, display_name, role)
+  values (
+    new.id,
+    new.email,
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1)),
+    case when exists (select 1 from public.profiles where role = 'owner') then 'writer' else 'owner' end
+  );
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Keep updated_at fresh.
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists posts_touch on public.posts;
+create trigger posts_touch before update on public.posts
+  for each row execute function public.touch_updated_at();
+drop trigger if exists pages_touch on public.pages;
+create trigger pages_touch before update on public.pages
+  for each row execute function public.touch_updated_at();
+drop trigger if exists settings_touch on public.site_settings;
+create trigger settings_touch before update on public.site_settings
+  for each row execute function public.touch_updated_at();
+
+-- Views and likes can only change through the counter functions below,
+-- never by editing a post directly.
+create or replace function public.protect_counters() returns trigger
+language plpgsql as $$
+begin
+  if coalesce(current_setting('app.counter', true), '') <> 'on' then
+    new.views := old.views;
+    new.likes := old.likes;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists posts_protect_counters on public.posts;
+create trigger posts_protect_counters before update on public.posts
+  for each row execute function public.protect_counters();
+
+-- Count one view of a published article (called by the site).
+create or replace function public.track_view(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('app.counter', 'on', true);
+  update public.posts set views = views + 1
+   where id = p_id and status = 'published' and published_at <= now();
+  if found then
+    insert into public.post_views_daily (post_id, day, views) values (p_id, current_date, 1)
+    on conflict (post_id, day) do update set views = public.post_views_daily.views + 1;
+  end if;
+end;
+$$;
+
+-- Like (+1) or unlike (-1) a published article. Returns the new count.
+create or replace function public.react_post(p_id uuid, p_delta int) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if p_delta not in (-1, 1) then
+    raise exception 'delta must be 1 or -1';
+  end if;
+  perform set_config('app.counter', 'on', true);
+  update public.posts set likes = greatest(likes + p_delta, 0)
+   where id = p_id and status = 'published' and published_at <= now()
+   returning likes into n;
+  return coalesce(n, 0);
+end;
+$$;
+
+grant execute on function public.track_view(uuid) to anon, authenticated;
+grant execute on function public.react_post(uuid, int) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 3. Security rules (row level security)
+-- ---------------------------------------------------------------------
+
+alter table public.profiles         enable row level security;
+alter table public.site_settings    enable row level security;
+alter table public.sections         enable row level security;
+alter table public.pages            enable row level security;
+alter table public.posts            enable row level security;
+alter table public.comments         enable row level security;
+alter table public.post_views_daily enable row level security;
+
+-- Profiles: you see yourself; the owner sees everyone. You may change only
+-- your name, bio and photo. Roles change through the site's owner-only
+-- function (netlify/functions/users.mjs), which uses the service key.
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select
+  using (id = auth.uid() or public.my_role() = 'owner');
+drop policy if exists profiles_update_self on public.profiles;
+create policy profiles_update_self on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+revoke update on public.profiles from anon, authenticated;
+grant update (display_name, bio, avatar_url) on public.profiles to authenticated;
+grant select on public.authors to anon, authenticated;
+
+-- Site settings: everyone reads; only the owner changes.
+drop policy if exists settings_read on public.site_settings;
+create policy settings_read on public.site_settings for select using (true);
+drop policy if exists settings_write on public.site_settings;
+create policy settings_write on public.site_settings for update
+  using (public.my_role() = 'owner') with check (public.my_role() = 'owner');
+
+-- Sections: everyone reads; only the owner adds, changes or removes.
+drop policy if exists sections_read on public.sections;
+create policy sections_read on public.sections for select using (true);
+drop policy if exists sections_write on public.sections;
+create policy sections_write on public.sections for all
+  using (public.my_role() = 'owner') with check (public.my_role() = 'owner');
+
+-- Pages: everyone reads published pages; only the owner manages them.
+drop policy if exists pages_read on public.pages;
+create policy pages_read on public.pages for select
+  using (published or public.my_role() = 'owner');
+drop policy if exists pages_write on public.pages;
+create policy pages_write on public.pages for all
+  using (public.my_role() = 'owner') with check (public.my_role() = 'owner');
+
+-- Posts:
+--  * everyone reads published posts whose time has come;
+--  * writers see and edit their own posts; owner and editors see and edit all;
+--  * only people allowed to publish can set status to 'published'.
+drop policy if exists posts_read on public.posts;
+create policy posts_read on public.posts for select
+  using ((status = 'published' and published_at <= now())
+         or author_id = auth.uid() or public.is_staff());
+drop policy if exists posts_insert on public.posts;
+create policy posts_insert on public.posts for insert
+  with check (author_id = auth.uid() and public.my_role() is not null
+              and (status <> 'published' or public.can_publish()));
+drop policy if exists posts_update on public.posts;
+create policy posts_update on public.posts for update
+  using (author_id = auth.uid() or public.is_staff())
+  with check ((author_id = auth.uid() or public.is_staff())
+              and (status <> 'published' or public.can_publish()));
+drop policy if exists posts_delete on public.posts;
+create policy posts_delete on public.posts for delete
+  using ((author_id = auth.uid() and status <> 'published') or public.is_staff());
+
+-- Comments: anyone may send one (it waits as 'pending'); everyone reads
+-- approved ones; owner and editors moderate.
+drop policy if exists comments_read on public.comments;
+create policy comments_read on public.comments for select
+  using (status = 'approved' or public.is_staff());
+drop policy if exists comments_insert on public.comments;
+create policy comments_insert on public.comments for insert
+  with check (status = 'pending'
+              and exists (select 1 from public.posts p
+                           where p.id = post_id and p.status = 'published' and p.published_at <= now()));
+drop policy if exists comments_moderate on public.comments;
+create policy comments_moderate on public.comments for update
+  using (public.is_staff()) with check (public.is_staff());
+drop policy if exists comments_delete on public.comments;
+create policy comments_delete on public.comments for delete
+  using (public.is_staff());
+
+-- Daily views: owner and editors read (written only by track_view).
+drop policy if exists views_read on public.post_views_daily;
+create policy views_read on public.post_views_daily for select
+  using (public.is_staff());
+
+-- ---------------------------------------------------------------------
+-- 4. Image storage: a public "media" bucket
+-- ---------------------------------------------------------------------
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('media', 'media', true, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+on conflict (id) do nothing;
+
+drop policy if exists media_upload on storage.objects;
+create policy media_upload on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and public.my_role() is not null);
+drop policy if exists media_change on storage.objects;
+create policy media_change on storage.objects for update to authenticated
+  using (bucket_id = 'media' and (owner = auth.uid() or public.is_staff()));
+drop policy if exists media_remove on storage.objects;
+create policy media_remove on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and (owner = auth.uid() or public.is_staff()));
+
+-- ---------------------------------------------------------------------
+-- 5. Starter sections (only added if there are none yet)
+-- ---------------------------------------------------------------------
+
+insert into public.sections (slug, name_en, name_dv, description_en, description_dv, color, position)
+select * from (values
+  ('breaking-news',     'Breaking news',     'އަވަސް ޚަބަރު',       'What is happening right now.',              'މިވަގުތު ހިނގަމުންދާ ކަންކަން.',            '#d8342c', 0),
+  ('environment',       'Environment',       'ތިމާވެށި',            'Our islands, our ocean and our planet.',    'އަހަރެމެންގެ ރަށްތަކާއި، ކަނޑާއި، ދުނިޔެ.',  '#2c8a57', 1),
+  ('religion',          'Religion',          'ދީން',                'Faith, reflection and understanding.',     'އީމާންތެރިކަމާއި، ފިކުރާއި، ދެނެގަތުން.', '#3b46a8', 2),
+  ('ethics',            'Ethics',            'އަޚްލާޤު',             'Values and how we treat each other.',       'އަގުތަކާއި، އެކަކު އަނެކަކާ މުޢާމަލާތްކުރާ ގޮތް.', '#8b3a78', 3),
+  ('general-knowledge', 'General knowledge', 'ޢާންމު މަޢުލޫމާތު',     'Useful things worth knowing.',              'ދެނެގަތުމަށް ބޭނުންތެރި ކަންކަން.',          '#1a6fa8', 4),
+  ('advice',            'Advice',            'ނަޞޭޙަތް',             'Practical guidance for everyday life.',     'ކޮންމެ ދުވަހަކު ބޭނުންވާ ލަފާ.',         '#c46a12', 5)
+) as s(slug, name_en, name_dv, description_en, description_dv, color, position)
+where not exists (select 1 from public.sections);

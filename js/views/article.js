@@ -1,0 +1,224 @@
+// Article page: progress bar, listen, save, share, contents, like,
+// related articles and comments.
+import { app, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session } from '../app.js';
+import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
+import { esc, icon, fmtDate, toast, modal, copyText, local, announce, $ } from '../ui.js';
+import { t } from '../i18n.js';
+import { url } from '../router.js';
+import { card } from './cards.js';
+import { setupListen, trackProgress, isSaved, toggleSaved } from '../reader.js';
+import { notFoundView } from './misc.js';
+
+export async function articleView(main, { slug }) {
+  const post = await app.store.getPost(slug);
+  if (!post) return notFoundView(main);
+  const s = sectionById(post.section_id);
+  const live = post.status === 'published' && new Date(post.published_at) <= new Date();
+  const dir = post.lang === 'dv' ? 'rtl' : 'ltr';
+  setMeta(post.title, post.excerpt);
+
+  // Body: cleaned, each block marked with its language, headings given ids.
+  const body = document.createElement('div');
+  body.innerHTML = markBlockLanguage(sanitizeHtml(post.body));
+  const heads = [...body.querySelectorAll('h2, h3')];
+  heads.forEach((h, i) => { h.id = 'part-' + (i + 1); });
+  const canEdit = session() && (isStaff() || post.author_id === session().user.id);
+
+  main.innerHTML = `
+  <div class="article-wrap" style="--c:${esc(s?.color || 'var(--brand)')}">
+    ${live ? '' : `<p class="notice">${icon('eyeoff')}<span>${esc(post.status === 'published' ? t('scheduled_notice', { date: fmtDate(post.published_at, true) }) : t('not_public_notice'))}</span></p>`}
+    <article class="article" lang="${post.lang}" dir="${dir}" aria-labelledby="art-title">
+      <header class="art-head">
+        <nav class="crumbs" aria-label="${esc(t('breadcrumb'))}"><a href="${url('/')}">${esc(t('home'))}</a>${icon('chevron', 'flip')}${s ? sectionChip(s) : ''}</nav>
+        ${post.is_breaking ? `<span class="badge-live">${esc(t('breaking'))}</span>` : ''}
+        <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
+        ${post.excerpt ? `<p class="dek">${esc(post.excerpt)}</p>` : ''}
+        <div class="byline">
+          <span class="avatar" aria-hidden="true">${esc((post.author?.display_name || app.settings.site_name).slice(0, 1))}</span>
+          <div>
+            <p class="by">${post.author ? `<a href="${url('/author/' + post.author.id)}">${esc(post.author.display_name)}</a>` : esc(app.settings.site_name)}</p>
+            <p class="meta">${post.published_at ? `<time datetime="${esc(post.published_at)}">${esc(fmtDate(post.published_at))}</time><span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}</p>
+          </div>
+        </div>
+        <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
+          <div class="listen" data-listen></div>
+          <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
+          <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
+          ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
+        </div>
+      </header>
+      <figure class="art-cover">
+        <img src="${esc(coverOf(post))}" alt="${esc(post.cover_url ? post.cover_alt : '')}">
+      </figure>
+      ${heads.length >= 3 ? `
+      <details class="toc">
+        <summary>${icon('list')}<span>${esc(t('in_this_article'))}</span></summary>
+        <ol>${heads.map(h => `<li class="${h.tagName === 'H3' ? 'sub' : ''}"><button type="button" class="linkish" data-goto="${h.id}">${esc(h.textContent)}</button></li>`).join('')}</ol>
+      </details>` : ''}
+      <div class="prose">${body.innerHTML}</div>
+      ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
+      <footer class="art-foot">
+        <button type="button" class="like" data-act="like" aria-pressed="false"></button>
+        <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share_this'))}</span></button>
+      </footer>
+    </article>
+    ${post.author ? `
+    <aside class="author-box" aria-label="${esc(t('about_the_author'))}">
+      <span class="avatar big" aria-hidden="true">${esc(post.author.display_name.slice(0, 1))}</span>
+      <div>
+        <p class="eyebrow">${esc(t('written_by'))}</p>
+        <h2><a href="${url('/author/' + post.author.id)}">${esc(post.author.display_name)}</a></h2>
+        ${post.author.bio ? `<p>${esc(post.author.bio)}</p>` : ''}
+      </div>
+    </aside>` : ''}
+    <section class="related band" aria-labelledby="rel-h" hidden>
+      <h2 id="rel-h">${esc(t('related'))}</h2>
+      <div class="grid grid-medium" data-related></div>
+    </section>
+    ${live ? `
+    <section class="comments" aria-labelledby="com-h">
+      <h2 id="com-h">${esc(t('comments'))} <span data-count></span></h2>
+      <ol class="comment-list" data-comments></ol>
+      <form class="comment-form" novalidate>
+        <h3>${esc(t('leave_comment'))}</h3>
+        <label class="field"><span>${esc(t('your_name'))}</span><input id="c-name" name="author_name" required maxlength="60" autocomplete="name"></label>
+        <label class="field"><span>${esc(t('your_comment'))}</span><textarea id="c-body" name="comment" required minlength="2" maxlength="2000" rows="4"></textarea></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="hint">${esc(t('comment_moderation_hint'))}</p>
+        <button class="btn primary">${icon('send')}<span>${esc(t('send_comment'))}</span></button>
+      </form>
+    </section>` : ''}
+  </div>`;
+
+  const articleEl = $('.article', main);
+  trackProgress(post, articleEl);
+  const toggleListen = setupListen($('[data-listen]', main), articleEl);
+
+  // Save button
+  const saveBtns = main.querySelectorAll('[data-act="save"]');
+  const paintSave = () => saveBtns.forEach(b => {
+    const on = isSaved(post.slug);
+    b.setAttribute('aria-pressed', on);
+    b.innerHTML = `${icon(on ? 'bookmarked' : 'bookmark')}<span>${esc(t(on ? 'saved' : 'save'))}</span>`;
+  });
+  paintSave();
+  const save = () => { const on = toggleSaved(post); paintSave(); toast(t(on ? 'saved_for_later' : 'removed_from_saved')); };
+
+  // Like button
+  const likeBtn = $('[data-act="like"]', main);
+  const liked = () => local.get('liked', []).includes(post.id);
+  let likes = post.likes;
+  const paintLike = () => {
+    likeBtn.setAttribute('aria-pressed', liked());
+    likeBtn.innerHTML = `${icon(liked() ? 'hearted' : 'heart')}<span>${esc(t('like'))}</span><span class="count">${likes}</span>`;
+    likeBtn.setAttribute('aria-label', t('like_label', { n: likes }));
+  };
+  paintLike();
+  likeBtn.disabled = !live;
+
+  async function share() {
+    const link = shareUrl('/article/' + post.slug);
+    if (navigator.share) {
+      try { await navigator.share({ title: post.title, text: post.excerpt, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const enc = encodeURIComponent;
+    const targets = [
+      ['whatsapp', 'WhatsApp', `https://wa.me/?text=${enc(post.title + ' ' + link)}`],
+      ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${enc(link)}`],
+      ['xsocial', 'X', `https://x.com/intent/post?text=${enc(post.title)}&url=${enc(link)}`],
+      ['telegram', 'Telegram', `https://t.me/share/url?url=${enc(link)}&text=${enc(post.title)}`],
+      ['mail', t('email'), `mailto:?subject=${enc(post.title)}&body=${enc(link)}`],
+    ];
+    modal({
+      title: t('share_this'),
+      body: `<div class="share-grid">${targets.map(([ic, label, href]) => `<a class="share-btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${icon(ic)}<span>${esc(label)}</span></a>`).join('')}
+        <button type="button" class="share-btn" data-copy>${icon('link')}<span>${esc(t('copy_link'))}</span></button></div>
+        <p class="share-url" dir="ltr">${esc(link)}</p>`,
+      onOpen: dlg => dlg.querySelector('[data-copy]').addEventListener('click', () => copyText(link)),
+    });
+  }
+
+  main.addEventListener('click', async e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    const goto = e.target.closest('[data-goto]')?.dataset.goto;
+    if (goto) { const h = document.getElementById(goto); h.setAttribute('tabindex', '-1'); h.scrollIntoView(); h.focus(); }
+    if (act === 'save') save();
+    if (act === 'share') share();
+    if (act === 'like' && live) {
+      const list = local.get('liked', []);
+      const was = list.includes(post.id);
+      local.set('liked', was ? list.filter(id => id !== post.id) : [...list, post.id]);
+      likes = Math.max(0, likes + (was ? -1 : 1));
+      paintLike();
+      announce(t(was ? 'like_removed' : 'liked'));
+      likes = await app.store.react(post.id, was ? -1 : 1);
+      paintLike();
+    }
+  });
+
+  app.articleActions = { listen: toggleListen, save, share };
+
+  // Count the visit once every 6 hours per device.
+  if (live) {
+    const seen = local.get('seen', {});
+    if (!seen[post.id] || Date.now() - seen[post.id] > 6 * 36e5) {
+      seen[post.id] = Date.now();
+      local.set('seen', seen);
+      app.store.trackView(post.id).catch(() => {});
+    }
+  }
+
+  // Related: same section first, then the latest.
+  const [same, latest] = await Promise.all([
+    post.section_id ? app.store.listPosts({ section_id: post.section_id, limit: 4 }) : { items: [] },
+    app.store.listPosts({ limit: 4 }),
+  ]);
+  const related = [...same.items, ...latest.items].filter((p, i, a) => p.id !== post.id && a.findIndex(x => x.id === p.id) === i).slice(0, 3);
+  if (related.length && document.contains(articleEl)) {
+    $('[data-related]', main).innerHTML = related.map(p => card(p, 'medium', { headingLevel: 3 })).join('');
+    $('.related', main).hidden = false;
+  }
+
+  if (live) setupComments(main, post);
+}
+
+async function setupComments(main, post) {
+  const list = $('[data-comments]', main);
+  const count = $('[data-count]', main);
+  const paint = items => {
+    count.textContent = items.length ? `(${items.length})` : '';
+    list.innerHTML = items.length ? items.map(c => `
+      <li class="comment">
+        <span class="avatar" aria-hidden="true">${esc(c.author_name.slice(0, 1))}</span>
+        <div>
+          <p class="c-head"><strong>${esc(c.author_name)}</strong> <time datetime="${esc(c.created_at)}">${esc(fmtDate(c.created_at))}</time></p>
+          <p dir="auto">${esc(c.body)}</p>
+        </div>
+      </li>`).join('') : `<li class="hint">${esc(t('no_comments'))}</li>`;
+  };
+  paint(await app.store.listComments(post.id));
+  const form = $('.comment-form', main);
+  const opened = Date.now();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const fields = form.elements;
+    const name = fields.author_name.value.trim();
+    const body = fields.comment.value.trim();
+    if (fields.website.value || Date.now() - opened < 3000) return; // likely a robot
+    if (!name || body.length < 2) {
+      toast(t('comment_fill_both'), 'error');
+      (name ? fields.comment : fields.author_name).focus();
+      return;
+    }
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    try {
+      await app.store.addComment({ post_id: post.id, author_name: name.slice(0, 60), body: body.slice(0, 2000) });
+      form.reset();
+      toast(t('comment_sent'));
+    } catch {
+      toast(t('something_wrong'), 'error');
+    } finally { btn.disabled = false; }
+  });
+}
+

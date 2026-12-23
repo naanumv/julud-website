@@ -1,0 +1,174 @@
+// Reader comforts: reading settings (theme, text size, contrast, motion),
+// saved articles, reading progress and "Listen to this article".
+import { local, esc, icon, modal, announce, $ } from './ui.js';
+import { t } from './i18n.js';
+
+// ----- Reading settings -----
+const root = document.documentElement;
+const viewerTheme = root.dataset.theme || '';
+const DEFAULTS = { theme: 'auto', text: 1, contrast: false, motion: 'auto' };
+
+export const prefs = () => ({ ...DEFAULTS, ...local.get('prefs', {}) });
+
+export function applyPrefs(p = prefs()) {
+  if (p.theme === 'auto') { if (viewerTheme) root.dataset.theme = viewerTheme; else delete root.dataset.theme; } else root.dataset.theme = p.theme;
+  root.dataset.text = String(p.text);
+  root.toggleAttribute('data-contrast', !!p.contrast);
+  root.toggleAttribute('data-reduce-motion', p.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+export const reducedMotion = () => root.hasAttribute('data-reduce-motion');
+
+export function openReadingSettings() {
+  const p = prefs();
+  const radio = (name, value, label, checked) =>
+    `<label class="opt"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}><span>${esc(label)}</span></label>`;
+  const body = `
+    <fieldset class="opts"><legend>${esc(t('theme'))}</legend>
+      ${radio('theme', 'auto', t('theme_auto'), p.theme === 'auto')}
+      ${radio('theme', 'light', t('theme_light'), p.theme === 'light')}
+      ${radio('theme', 'dark', t('theme_dark'), p.theme === 'dark')}
+    </fieldset>
+    <fieldset class="opts"><legend>${esc(t('text_size'))}</legend>
+      ${[1, 2, 3, 4].map(n => radio('text', n, t('text_size_' + n), p.text === n)).join('')}
+    </fieldset>
+    <label class="switch"><input type="checkbox" name="contrast" ${p.contrast ? 'checked' : ''}><span>${esc(t('high_contrast'))}</span></label>
+    <label class="switch"><input type="checkbox" name="motion" ${p.motion === 'reduce' ? 'checked' : ''}><span>${esc(t('reduce_motion'))}</span></label>
+    <p class="hint">${esc(t('settings_saved_hint'))}</p>`;
+  modal({
+    title: t('reading_settings'), body,
+    actions: [{ label: t('done'), value: null, kind: 'primary' }],
+    onOpen(dlg) {
+      dlg.addEventListener('change', () => {
+        const f = dlg.querySelector('form');
+        const next = {
+          theme: f.elements.theme.value, text: Number(f.elements.text.value),
+          contrast: f.elements.contrast.checked, motion: f.elements.motion.checked ? 'reduce' : 'auto',
+        };
+        local.set('prefs', next);
+        applyPrefs(next);
+        announce(t('settings_changed'));
+      });
+    },
+  });
+}
+
+// ----- Saved articles (kept on this device) -----
+export const savedList = () => local.get('saved', []);
+export const isSaved = slug => savedList().some(s => s.slug === slug);
+export function toggleSaved(post) {
+  const list = savedList();
+  const keep = list.filter(s => s.slug !== post.slug);
+  const nowSaved = keep.length === list.length;
+  if (nowSaved) {
+    const { slug, title, excerpt, section_id, cover_url, cover_alt, lang, published_at, reading_minutes, id } = post;
+    keep.unshift({ id, slug, title, excerpt, section_id, cover_url, cover_alt, lang, published_at, reading_minutes });
+  }
+  local.set('saved', keep.slice(0, 200));
+  return nowSaved;
+}
+
+// ----- Reading progress -----
+let stopProgress = () => {};
+export function trackProgress(post, articleEl) {
+  stopProgress();
+  const bar = document.getElementById('progress');
+  bar.hidden = false;
+  const update = () => {
+    const rect = articleEl.getBoundingClientRect();
+    const total = rect.height - innerHeight * 0.6;
+    const pct = Math.min(100, Math.max(0, Math.round((-rect.top / Math.max(total, 1)) * 100)));
+    bar.style.setProperty('--p', pct + '%');
+    if (pct > 3) {
+      const map = local.get('reading', {});
+      map[post.slug] = { pct, title: post.title, lang: post.lang, section_id: post.section_id, at: Date.now() };
+      local.set('reading', map);
+    }
+  };
+  const onScroll = () => requestAnimationFrame(update);
+  addEventListener('scroll', onScroll, { passive: true });
+  update();
+  stopProgress = () => { removeEventListener('scroll', onScroll); bar.hidden = true; };
+  return stopProgress;
+}
+export const stopTracking = () => stopProgress();
+
+export function continueReading() {
+  const map = local.get('reading', {});
+  return Object.entries(map).map(([slug, v]) => ({ slug, ...v }))
+    .filter(v => v.pct > 5 && v.pct < 90).sort((a, b) => b.at - a.at)[0] || null;
+}
+
+// ----- Listen to this article (the browser's own speech) -----
+const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+let listen = null;
+
+export function stopListening() {
+  if (!listen) return;
+  listen.stopped = true;
+  synth.cancel();
+  listen.blocks.forEach(b => b.classList.remove('speaking'));
+  listen.render('idle');
+  listen = null;
+}
+
+function voiceFor(lang) {
+  const voices = synth.getVoices();
+  return voices.find(v => v.lang.toLowerCase().startsWith(lang)) || (lang === 'en' ? voices.find(v => /^en/i.test(v.lang)) : null);
+}
+
+// Wires up the listen controls inside `box` for the article element `el`.
+export function setupListen(box, el) {
+  if (!synth) { box.hidden = true; return; }
+  const speeds = [0.8, 1, 1.25, 1.5];
+  let speed = local.get('speed', 1);
+  const render = state => {
+    box.innerHTML = `
+      <button type="button" class="btn ghost" data-act="toggle" aria-pressed="${state === 'playing'}">
+        ${icon(state === 'playing' ? 'pause' : 'play')}<span>${esc(t(state === 'playing' ? 'pause' : state === 'paused' ? 'resume' : 'listen'))}</span>
+      </button>
+      ${state === 'idle' ? '' : `<button type="button" class="btn ghost icon-only" data-act="stop" aria-label="${esc(t('stop'))}">${icon('stop')}</button>`}
+      <button type="button" class="btn ghost speed" data-act="speed" aria-label="${esc(t('speed_label', { n: speed }))}">${speed}×</button>`;
+  };
+  render('idle');
+  box.onclick = e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'toggle') toggle();
+    if (act === 'stop') stopListening();
+    if (act === 'speed') {
+      speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+      local.set('speed', speed);
+      announce(t('speed_label', { n: speed }));
+      if (listen) { listen.token++; synth.cancel(); synth.resume(); render('playing'); speak(); } else render('idle');
+    }
+  };
+  const blocks = () => [$('h1', el), ...el.querySelectorAll('.prose p, .prose h2, .prose h3, .prose h4, .prose li, .prose blockquote > p, .prose figcaption')].filter(b => b && b.textContent.trim());
+  function speak() {
+    if (!listen || listen.stopped) return;
+    const block = listen.blocks[listen.index];
+    if (!block) { stopListening(); announce(t('listen_finished')); return; }
+    const l = block.closest('[lang]')?.getAttribute('lang') || 'en';
+    const voice = voiceFor(l);
+    listen.blocks.forEach(b => b.classList.toggle('speaking', b === block));
+    if (!reducedMotion()) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!voice && l === 'dv') {
+      if (!listen.warned) { announce(t('no_dv_voice'), true); listen.warned = true; }
+      listen.index++; speak(); return;
+    }
+    const u = new SpeechSynthesisUtterance(block.textContent.trim());
+    if (voice) u.voice = voice;
+    u.lang = voice?.lang || l;
+    u.rate = speed;
+    const token = listen.token;
+    u.onend = () => { if (listen && !listen.stopped && token === listen.token) { listen.index++; speak(); } };
+    synth.speak(u);
+  }
+  function toggle() {
+    if (!listen) {
+      listen = { blocks: blocks(), index: 0, token: 0, render, stopped: false };
+      render('playing'); speak(); return;
+    }
+    if (synth.paused) { synth.resume(); render('playing'); } else { synth.pause(); render('paused'); }
+  }
+  return toggle;
+}

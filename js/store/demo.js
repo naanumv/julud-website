@@ -1,0 +1,233 @@
+// Preview mode: the same functions as store/supabase.js, kept in this
+// browser only, filled with sample articles. Used when js/config.js has no
+// Supabase address, so the site can be tried before it goes online.
+import { sampleData } from './demo-data.js';
+import { local } from '../ui.js';
+
+const KEY = 'demo-db-v1';
+let db = local.get(KEY) || sampleData();
+let session = null;
+const listeners = new Set();
+
+const save = () => local.set(KEY, db);
+const copy = v => structuredClone(v);
+const now = () => Date.now();
+const isLive = p => p.status === 'published' && p.published_at && new Date(p.published_at).getTime() <= now();
+const me = () => session && db.people.find(u => u.id === session.user.id);
+const role = () => me()?.role;
+const staff = () => ['owner', 'editor'].includes(role());
+const canPublish = () => staff() || !!me()?.can_publish;
+const authorOf = p => {
+  const a = db.people.find(u => u.id === p.author_id);
+  return a ? { id: a.id, display_name: a.display_name, bio: a.bio, avatar_url: a.avatar_url } : null;
+};
+const visible = p => isLive(p) || (session && (p.author_id === session.user.id || staff()));
+const fail = code => { throw new Error(code); };
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function setSession(user) {
+  session = user ? { user: { id: user.id, email: user.email }, profile: copy(user) } : null;
+  local.set('demo-session', user ? user.id : null);
+  listeners.forEach(fn => fn(session));
+}
+
+export const store = {
+  mode: 'demo',
+
+  async init() {
+    const id = local.get('demo-session');
+    const user = id && db.people.find(u => u.id === id);
+    if (user) session = { user: { id: user.id, email: user.email }, profile: copy(user) };
+  },
+
+  // Preview only: start again with fresh sample content.
+  async resetDemo() { db = sampleData(); save(); setSession(null); },
+
+  session: () => session,
+  onAuthChange(fn) { listeners.add(fn); },
+  async signIn(email) {
+    const user = db.people.find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
+    if (!user) fail('bad_login');
+    setSession(user);
+    return session;
+  },
+  async signOut() { setSession(null); },
+  async changePassword() {},
+  async updateMyProfile(fields) {
+    Object.assign(me(), fields); save(); setSession(me());
+    return copy(me());
+  },
+
+  async getSettings() { return copy(db.settings); },
+  async saveSettings(fields) {
+    if (role() !== 'owner') fail('not_allowed');
+    Object.assign(db.settings, fields); save(); return copy(db.settings);
+  },
+
+  async listSections() { return copy([...db.sections].sort((a, b) => a.position - b.position)); },
+  async saveSection(s) {
+    if (role() !== 'owner') fail('not_allowed');
+    if (db.sections.some(x => x.slug === s.slug && x.id !== s.id)) fail('duplicate');
+    let row = s.id && db.sections.find(x => x.id === s.id);
+    if (row) Object.assign(row, s); else { row = { id: 's-' + uid(), in_menu: true, position: db.sections.length, ...s }; db.sections.push(row); }
+    save(); return copy(row);
+  },
+  async deleteSection(id) {
+    if (role() !== 'owner') fail('not_allowed');
+    db.sections = db.sections.filter(s => s.id !== id);
+    db.posts.forEach(p => { if (p.section_id === id) p.section_id = null; });
+    save();
+  },
+
+  async listPages({ all = false } = {}) {
+    return copy(db.pages.filter(p => all || p.published).sort((a, b) => a.position - b.position));
+  },
+  async getPage(slug) {
+    const p = db.pages.find(x => x.slug === slug && (x.published || role() === 'owner'));
+    return p ? copy(p) : null;
+  },
+  async savePage(p) {
+    if (role() !== 'owner') fail('not_allowed');
+    if (db.pages.some(x => x.slug === p.slug && x.id !== p.id)) fail('duplicate');
+    let row = p.id && db.pages.find(x => x.id === p.id);
+    if (row) Object.assign(row, p, { updated_at: new Date().toISOString() });
+    else { row = { id: 'pg-' + uid(), position: db.pages.length, updated_at: new Date().toISOString(), ...p }; db.pages.push(row); }
+    save(); return copy(row);
+  },
+  async deletePage(id) {
+    if (role() !== 'owner') fail('not_allowed');
+    db.pages = db.pages.filter(p => p.id !== id); save();
+  },
+
+  async listPosts({ scope = 'public', section_id, author_id, status, mine, breaking, featured, q, since, limit = 12, offset = 0, order } = {}) {
+    let list = db.posts.filter(p => (scope === 'public' ? isLive(p) : visible(p)));
+    if (status === 'scheduled') list = list.filter(p => p.status === 'published' && !isLive(p));
+    else if (status === 'published') list = list.filter(isLive);
+    else if (status) list = list.filter(p => p.status === status);
+    if (mine) list = list.filter(p => p.author_id === session?.user.id);
+    if (section_id) list = list.filter(p => p.section_id === section_id);
+    if (author_id) list = list.filter(p => p.author_id === author_id);
+    if (breaking) list = list.filter(p => p.is_breaking);
+    if (featured) list = list.filter(p => p.is_featured);
+    if (since) list = list.filter(p => p.published_at && p.published_at >= since);
+    if (q && q.trim()) {
+      const needle = q.trim().toLowerCase();
+      list = list.filter(p => [p.title, p.excerpt, p.body_text].some(f => f.toLowerCase().includes(needle)));
+    }
+    const sort = order || (scope === 'public' ? 'published_at' : 'updated_at');
+    list.sort((a, b) => (sort === 'views' ? b.views - a.views : String(b[sort] || '').localeCompare(String(a[sort] || ''))));
+    return {
+      items: copy(list.slice(offset, offset + limit)).map(p => { delete p.body; delete p.body_text; return { ...p, author: authorOf(p) }; }),
+      total: list.length,
+    };
+  },
+  async getPost(slug) {
+    const p = db.posts.find(x => x.slug === slug && visible(x));
+    return p ? { ...copy(p), author: authorOf(p) } : null;
+  },
+  async getPostById(id) {
+    const p = db.posts.find(x => x.id === id && visible(x));
+    return p ? copy(p) : null;
+  },
+  async savePost(data) {
+    if (!session) fail('not_allowed');
+    if (data.status === 'published' && !canPublish()) fail('not_allowed');
+    const { author, ...fields } = data;
+    let row = fields.id && db.posts.find(x => x.id === fields.id);
+    if (row && row.author_id !== session.user.id && !staff()) fail('not_allowed');
+    const stamp = new Date().toISOString();
+    if (row && fields.slug) {
+      const base = fields.slug;
+      while (db.posts.some(x => x.slug === fields.slug && x.id !== row.id)) fields.slug = base + '-' + uid().slice(0, 4);
+    }
+    if (row) Object.assign(row, fields, { updated_at: stamp });
+    else {
+      let slug = fields.slug;
+      while (db.posts.some(x => x.slug === slug)) slug = fields.slug + '-' + uid().slice(0, 4);
+      row = { views: 0, likes: 0, tags: [], created_at: stamp, ...fields, id: 'p-' + uid(), slug, author_id: session.user.id, updated_at: stamp };
+      db.posts.push(row);
+    }
+    save(); return copy(row);
+  },
+  async deletePost(id) {
+    const p = db.posts.find(x => x.id === id);
+    if (!p || !(staff() || (p.author_id === session?.user.id && p.status !== 'published'))) fail('not_allowed');
+    db.posts = db.posts.filter(x => x.id !== id);
+    db.comments = db.comments.filter(c => c.post_id !== id);
+    save();
+  },
+
+  async trackView(id) {
+    const p = db.posts.find(x => x.id === id && isLive(x));
+    if (!p) return;
+    p.views += 1;
+    const day = new Date().toISOString().slice(0, 10);
+    const d = db.daily.find(x => x.day === day);
+    if (d) d.views += 1; else db.daily.push({ day, views: 1 });
+    save();
+  },
+  async react(id, delta) {
+    const p = db.posts.find(x => x.id === id && isLive(x));
+    if (!p) return 0;
+    p.likes = Math.max(0, p.likes + delta); save(); return p.likes;
+  },
+
+  async listComments(postId) {
+    return copy(db.comments.filter(c => c.post_id === postId && c.status === 'approved').sort((a, b) => a.created_at.localeCompare(b.created_at)));
+  },
+  async addComment({ post_id, author_name, body }) {
+    db.comments.push({ id: 'c-' + uid(), post_id, author_name, body, status: 'pending', created_at: new Date().toISOString() }); save();
+  },
+  async listAllComments(status) {
+    if (!staff()) fail('not_allowed');
+    return copy(db.comments.filter(c => !status || c.status === status).sort((a, b) => b.created_at.localeCompare(a.created_at)))
+      .map(c => { const p = db.posts.find(x => x.id === c.post_id); return { ...c, post: p ? { title: p.title, slug: p.slug } : null }; });
+  },
+  async setCommentStatus(id, status) {
+    if (!staff()) fail('not_allowed');
+    db.comments.find(c => c.id === id).status = status; save();
+  },
+  async deleteComment(id) {
+    if (!staff()) fail('not_allowed');
+    db.comments = db.comments.filter(c => c.id !== id); save();
+  },
+
+  uploadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('upload'));
+      reader.readAsDataURL(blob);
+    });
+  },
+
+  async listPeople() {
+    if (role() !== 'owner') fail('not_allowed');
+    return copy(db.people);
+  },
+  async people(action, p) {
+    if (role() !== 'owner') fail('not_allowed');
+    if (action === 'create') {
+      if (db.people.some(u => u.email.toLowerCase() === p.email.toLowerCase())) fail('email_taken');
+      db.people.push({ id: 'u-' + uid(), email: p.email, display_name: p.display_name, role: p.role, can_publish: !!p.can_publish, bio: '', avatar_url: null, created_at: new Date().toISOString() });
+    } else if (action === 'update') {
+      if (p.id === session.user.id) fail('not_self');
+      Object.assign(db.people.find(u => u.id === p.id), { role: p.role, can_publish: !!p.can_publish, display_name: p.display_name });
+    } else if (action === 'remove') {
+      if (p.id === session.user.id) fail('not_self');
+      db.people = db.people.filter(u => u.id !== p.id);
+      db.posts.forEach(x => { if (x.author_id === p.id) x.author_id = null; });
+    }
+    save();
+    return { ok: true };
+  },
+
+  async stats() {
+    if (!session) fail('not_allowed');
+    return {
+      posts: copy(db.posts.filter(visible)).map(({ body, body_text, ...p }) => p),
+      daily: copy(db.daily),
+      pendingComments: staff() ? db.comments.filter(c => c.status === 'pending').length : 0,
+    };
+  },
+};
