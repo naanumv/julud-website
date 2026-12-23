@@ -245,6 +245,8 @@ const S = {
   show_as_list: ['Show as a list', 'ލިސްޓެއްގެ ގޮތުގައި ދައްކާ'],
   n_reads: ['{n} reads', '{n} ކިޔުން'],
   n_reads_one: ['1 read', '1 ކިޔުން'],
+  read_times: ['Read {n} times', '{n} ފަހަރު ކިޔާފައި'],
+  read_times_one: ['Read once', 'އެއް ފަހަރު ކިޔާފައި'],
   no_reads_yet: ['Reads will show here once articles are published.', 'ލިޔުން ޝާއިޢުކުރުމުން ކިޔުމުގެ އަދަދު މިތާ ފެންނާނެ.'],
   your_drafts: ['Your drafts', 'ތިބާގެ ޑްރާފްޓުތައް'],
   no_drafts: ['No drafts. Everything is published.', 'ޑްރާފްޓެއް ނެތް. ހުރިހާ ލިޔުމެއް ޝާއިޢުކޮށްފި.'],

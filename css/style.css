@@ -879,3 +879,7 @@ body:has(#listen-bar) #install-bar { display: none; }
 .hero.solo { grid-template-columns: 1fr; max-width: 980px; }
 .duo.solo { grid-template-columns: 1fr; max-width: 760px; }
 .popular .side-title .ico { color: #c27400; }
+
+/* How many times an article was read, at its end. */
+.read-count { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 28px auto 0; max-width: 760px; color: var(--muted); font-weight: 600; font-size: .95rem; }
+.read-count .ico { width: 18px; height: 18px; color: var(--brand); }

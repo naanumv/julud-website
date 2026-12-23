@@ -69,6 +69,7 @@ export async function articleView(main, { slug }) {
       </details>` : ''}
       <div class="prose">${body.innerHTML}</div>
       ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
+      <p class="read-count" data-reads hidden></p>
       <footer class="art-foot">
         <button type="button" class="like" data-act="like" aria-pressed="false"></button>
         <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share_this'))}</span></button>
@@ -205,14 +206,22 @@ export async function articleView(main, { slug }) {
 
   app.articleActions = { listen: toggleListen, save, share };
 
-  // Count the visit once every 6 hours per device.
-  if (live) {
+  // Count one read per device for each article; the writer's own visits and
+  // those of the owner and editors are not counted.
+  let reads = post.views || 0;
+  if (live && !canEdit) {
     const seen = local.get('seen', {});
-    if (!seen[post.id] || Date.now() - seen[post.id] > 6 * 36e5) {
+    if (!seen[post.id]) {
       seen[post.id] = Date.now();
       local.set('seen', seen);
+      reads++;
       app.store.trackView(post.id).catch(() => {});
     }
+  }
+  const readsEl = $('[data-reads]', main);
+  if (live && reads > 0) {
+    readsEl.innerHTML = `${icon('eye')}<span>${esc(t('read_times', { n: reads }))}</span>`;
+    readsEl.hidden = false;
   }
 
   // Related: same section first, then the latest (none when offline).
