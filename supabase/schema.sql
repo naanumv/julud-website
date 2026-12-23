@@ -188,6 +188,12 @@ create table if not exists public.push_subscriptions (
   auth       text not null,
   created_at timestamptz not null default now()
 );
+-- What each reader wants to hear about. sections / writers: the ticked ones,
+-- or empty (null) for all, so new sections and writers are included.
+-- follows: writers followed from their profile, heard about in any section.
+alter table public.push_subscriptions add column if not exists sections uuid[];
+alter table public.push_subscriptions add column if not exists writers uuid[];
+alter table public.push_subscriptions add column if not exists follows uuid[] not null default '{}';
 
 -- The site's own notification key pair, made by the site's server the first
 -- time it is needed. Only the server (secret key) can read it; browsers get

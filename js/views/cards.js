@@ -1,7 +1,7 @@
 // Article cards used across the site. Each card has a single link (the
 // title) that covers the whole card, so screen readers hear one clear link
 // and sighted visitors can click anywhere on it.
-import { esc, postedHtml } from '../ui.js';
+import { esc, postedHtml, metaBit } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { avatar, sectionById, sectionChip, coverOf, nameOf } from '../app.js';
@@ -13,7 +13,7 @@ export function meta(p, { author = true } = {}) {
   if (author && p.author) bits.push(`<a class="by-link" href="${url('/author/' + p.author.id)}">${avatar(p.author, 'xs')}<span>${esc(nameOf(p.author))}</span></a>`);
   if (p.published_at) bits.push(postedHtml(p.published_at));
   bits.push(`<span>${esc(t('min_read', { n: p.reading_minutes || 1 }))}</span>`);
-  return `<p class="meta">${bits.join('<span class="dot" aria-hidden="true">·</span>')}</p>`;
+  return `<p class="meta">${bits[0]}${bits.slice(1).map(metaBit).join('')}</p>`;
 }
 
 export function card(p, size = 'medium', { headingLevel = 3, showSection = true, showExcerpt } = {}) {

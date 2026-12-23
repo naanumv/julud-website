@@ -86,14 +86,20 @@ async function sendOne(sub, payload, siteUrl, siteKey) {
   return !!res?.ok;
 }
 
-// Notifies every reader about one article, once. Returns 'sent' or 'skipped'.
+// A reader hears about an article when they follow its writer from the
+// writer's profile, or when both its section and its writer are ticked in
+// their choices (empty means all).
+export const wants = (s, post) => (s.follows || []).includes(post.author_id)
+  || ((s.sections == null || s.sections.includes(post.section_id)) && (s.writers == null || s.writers.includes(post.author_id)));
+
+// Notifies the readers who want this article, once. Returns 'sent' or 'skipped'.
 export async function notifyReaders(postId, siteUrl) {
   if (!pushReady()) return 'skipped';
   const [settings] = (await db('site_settings?id=eq.1&select=push_on,site_name')) || [];
   if (!settings?.push_on) return 'skipped';
   const now = new Date();
   const claimed = await db(
-    `posts?id=eq.${encodeURIComponent(postId)}&status=eq.published&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&push_sent_at=is.null&select=slug,title,excerpt,cover_url,lang`,
+    `posts?id=eq.${encodeURIComponent(postId)}&status=eq.published&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&push_sent_at=is.null&select=slug,title,excerpt,cover_url,lang,section_id,author_id`,
     { method: 'PATCH', body: { push_sent_at: now.toISOString() } },
   );
   const post = claimed?.[0];
@@ -106,9 +112,10 @@ export async function notifyReaders(postId, siteUrl) {
     image: post.cover_url || undefined, lang: post.lang, site: settings.site_name,
   });
   for (let from = 0; ; from += 500) {
-    const subs = (await db(`push_subscriptions?select=endpoint,p256dh,auth&order=created_at&offset=${from}&limit=500`)) || [];
+    const page = (await db(`push_subscriptions?select=endpoint,p256dh,auth,sections,writers,follows&order=created_at&offset=${from}&limit=500`)) || [];
+    const subs = page.filter(s => wants(s, post));
     for (let i = 0; i < subs.length; i += 25) await Promise.all(subs.slice(i, i + 25).map(s => sendOne(s, payload, base, siteKey)));
-    if (subs.length < 500) break;
+    if (page.length < 500) break;
   }
   return 'sent';
 }

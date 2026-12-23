@@ -71,6 +71,9 @@ export const store = {
     const p = db.people.find(u => u.id === id);
     return p ? publicCard(p) : null;
   },
+  async listWriters() {
+    return db.people.map(publicCard).map(({ id, display_name, is_owner }) => ({ id, display_name, is_owner }));
+  },
   async getOwner() {
     const o = db.people.find(u => u.role === 'owner');
     return o ? publicCard(o) : null;

@@ -138,6 +138,7 @@ function renderFooter() {
     <div class="foot-brand">
       <a class="brand" href="${url('/')}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
       ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
+      ${app.settings.contact_phone || app.settings.contact_email ? `<p class="contact-links">${app.settings.contact_phone ? phoneLink(app.settings.contact_phone) : ''}${app.settings.contact_email ? mailLink(app.settings.contact_email) : ''}</p>` : ''}
       ${socials.length ? `<ul class="socials" aria-label="${esc(t('follow'))}">${socials.map(([k, label]) => `<li><a href="${esc(soc[k])}" target="_blank" rel="noopener noreferrer" aria-label="${label}">${icon(k === 'x' ? 'xsocial' : k)}</a></li>`).join('')}</ul>` : ''}
     </div>
     <nav aria-labelledby="f-sec"><h2 id="f-sec">${esc(t('sections'))}</h2><ul>
@@ -155,7 +156,6 @@ function renderFooter() {
       <button type="button" class="btn ghost" data-tool="lang" lang="${lang() === 'en' ? 'dv' : 'en'}">${icon('globe')}<span>${lang() === 'en' ? 'ދިވެހި' : 'English'}</span></button>
       <button type="button" class="btn ghost" data-tool="keys">${icon('keyboard')}<span>${esc(t('shortcuts'))}</span></button>
       <div class="push-control" data-push-control></div>
-      ${app.settings.contact_phone || app.settings.contact_email ? `<p class="contact-links">${app.settings.contact_phone ? phoneLink(app.settings.contact_phone) : ''}${app.settings.contact_email ? mailLink(app.settings.contact_email) : ''}</p>` : ''}
     </div>
   </div>
   <div class="foot-bottom">

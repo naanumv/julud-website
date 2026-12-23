@@ -83,8 +83,8 @@ export async function homeView(main) {
       </ol>
     </div>
     <div class="about-card">
-      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: nameOf(app.owner) }) : '')}<p><strong>${esc(nameOf(app.owner))}</strong>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
       <h2>${esc(t('about_this_site'))}</h2>
+      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: nameOf(app.owner) }) : '')}<p><a class="about-name" href="${url('/author/' + app.owner.id)}">${esc(nameOf(app.owner))}</a>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
       ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
       <div class="about-links">
         ${app.pages.filter(p => p.in_menu || p.in_footer).slice(0, 3).map(p => `<a class="btn ghost" href="${url('/page/' + p.slug)}">${esc(pageTitle(p))}</a>`).join('')}

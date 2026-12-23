@@ -6,7 +6,8 @@ export const lang = () => current;
 export const setLang = l => { current = l === 'dv' ? 'dv' : 'en'; };
 
 export function t(key, vars = {}) {
-  const pair = S[key];
+  // "1 article", not "1 articles": a key_one text is used when n is 1.
+  const pair = (vars.n === 1 && S[key + '_one']) || S[key];
   const text = pair ? pair[current === 'dv' ? 1 : 0] || pair[0] : key;
   return text.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 }
@@ -23,6 +24,7 @@ const S = {
   search_hint: ['Type above to search every article.', 'ހުރިހާ ލިޔުމެއް ހޯދުމަށް މަތީގައި ލިޔުއްވާ.'],
   see_all_results: ['See all {n} results', 'ހުރިހާ {n} ނަތީޖާ ބަލާ'],
   n_results: ['{n} results for "{q}"', '"{q}" އަށް {n} ނަތީޖާ'],
+  n_results_one: ['1 result for "{q}"', '"{q}" އަށް 1 ނަތީޖާ'],
   no_results: ['Nothing found', 'އެއްވެސް އެއްޗެއް ނުފެނުނު'],
   no_results_text: ['No article matches "{q}". Try a shorter or different word.', '"{q}" އާ ގުޅޭ ލިޔުމެއް ނުފެނުނު. ކުރު ނުވަތަ އެހެން ބަހެއް ލިޔެ ބައްލަވާ.'],
   reading_settings: ['Reading settings', 'ކިޔުމުގެ ސެޓިންގްސް'],
@@ -76,12 +78,14 @@ const S = {
   email: ['Email', 'އީމެއިލް'],
   uncategorised: ['Other', 'އެހެނިހެން'],
   comments_waiting: ['{n} comments are waiting for your approval', '{n} ކޮމެންޓު ތިބާގެ ހުއްދަޔަށް މަޑުކުރަނީ'],
+  comments_waiting_one: ['1 comment is waiting for your approval', '1 ކޮމެންޓެއް ތިބާގެ ހުއްދަޔަށް މަޑުކުރަނީ'],
 
   // ----- Time -----
   just_now: ['Just now', 'މިހާރު'],
   minutes_ago: ['{n} min ago', '{n} މިނެޓު ކުރިން'],
   hours_ago: ['{n} h ago', '{n} ގަޑިއިރު ކުރިން'],
   days_ago: ['{n} days ago', '{n} ދުވަސް ކުރިން'],
+  days_ago_one: ['1 day ago', '1 ދުވަސް ކުރިން'],
   min_read: ['{n} min read', 'ކިޔުމަށް {n} މިނެޓު'],
   updated_on: ['Updated {date}', 'އަޕްޑޭޓްކުރީ {date}'],
 
@@ -101,8 +105,10 @@ const S = {
 
   // ----- Lists -----
   n_articles: ['{n} articles', '{n} ލިޔުން'],
+  n_articles_one: ['1 article', '1 ލިޔުން'],
   show_more: ['Show more', 'އިތުރަށް ދައްކާ'],
   loaded_more: ['{n} more articles added', 'އިތުރު {n} ލިޔުން ދައްކައިފި'],
+  loaded_more_one: ['1 more article added', 'އިތުރު 1 ލިޔުމެއް ދައްކައިފި'],
   section_empty: ['Nothing here yet', 'އަދި މިތާ އެއްވެސް ލިޔުމެއް ނެތް'],
   section_empty_text: ['Articles in this section will appear here.', 'މި ބަޔަށް ލިޔާ ލިޔުންތައް މިތާ ފެންނާނެ.'],
   writer: ['Writer', 'ލިޔުންތެރިޔާ'],
@@ -133,6 +139,7 @@ const S = {
   tags: ['Tags', 'ޓެގްތައް'],
   like: ['Like', 'ލައިކް'],
   like_label: ['Like this article, {n} likes', 'މި ލިޔުމަށް ލައިކް ދެއްވާ، {n} ލައިކް'],
+  like_label_one: ['Like this article, 1 like', 'މި ލިޔުމަށް ލައިކް ދެއްވާ، 1 ލައިކް'],
   liked: ['Thank you for the like', 'ލައިކަށް ޝުކުރިއްޔާ'],
   like_removed: ['Like removed', 'ލައިކް ނަގައިފި'],
   about_the_author: ['About the writer', 'ލިޔުންތެރިޔާއާ ބެހޭ'],
@@ -221,6 +228,7 @@ const S = {
   reads_14_days: ['Reads in the last 14 days', 'ފާއިތުވި 14 ދުވަހުގެ ކިޔުން'],
   show_as_list: ['Show as a list', 'ލިސްޓެއްގެ ގޮތުގައި ދައްކާ'],
   n_reads: ['{n} reads', '{n} ކިޔުން'],
+  n_reads_one: ['1 read', '1 ކިޔުން'],
   no_reads_yet: ['Reads will show here once articles are published.', 'ލިޔުން ޝާއިޢުކުރުމުން ކިޔުމުގެ އަދަދު މިތާ ފެންނާނެ.'],
   your_drafts: ['Your drafts', 'ތިބާގެ ޑްރާފްޓުތައް'],
   no_drafts: ['No drafts. Everything is published.', 'ޑްރާފްޓެއް ނެތް. ހުރިހާ ލިޔުމެއް ޝާއިޢުކޮށްފި.'],
@@ -529,7 +537,20 @@ const S = {
   // ----- Notifications and contact links -----
   push_turn_on: ['Get new articles as notifications', 'އާ ލިޔުންތައް ނޮޓިފިކޭޝަނުން ހޯއްދަވާ'],
   push_turn_off: ['Turn off notifications', 'ނޮޓިފިކޭޝަން ނިއްވާލާ'],
-  push_is_on: ['Notifications are on. You get one for each new article.', 'ނޮޓިފިކޭޝަން ލިބޭގޮތަށް ހަދާފައިވޭ. ކޮންމެ އާ ލިޔުމަކަށް ނޮޓިފިކޭޝަނެއް ލިބޭނެ.'],
+  push_is_on: ['Notifications are on, for the sections and writers you chose.', 'ނޮޓިފިކޭޝަން ލިބޭގޮތަށް ހަދާފައިވޭ. ލިބޭނީ ހޮވާފައިވާ ބައިތަކާއި ލިޔުންތެރިންގެ ލިޔުންތަކުގެ ނޮޓިފިކޭޝަން.'],
+  push_choose: ['Choose what you hear about', 'ނޮޓިފިކޭޝަން ލިބެންވީ ލިޔުންތައް ހޮވާ'],
+  push_choices_title: ['Which articles should we tell you about?', 'ކޮން ލިޔުންތަކެއްގެ ނޮޓިފިކޭޝަން ފޮނުވަންވީ؟'],
+  push_choices_text: ['You hear about a new article when its section and its writer are both ticked. Writers you follow with the bell on their profile reach you in any section.', 'ލިޔުމުގެ ބައި އާއި ލިޔުންތެރިޔާ ދެކަންވެސް ޓިކްކޮށްފައިވާނަމަ، އާ ލިޔުމެއް ޝާއިޢުވުމުން އަންގާނެ. ޕްރޮފައިލުގައިވާ ބެލް އިން ފޮލޯކުރާ ލިޔުންތެރިންގެ ލިޔުންތައް ކޮންމެ ބައެއްގައި ލިޔުނަސް އަންގާނެ.'],
+  push_sections: ['Sections', 'ބައިތައް'],
+  push_writers: ['Writers', 'ލިޔުންތެރިން'],
+  push_all_sections: ['All sections', 'ހުރިހާ ބައިތަކެއް'],
+  push_all_writers: ['All writers', 'ހުރިހާ ލިޔުންތެރިންނެއް'],
+  push_all_chosen: ['All', 'ހުރިހާ'],
+  push_n_of: ['{n} of {total} chosen', '{total} ން {n} ހޮވިފައި'],
+  push_choices_saved: ['Your notification choices are saved', 'ނޮޓިފިކޭޝަން ހޮވުންތައް ރައްކާކުރެވިއްޖެ'],
+  follow_writer: ['Notify me when {name} publishes', '{name} ލިޔުމެއް ޝާއިޢުކުރުމުން އަންގާ'],
+  follow_on: ['You will be told when {name} publishes', '{name} ލިޔުމެއް ޝާއިޢުކުރުމުން އަންގާނެ'],
+  follow_off: ['You will not be told about {name}\'s articles now', '{name} ގެ ލިޔުންތަކުގެ ނޮޓިފިކޭޝަން މިހާރު ނުލިބޭނެ'],
   push_enabled: ['Notifications turned on', 'ނޮޓިފިކޭޝަން ލިބޭގޮތަށް ހެދިއްޖެ'],
   push_disabled: ['Notifications turned off', 'ނޮޓިފިކޭޝަން ނިއްވާލެވިއްޖެ'],
   push_blocked: ['Notifications are blocked for this site. You can allow them in your browser\'s site settings.', 'މި ސައިޓުގެ ނޮޓިފިކޭޝަން ބްރައުޒަރުގައި ބްލޮކްކޮށްފައިވޭ. ބްރައުޒަރުގެ ސައިޓް ސެޓިންގްސްއިން ހުއްދަ ދެއްވިދާނެ.'],

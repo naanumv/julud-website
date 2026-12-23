@@ -8,6 +8,7 @@ import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { savedList } from '../reader.js';
 import { notFoundView } from './misc.js';
+import { mountFollow } from '../push.js';
 import { linkifyContacts } from '../contact.js';
 
 const PAGE = 12;
@@ -70,7 +71,8 @@ export async function authorView(main, { id }) {
   const photo = avatar(author, 'hero-photo', author.avatar_url ? t('photo_of', { name: nameOf(author) }) : '');
   main.innerHTML = banner({ title: nameOf(author), text: author.bio, label: [author.title || t('writer'), t('n_articles', { n: total })].join(' · '), photo,
     extra: author.location || author.website ? `<p class="profile-facts">${author.location ? `<span dir="auto">${esc(author.location)}</span>` : ''}${author.website ? `<a href="${esc(author.website)}" target="_blank" rel="noopener noreferrer" dir="ltr">${icon('link')}<span>${esc(author.website.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span></a>` : ''}</p>` : '' })
-    + '<div class="band" data-list></div>';
+    + '<div class="band follow-band" data-follow></div><div class="band" data-list></div>';
+  mountFollow(main.querySelector('[data-follow]'), author);
   await pagedList(main, { author_id: id }, t('section_empty'), t('author_empty_text'));
 }
 

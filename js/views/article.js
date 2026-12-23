@@ -2,7 +2,7 @@
 // related articles and comments.
 import { app, avatar, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session, nameOf } from '../app.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
-import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, $ } from '../ui.js';
+import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, $, metaBit } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { card } from './cards.js';
@@ -43,7 +43,7 @@ export async function articleView(main, { slug }) {
       </figure>
       <header class="art-head">
         <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
-        <p class="meta art-date">${post.published_at ? `${postedHtml(post.published_at)}<span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}${post.is_breaking ? `<span class="dot" aria-hidden="true">·</span><span class="badge-live">${esc(t('breaking'))}</span>` : ''}</p>
+        <p class="meta art-date">${post.published_at ? postedHtml(post.published_at) : ''}${(post.published_at ? metaBit : x => x)(`<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>`)}${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? metaBit(`<span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>`) : ''}${post.is_breaking ? metaBit(`<span class="badge-live">${esc(t('breaking'))}</span>`) : ''}</p>
         <div class="byline">
           ${avatar(post.author)}
           <div>
@@ -164,7 +164,7 @@ export async function articleView(main, { slug }) {
       const res = await Promise.race([fetch(post.cover_url), new Promise((_, no) => setTimeout(no, 2500))]);
       const blob = await res.blob();
       if (!res.ok || !blob.type.startsWith('image/')) return null;
-      return new File([blob], `${post.slug}.${blob.type.split('/')[1].replace('jpeg', 'jpg')}`, { type: blob.type });
+      return new window.File([blob], `${post.slug}.${blob.type.split('/')[1].replace('jpeg', 'jpg')}`, { type: blob.type });
     } catch { return null; }
   }
 

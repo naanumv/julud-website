@@ -145,10 +145,14 @@ export function fmtDate(iso, withTime = false, withDay = false) {
 
 // When an article was posted: the full date and time, plus "5 min ago"
 // during its first 24 hours.
+// One more item on a meta line, with its dot, kept together so a line never
+// starts with a dot.
+export const metaBit = html => `<span class="mbit"><span class="dot" aria-hidden="true">·</span>${html}</span>`;
+
 export function postedHtml(iso) {
   if (!iso) return '';
   const age = Date.now() - new Date(iso).getTime();
-  const recent = age >= 0 && age < 864e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(relTime(iso))}</span>` : '';
+  const recent = age >= 0 && age < 864e5 ? metaBit(`<span>${esc(relTime(iso))}</span>`) : '';
   return `<time datetime="${esc(iso)}">${esc(fmtDate(iso, true, true))}</time>${recent}`;
 }
 

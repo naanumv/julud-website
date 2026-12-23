@@ -73,6 +73,7 @@ export const store = {
 
   // The owner's public card (name, bio, photo), shown across the site.
   async getAuthor(id) { return must(await sb.from('authors').select('*').eq('id', id).maybeSingle()); },
+  async listWriters() { return must(await sb.from('authors').select('id,display_name,is_owner').order('display_name')); },
   async getOwner() { return must(await sb.from('authors').select('*').eq('is_owner', true).limit(1).maybeSingle()); },
 
   // ----- Site settings -----
