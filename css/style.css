@@ -302,7 +302,7 @@ kbd { font: 600 .9rem var(--sans); padding: 3px 9px; border-radius: 8px; border:
 .by-title { margin: 0; color: var(--muted); font-weight: 600; font-size: .95rem; }
 .by { margin: 0; font-weight: 700; }
 .by a { color: var(--ink); }
-.art-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; max-width: 760px; margin: 32px auto 0; }
+.art-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; margin: 18px 0 0; }
 .listen { display: flex; gap: 4px; align-items: center; }
 .btn[aria-pressed=true] { color: var(--brand); }
 .speed { font-variant-numeric: tabular-nums; min-width: 60px; }

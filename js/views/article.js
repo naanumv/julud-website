@@ -27,11 +27,12 @@ export async function articleView(main, { slug }) {
   linkifyContacts(body);
   const canEdit = session() && (isStaff() || post.author_id === session().user.id);
 
-  // Read in this order: the title, the date and time, the writer's name (a
-  // link to their profile), their position, then straight into the text.
-  // The photo sits above the title; the summary is kept for cards, sharing and
-  // the channel, and the tools (listen, save, share, edit) come after the text,
-  // so nothing comes between the byline and the words.
+  // Read in this order: the title, the date and time with the reading time,
+  // the writer's name (a link to their profile) and their position.
+  // Then the Listen, Save, Share and Edit buttons (and, for long articles,
+  // a folded list of its parts), and the text. The photo
+  // sits above the title, and the summary is kept for cards, sharing and the
+  // channel, so the opening is never read twice.
   main.innerHTML = `
   <div class="article-wrap" style="--c:${esc(s?.color || 'var(--brand)')}">
     ${live ? '' : `<p class="notice">${icon('eyeoff')}<span>${esc(post.status === 'published' ? t('scheduled_notice', { date: fmtDate(post.published_at, true) }) : t('not_public_notice'))}</span></p>`}
@@ -50,22 +51,23 @@ export async function articleView(main, { slug }) {
             ${post.author?.title ? `<p class="by-title">${esc(post.author.title)}</p>` : ''}
           </div>
         </div>
+        <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
+          <div class="listen" data-listen></div>
+          <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
+          <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
+          ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
+        </div>
       </header>
-      <div class="prose">${body.innerHTML}</div>
-      <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
-        <div class="listen" data-listen></div>
-        <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
-        <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
-        ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
-      </div>
       ${heads.length >= 3 ? `
       <details class="toc">
         <summary>${icon('list')}<span>${esc(t('in_this_article'))}</span></summary>
         <ol>${heads.map(h => `<li class="${h.tagName === 'H3' ? 'sub' : ''}"><button type="button" class="linkish" data-goto="${h.id}">${esc(h.textContent)}</button></li>`).join('')}</ol>
       </details>` : ''}
+      <div class="prose">${body.innerHTML}</div>
       ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
       <footer class="art-foot">
         <button type="button" class="like" data-act="like" aria-pressed="false"></button>
+        <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share_this'))}</span></button>
       </footer>
     </article>
     ${post.author ? `
