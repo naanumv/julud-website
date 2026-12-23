@@ -203,6 +203,9 @@ export const store = {
     return 'JuloodhBot';
   },
 
+  async topWeek(limit = 5) {
+    return (await this.listPosts({ order: 'views', limit })).items.filter(p => p.views > 0);
+  },
   async trackView(id) {
     const p = db.posts.find(x => x.id === id && isLive(x));
     if (!p) return;

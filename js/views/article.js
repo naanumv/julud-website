@@ -10,9 +10,12 @@ import { setupListen, trackProgress, isSaved, toggleSaved } from '../reader.js';
 import { notFoundView } from './misc.js';
 import { linkifyContacts } from '../contact.js';
 import { mountPushCard } from '../push.js';
+import { offlineCopy } from '../offline.js';
 
 export async function articleView(main, { slug }) {
-  const post = await app.store.getPost(slug);
+  // Without internet, a saved article opens from its copy on this device.
+  let post;
+  try { post = await app.store.getPost(slug); } catch (err) { post = await offlineCopy(slug); if (!post) throw err; }
   if (!post) return notFoundView(main);
   const s = sectionById(post.section_id);
   const live = post.status === 'published' && new Date(post.published_at) <= new Date();
@@ -212,10 +215,11 @@ export async function articleView(main, { slug }) {
     }
   }
 
-  // Related: same section first, then the latest.
+  // Related: same section first, then the latest (none when offline).
+  const none = { items: [] };
   const [same, latest] = await Promise.all([
-    post.section_id ? app.store.listPosts({ section_id: post.section_id, limit: 4 }) : { items: [] },
-    app.store.listPosts({ limit: 4 }),
+    post.section_id ? app.store.listPosts({ section_id: post.section_id, limit: 4 }).catch(() => none) : none,
+    app.store.listPosts({ limit: 4 }).catch(() => none),
   ]);
   const related = [...same.items, ...latest.items].filter((p, i, a) => p.id !== post.id && a.findIndex(x => x.id === p.id) === i).slice(0, 3);
   if (related.length && document.contains(articleEl)) {
@@ -240,7 +244,7 @@ async function setupComments(main, post) {
         </div>
       </li>`).join('') : `<li class="hint">${esc(t('no_comments'))}</li>`;
   };
-  paint(await app.store.listComments(post.id));
+  paint(await app.store.listComments(post.id).catch(() => []));
   const form = $('.comment-form', main);
   const opened = Date.now();
   form.addEventListener('submit', async e => {

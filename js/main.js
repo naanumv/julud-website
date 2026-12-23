@@ -45,7 +45,12 @@ async function render(r) {
     else notFoundView(main);
   } catch (e) {
     console.error(e);
-    main.innerHTML = `<div class="band center-page"><h1 tabindex="-1">${esc(t('something_wrong'))}</h1><p>${esc(t('try_again_text'))}</p>
+    // Without internet: a calm note and the way to what is kept on this device.
+    main.innerHTML = navigator.onLine === false
+      ? `<div class="band center-page offline-page"><span class="offline-art" aria-hidden="true">${icon('cloud')}</span><h1 tabindex="-1">${esc(t('offline_title'))}</h1><p>${esc(t('offline_text'))}</p>
+        <div class="row-btns"><a class="btn primary" href="${url('/saved')}">${icon('bookmark')}<span>${esc(t('saved_articles'))}</span></a>
+        <button type="button" class="btn ghost" data-tool="reload">${esc(t('try_again'))}</button></div></div>`
+      : `<div class="band center-page"><h1 tabindex="-1">${esc(t('something_wrong'))}</h1><p>${esc(t('try_again_text'))}</p>
       <button type="button" class="btn primary" data-tool="reload">${esc(t('try_again'))}</button></div>`;
   }
   main.removeAttribute('aria-busy');

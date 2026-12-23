@@ -12,36 +12,41 @@ import { linkifyContacts } from '../contact.js';
 
 export async function homeView(main) {
   setMeta('');
-  const [{ items }, popular] = await Promise.all([
+  const [{ items }, week] = await Promise.all([
     app.store.listPosts({ limit: 60 }),
-    app.store.listPosts({ limit: 5, order: 'views' }),
+    app.store.topWeek(8).catch(() => []),
   ]);
   if (!items.length) {
     main.innerHTML = `<h1 class="sr-only" tabindex="-1">${esc(app.settings.site_name)}</h1>`
       + emptyState(t('no_articles_yet'), t('no_articles_yet_text'), session() ? `<a class="btn primary" href="${url('/studio/write')}">${icon('edit')}<span>${esc(t('write_first'))}</span></a>` : '');
     return;
   }
+  // On the home page each article shows once, in this order of priority:
+  // the main story, most read this week, latest, then more. (Section, writer,
+  // search and saved pages still list every article.)
   const lead = items.find(p => p.is_featured) || items[0];
-  const latest = items.filter(p => p.id !== lead.id).slice(0, 5);
+  const used = new Set([lead.id]);
+  const take = (list, n) => list.filter(p => !used.has(p.id)).slice(0, n).map(p => (used.add(p.id), p));
+  const popular = take(week, 4);
+  const latest = take(items, 5);
   const resume = continueReading();
-
-  const more = items.filter(p => p.id !== lead.id && !latest.includes(p)).slice(0, 6);
+  const more = take(items, 6);
   const topics = app.sections.filter(sec => sec.in_menu).map(sec => ({ sec, n: items.filter(p => p.section_id === sec.id).length })).filter(x => x.n);
 
   const leadSection = sectionById(lead.section_id);
   main.innerHTML = `
   <h1 class="sr-only" tabindex="-1">${esc(app.settings.site_name)}: ${esc(pick(app.settings, 'tagline'))}</h1>
   <div class="band greet-band">${greetingHtml()}</div>
-  <section class="hero band" aria-label="${esc(t('top_stories'))}" style="--c:${esc(leadSection?.color || 'var(--brand)')}">
+  <section class="hero band ${latest.length ? '' : 'solo'}" aria-label="${esc(t('top_stories'))}" style="--c:${esc(leadSection?.color || 'var(--brand)')}">
     <div class="hero-main">
       ${card(lead, 'hero', { headingLevel: 2 })}
     </div>
-    <aside class="hero-side" aria-labelledby="latest-h">
+    ${latest.length ? `<aside class="hero-side" aria-labelledby="latest-h">
       <h2 id="latest-h" class="side-title">${icon('clock')}<span>${esc(t('latest'))}</span></h2>
       <ol class="latest">
         ${latest.map(p => `<li>${card(p, 'mini', { headingLevel: 3, showExcerpt: false })}</li>`).join('')}
       </ol>
-    </aside>
+    </aside>` : ''}
   </section>
   ${resume ? `
   <section class="resume band" aria-labelledby="resume-h">
@@ -70,11 +75,11 @@ export async function homeView(main) {
         <span class="tt-count">${esc(t('n_articles', { n }))}</span>${icon('arrow', 'flip')}</a></li>`).join('')}
     </ul>
   </section>` : ''}
-  <section class="band duo">
-    <div class="popular" aria-labelledby="pop-h">
-      <h2 id="pop-h" class="side-title">${icon('star')}<span>${esc(t('most_read'))}</span></h2>
+  <section class="band duo ${popular.length >= 2 ? '' : 'solo'}">
+    ${popular.length >= 2 ? `<div class="popular" aria-labelledby="pop-h">
+      <h2 id="pop-h" class="side-title">${icon('star')}<span>${esc(t('most_read_week'))}</span></h2>
       <ol class="ranked">
-        ${popular.items.map(p => `
+        ${popular.map(p => `
           <li style="--c:${esc(sectionById(p.section_id)?.color || 'var(--brand)')}">
             <img src="${esc(coverOf(p))}" alt="" loading="lazy">
             <div>
@@ -83,7 +88,7 @@ export async function homeView(main) {
             </div>
           </li>`).join('')}
       </ol>
-    </div>
+    </div>` : ''}
     <div class="about-card">
       <h2>${esc(t('about_this_site'))}</h2>
       ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: nameOf(app.owner) }) : '')}<p><a class="about-name" href="${url('/author/' + app.owner.id)}">${esc(nameOf(app.owner))}</a>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}

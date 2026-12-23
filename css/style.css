@@ -867,3 +867,15 @@ body:has(#listen-bar) #install-bar { display: none; }
 @keyframes greet-in { from { opacity: 0; transform: translateY(-6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 :root[data-reduce-motion] .greeting { animation: none; }
 @media (prefers-reduced-motion: reduce) { .greeting { animation: none; } }
+
+/* Offline */
+.offline-page { text-align: center; }
+.offline-art { display: grid; place-items: center; width: 96px; height: 96px; margin: 0 auto 18px; border-radius: 50%; background: radial-gradient(circle, var(--surface-2), var(--surface)); color: var(--muted); }
+.offline-art .ico { width: 44px; height: 44px; }
+.offline-page .row-btns { justify-content: center; }
+.offline-opt { display: grid; gap: 8px; justify-items: start; margin: 8px 0 4px; }
+
+/* Home: a section that has nothing new to show steps aside. */
+.hero.solo { grid-template-columns: 1fr; max-width: 980px; }
+.duo.solo { grid-template-columns: 1fr; max-width: 760px; }
+.popular .side-title .ico { color: #c27400; }

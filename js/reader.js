@@ -1,7 +1,8 @@
 // Reader comforts: reading settings (theme, text size, contrast, motion),
 // saved articles, reading progress and "Listen to this article".
-import { local, esc, icon, modal, announce, $ } from './ui.js';
+import { local, esc, icon, modal, announce, confirmDialog, $ } from './ui.js';
 import { t } from './i18n.js';
+import { keepOffline, dropOffline, clearOffline } from './offline.js';
 
 // ----- Reading settings -----
 const root = document.documentElement;
@@ -34,6 +35,8 @@ export function openReadingSettings() {
     </fieldset>
     <label class="switch"><input type="checkbox" name="contrast" ${p.contrast ? 'checked' : ''}><span>${esc(t('high_contrast'))}</span></label>
     <label class="switch"><input type="checkbox" name="motion" ${p.motion === 'reduce' ? 'checked' : ''}><span>${esc(t('reduce_motion'))}</span></label>
+    <div class="offline-opt"><p class="hint">${esc(t('offline_hint'))}</p>
+      <button type="button" class="btn ghost danger" data-clear-offline>${icon('trash')}<span>${esc(t('clear_offline'))}</span></button></div>
     ${synth ? `<fieldset class="opts listen-opts"><legend>${esc(t('listen_settings'))}</legend>${listenFields()}</fieldset>` : ''}
     <p class="hint">${esc(t('settings_saved_hint'))}</p>`;
   modal({
@@ -41,6 +44,13 @@ export function openReadingSettings() {
     actions: [{ label: t('done'), value: null, kind: 'primary' }],
     onOpen(dlg) {
       wireListenFields(dlg);
+      dlg.querySelector('[data-clear-offline]').addEventListener('click', async e => {
+        e.preventDefault();
+        if (!(await confirmDialog(t('clear_offline_confirm'), t('clear_offline'), true))) return;
+        await clearOffline();
+        announce(t('offline_cleared'), true);
+        e.target.closest('button').querySelector('span').textContent = t('offline_cleared');
+      });
       dlg.addEventListener('change', e => {
         if (e.target.closest('.listen-opts')) return;
         const f = dlg.querySelector('form');
@@ -68,6 +78,8 @@ export function toggleSaved(post) {
     keep.unshift({ id, slug, title, excerpt, section_id, cover_url, cover_alt, lang, published_at, reading_minutes });
   }
   local.set('saved', keep.slice(0, 200));
+  // A saved article is kept whole on this device, to read without internet.
+  (nowSaved ? keepOffline : dropOffline)(post);
   return nowSaved;
 }
 

@@ -184,6 +184,14 @@ export const store = {
   },
 
   // ----- Reading activity -----
+  // Most read this week: ids from top_week, then those articles in that order.
+  async topWeek(limit = 5) {
+    const ranks = must(await sb.rpc('top_week', { p_limit: limit })) || [];
+    if (!ranks.length) return [];
+    const { data } = await sb.from('posts').select(LIST_FIELDS).in('id', ranks.map(r => r.post_id));
+    const byId = Object.fromEntries((await withAuthors(data || [])).map(p => [p.id, p]));
+    return ranks.map(r => byId[r.post_id]).filter(Boolean);
+  },
   async trackView(id) { await sb.rpc('track_view', { p_id: id }); },
   async react(id, delta) { return must(await sb.rpc('react_post', { p_id: id, p_delta: delta })); },
 

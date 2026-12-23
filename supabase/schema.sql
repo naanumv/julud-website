@@ -342,6 +342,19 @@ begin
 end;
 $$;
 
+-- The most read live articles of the last 7 days, for the home page. Gives
+-- only article ids and totals, never who read them.
+create or replace function public.top_week(p_limit int default 5) returns table (post_id uuid, views bigint)
+language sql stable security definer set search_path = public as $$
+  select d.post_id, sum(d.views)::bigint as views
+    from public.post_views_daily d
+    join public.posts p on p.id = d.post_id and p.status = 'published' and p.published_at <= now()
+   where d.day >= current_date - 6
+   group by d.post_id
+   order by 2 desc
+   limit least(greatest(p_limit, 1), 20)
+$$;
+
 -- Like (+1) or unlike (-1) a published article. Returns the new count.
 create or replace function public.react_post(p_id uuid, p_delta int) returns int
 language plpgsql security definer set search_path = public as $$
@@ -397,6 +410,7 @@ grant execute on function public.telegram_unlink(bigint) to authenticated;
 grant execute on function public.telegram_add_part(bigint, jsonb) to service_role;
 
 grant execute on function public.track_view(uuid) to anon, authenticated;
+grant execute on function public.top_week(int) to anon, authenticated;
 grant execute on function public.react_post(uuid, int) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
