@@ -243,6 +243,8 @@ const S = {
   delete: ['Delete', 'ފޮހެލާ'],
   confirm_delete_post: ['Delete "{title}"? This cannot be undone.', '"{title}" ފޮހެލަންވީތޯ؟ މިކަން އަނބުރާ ނުކުރެވޭނެ.'],
   post_deleted: ['Article deleted', 'ލިޔުން ފޮހެލައިފި'],
+  delete_article: ['Delete article', 'ލިޔުން ފޮހެލާ'],
+  delete_failed: ['Could not delete. Please try again.', 'ފޮހެލައެއް ނުލެވުނު. އަލުން ބައްލަވާ.'],
   post_unpublished: ['Article taken off the site and kept as a draft', 'ލިޔުން ސައިޓުން ނަގައި ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާކުރެވިއްޖެ'],
   post_published: ['Article published', 'ލިޔުން ޝާއިޢުކުރެވިއްޖެ'],
   comments_intro: ['Comments wait here until you approve them.', 'ހުއްދަ ދެއްވަންދެން ކޮމެންޓުތައް މިތާ މަޑުކުރާނެ.'],

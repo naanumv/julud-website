@@ -1,7 +1,7 @@
 // The one-screen writer: title, cover photo, text, section, Publish.
 // Drafts save by themselves; publishing can be now or at a set time.
 import { app, session, profile, nameOf, isStaff, canPublish, sectionName, setMeta, shareUrl } from '../app.js';
-import { esc, icon, toast, showToast, modal, announce, local, fmtDate, postedHtml, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, toLocalInput, copyText, $ } from '../ui.js';
+import { esc, icon, toast, showToast, modal, confirmDialog, announce, local, fmtDate, postedHtml, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, toLocalInput, copyText, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
@@ -87,6 +87,7 @@ export async function writeView(box, id) {
     </div>
     <div class="writer-bar">
       <p class="counts" data-counts></p>
+      <button type="button" class="btn ghost danger" data-act="delete" hidden>${icon('trash')}<span>${esc(t('delete_article'))}</span></button>
       <div class="row-btns">
         <button type="button" class="btn ghost" data-act="preview">${icon('eye')}<span>${esc(t('preview'))}</span></button>
         <button type="button" class="btn" data-act="save" aria-keyshortcuts="Control+S">${icon('check')}<span>${esc(t(isLiveNow() ? 'save_changes' : 'save_draft'))}</span></button>
@@ -174,6 +175,12 @@ export async function writeView(box, id) {
     };
   }
 
+  // Delete shows once the article is saved, for those who may delete it: the
+  // owner and editors, or the writer while their own article is not live.
+  const deleteBtn = $('[data-act="delete"]', box);
+  const paintDelete = () => { deleteBtn.hidden = !(post && (isStaff() || (mine && post.status !== 'published'))); };
+  paintDelete();
+
   function changed() {
     dirty = true;
     counts();
@@ -205,6 +212,7 @@ export async function writeView(box, id) {
       const savedPost = await app.store.savePost(fields);
       const isNew = !post;
       post = savedPost;
+      paintDelete();
       dirty = false;
       local.remove(backupKey);
       if (isNew) history.replaceState(null, '', url('/studio/write/' + post.id));
@@ -330,6 +338,19 @@ export async function writeView(box, id) {
     if (act === 'save') {
       try { await save(); toast(t('saved_changes')); } catch { return; /* shown already */ }
       if (isLiveNow()) syncChannel(post.id, 'update');
+    }
+    if (act === 'delete' && post) {
+      if (!(await confirmDialog(t('confirm_delete_post', { title: post.title || t('untitled') }), t('delete'), true))) return;
+      clearTimeout(timer);
+      try {
+        await syncChannel(post.id, 'remove');
+        await app.store.deletePost(post.id);
+      } catch { toast(t('delete_failed'), 'error'); return; }
+      dirty = false;
+      local.remove(backupKey);
+      showToast(t('post_deleted'));
+      app.flash = t('post_deleted');
+      go('/studio/posts', true);
     }
     if (act === 'restore') {
       titleEl.value = backup.title || '';
