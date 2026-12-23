@@ -26,6 +26,8 @@ route('/page/:slug', pageView);
 route('/search', searchView);
 route('/saved', savedView);
 route('/login', loginView);
+// Other ways people may type the sign-in address.
+for (const alias of ['/signin', '/sign-in', '/log-in', '/admin']) route(alias, loginView);
 route('/studio', studioView);
 route('/studio/:tab', studioView);
 route('/studio/:tab/:id', studioView);
@@ -47,7 +49,7 @@ async function render(r) {
   markCurrentNav(r.path);
   // The sign-in page and the Studio are private: keep them out of search engines.
   $('meta[name="robots"]')?.remove();
-  if (/^\/(login|studio)/.test(r.path)) document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="noindex, nofollow">');
+  if (r.view === loginView || /^\/studio/.test(r.path)) document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="noindex, nofollow">');
   if (!firstRender) {
     scrollTo({ top: 0 });
     const h1 = main.querySelector('h1');

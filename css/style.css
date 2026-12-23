@@ -69,6 +69,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .hint { color: var(--muted); font-size: .92rem; }
 .scroll { overflow-x: auto; scrollbar-width: none; }
 .scroll::-webkit-scrollbar { display: none; }
+/* Items in a sideways-scrolling row keep their full width (the global
+   min-width: 0 above would otherwise squeeze them on top of each other). */
+.scroll > *, .tk-track > li, .studio-nav li { flex-shrink: 0; }
 .band { padding: clamp(24px, 4vw, 56px) var(--gut); max-width: calc(var(--wrap) + 2 * var(--gut)); margin-inline: auto; }
 
 /* ----- Skip link, live regions, preview bar ----- */

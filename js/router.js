@@ -27,13 +27,20 @@ export function url(path) {
   return '#' + (name || 'home') + query;
 }
 
+// Addresses are matched without regard to capital letters or a stray dot or
+// space at the end, so a typed "/Login" or "/login." still opens the page.
+function tidy(path) {
+  try { path = decodeURI(path); } catch { /* keep it as it is */ }
+  return path.replace(/[\s.]+$/, '').toLowerCase() || '/';
+}
+
 export function current() {
-  let path = location.pathname;
+  let path = tidy(location.pathname);
   let query = new URLSearchParams(location.search);
   if (mode === 'hash') {
     const raw = decodeURIComponent(location.hash.slice(1) || 'home');
     const [name, q] = raw.split('--q--');
-    path = name === 'home' ? '/' : '/' + name.split('--').join('/');
+    path = name === 'home' ? '/' : tidy('/' + name.split('--').join('/'));
     query = new URLSearchParams(q !== undefined ? { q } : {});
   }
   for (const r of routes) {
