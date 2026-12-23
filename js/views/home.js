@@ -1,7 +1,8 @@
-// Home page: the main story, the latest headlines, every section in its own
-// automatic layout, most-read, and "continue reading".
-import { app, avatar, session, sectionName, pageTitle, setMeta, pick, sectionById, coverOf } from '../app.js';
-import { card, autoLayout, meta, emptyState } from './cards.js';
+// Home page, kept simple for readers: the main story with the latest
+// headlines, "continue reading", more articles, the topics to browse,
+// most-read, and a short "about" card.
+import { app, avatar, session, sectionName, pageTitle, setMeta, pick, sectionById, coverOf, nameOf } from '../app.js';
+import { card, grid, meta, emptyState } from './cards.js';
 import { esc, icon } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
@@ -23,19 +24,8 @@ export async function homeView(main) {
   const latest = items.filter(p => p.id !== lead.id).slice(0, 5);
   const resume = continueReading();
 
-  const sectionBlocks = app.sections.filter(s => s.in_menu).map(s => {
-    const posts = items.filter(p => p.section_id === s.id).slice(0, 7);
-    if (!posts.length) return '';
-    return `
-    <section class="sec-block band" style="--c:${esc(s.color)}" aria-labelledby="sec-${esc(s.slug)}">
-      <header class="sec-head">
-        <h2 id="sec-${esc(s.slug)}"><a href="${url('/section/' + s.slug)}">${esc(sectionName(s))}</a></h2>
-        <p>${esc(pick(s, 'description'))}</p>
-        <a class="more" href="${url('/section/' + s.slug)}">${esc(t('see_all'))}<span class="sr-only"> ${esc(sectionName(s))}</span>${icon('arrow', 'flip')}</a>
-      </header>
-      ${autoLayout(posts, 3)}
-    </section>`;
-  }).join('');
+  const more = items.filter(p => p.id !== lead.id && !latest.includes(p)).slice(0, 6);
+  const topics = app.sections.filter(sec => sec.in_menu).map(sec => ({ sec, n: items.filter(p => p.section_id === sec.id).length })).filter(x => x.n);
 
   const leadSection = sectionById(lead.section_id);
   main.innerHTML = `
@@ -63,7 +53,21 @@ export async function homeView(main) {
       <a class="btn primary" href="${url('/article/' + resume.slug)}">${esc(t('continue'))}<span class="sr-only">: ${esc(resume.title)}</span>${icon('arrow', 'flip')}</a>
     </div>
   </section>` : ''}
-  ${sectionBlocks}
+  ${more.length ? `
+  <section class="band" aria-labelledby="more-h">
+    <h2 id="more-h" class="band-title">${esc(t('more_articles'))}</h2>
+    ${grid(more, 'medium', { headingLevel: 3 })}
+  </section>` : ''}
+  ${topics.length ? `
+  <section class="band" aria-labelledby="topics-h">
+    <h2 id="topics-h" class="band-title">${esc(t('browse_topics'))}</h2>
+    <ul class="topic-tiles">
+      ${topics.map(({ sec, n }) => `<li style="--c:${esc(sec.color)}"><a href="${url('/section/' + sec.slug)}">
+        <span class="tt-name">${esc(sectionName(sec))}</span>
+        ${pick(sec, 'description') ? `<span class="tt-text">${esc(pick(sec, 'description'))}</span>` : ''}
+        <span class="tt-count">${esc(t('n_articles', { n }))}</span>${icon('arrow', 'flip')}</a></li>`).join('')}
+    </ul>
+  </section>` : ''}
   <section class="band duo">
     <div class="popular" aria-labelledby="pop-h">
       <h2 id="pop-h" class="side-title">${icon('star')}<span>${esc(t('most_read'))}</span></h2>
@@ -79,7 +83,7 @@ export async function homeView(main) {
       </ol>
     </div>
     <div class="about-card">
-      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<p><strong>${esc(app.owner.display_name)}</strong>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
+      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: nameOf(app.owner) }) : '')}<p><strong>${esc(nameOf(app.owner))}</strong>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
       <h2>${esc(t('about_this_site'))}</h2>
       ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
       <div class="about-links">

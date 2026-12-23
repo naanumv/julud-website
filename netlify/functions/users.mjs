@@ -65,7 +65,7 @@ export default async req => {
     if (!created.ok) return json({ error: /already|exists|registered/i.test(JSON.stringify(created.data)) ? 'email_taken' : 'create_failed' }, 400);
     await api(`/rest/v1/profiles?id=eq.${created.data.id}`, {
       method: 'PATCH', prefer: 'return=minimal',
-      body: { ...profileFields(body), role, can_publish: role === 'writer' ? !!body.can_publish : true, display_name: String(body.display_name || '').trim().slice(0, 80) || email.split('@')[0] },
+      body: { ...profileFields(body), role, can_publish: role === 'writer' ? !!body.can_publish : true, display_name: String(body.display_name || '').trim().slice(0, 80) },
     });
     return json({ ok: true, id: created.data.id });
   }

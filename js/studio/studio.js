@@ -1,7 +1,7 @@
 // Studio: the private area for writing and managing the site.
 // Overview, articles, comments and "my profile" live here; the writer and
 // the owner's tools are in write.js and admin.js.
-import { app, avatar, reloadStructure, session, profile, role, isStaff, isOwner, canPublish, sectionById, sectionName, setMeta } from '../app.js';
+import { app, avatar, nameOf, reloadStructure, session, profile, role, isStaff, isOwner, canPublish, sectionById, sectionName, setMeta } from '../app.js';
 import { esc, icon, fmtDate, relTime, toast, confirmDialog, $, $$ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
@@ -10,15 +10,16 @@ import { peopleView, structureView, siteView, pageEditView } from './admin.js';
 import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
 import { telegramPanel } from './telegram-link.js';
 
+// The everyday tabs first; the owner's set-up tabs sit in their own group.
 const TABS = [
   ['', 'home', 'studio_overview', () => true],
   ['write', 'edit', 'write_new', () => true],
   ['posts', 'file', 'articles', () => true],
   ['comments', 'comment', 'comments', isStaff],
-  ['people', 'users', 'people', isOwner],
-  ['structure', 'layout', 'sections_pages', isOwner],
-  ['site', 'gear', 'site_settings', isOwner],
   ['profile', 'user', 'my_profile', () => true],
+  ['people', 'users', 'people', isOwner, 'setup'],
+  ['structure', 'layout', 'sections_pages', isOwner, 'setup'],
+  ['site', 'gear', 'site_settings', isOwner, 'setup'],
 ];
 
 export async function studioView(main, { tab = '', id }, query) {
@@ -39,12 +40,24 @@ function shell(active, content) {
   <div class="studio">
     <nav class="studio-nav" aria-label="${esc(t('studio'))}">
       <p class="studio-who">${avatar(profile())}
-        <span><strong>${esc(profile()?.display_name || '')}</strong><small>${esc(t('role_' + role()))}</small></span></p>
-      <ul>${TABS.filter(x => x[3]()).map(([id, ic, key]) => `<li><a href="${url('/studio' + (id ? '/' + id : ''))}" ${id === active ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(key))}</span></a></li>`).join('')}</ul>
+        <span><strong>${esc(nameOf(profile()))}</strong><small>${esc(t('role_' + role()))}</small></span></p>
+      <ul>${TABS.filter(x => !x[4] && x[3]()).map(tabLink(active)).join('')}</ul>
+      ${isOwner() ? `<h2 class="studio-group" id="setup-h">${esc(t('site_setup'))}</h2>
+      <ul aria-labelledby="setup-h">${TABS.filter(x => x[4]).map(tabLink(active)).join('')}</ul>` : ''}
     </nav>
     <section class="studio-main">${content}</section>
   </div>`;
 }
+
+const tabLink = active => ([id, ic, key]) =>
+  `<li><a href="${url('/studio' + (id ? '/' + id : ''))}" ${id === active ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(key))}</span></a></li>`;
+
+// True when the owner has not yet given the name visitors see.
+const ownerNameMissing = () => {
+  const p = profile();
+  const name = (p?.display_name || '').trim().toLowerCase();
+  return isOwner() && (!name || name.includes('@') || name === (p.email || '').split('@')[0].toLowerCase());
+};
 
 export function statusBadge(p) {
   const scheduled = p.status === 'published' && new Date(p.published_at) > new Date();
@@ -74,25 +87,26 @@ async function overview(box) {
   const drafts = mine.filter(p => p.status === 'draft').sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5);
   const review = isStaff() ? data.posts.filter(p => p.status === 'review') : [];
   const hour = now.getHours();
-  const hello = t(hour < 12 ? 'good_morning' : hour < 18 ? 'good_afternoon' : 'good_evening', { name: (profile().display_name || '').split(' ')[0] });
+  const hello = t(hour < 12 ? 'good_morning' : hour < 18 ? 'good_afternoon' : 'good_evening', { name: ownerNameMissing() ? '' : nameOf(profile()).split(' ')[0] });
 
   box.innerHTML = `
   <header class="studio-head">
-    <h1 tabindex="-1">${esc(hello)}</h1>
+    <h1 tabindex="-1">${esc(hello.replace(/[ ,،]+$/, ''))}</h1>
     <p class="hint">${esc(t('overview_intro'))}</p>
   </header>
-  <a class="write-cta" href="${url('/studio/write')}">
-    <span class="cta-ico" aria-hidden="true">${icon('edit')}</span>
-    <span><strong>${esc(t('write_new'))}</strong><small>${esc(t('write_cta_text'))}</small></span>
-    ${icon('arrow', 'flip')}
-  </a>
-  <ul class="stat-tiles" aria-label="${esc(t('numbers'))}">
-    <li><strong>${live.length}</strong><span>${esc(t('published_count'))}</span></li>
-    <li><strong>${count('draft')}</strong><span>${esc(t('drafts'))}</span></li>
-    <li><strong>${scheduled}</strong><span>${esc(t('scheduled'))}</span></li>
-    ${isStaff() ? `<li><strong>${count('review')}</strong><span>${esc(t('waiting_review'))}</span></li>` : ''}
-    ${isStaff() ? `<li><strong>${data.pendingComments}</strong><span>${esc(t('comments_to_check'))}</span></li>` : ''}
-    <li><strong>${live.reduce((n, p) => n + p.views, 0).toLocaleString('en')}</strong><span>${esc(t('total_reads'))}</span></li>
+  ${ownerNameMissing() ? `
+  <div class="notice name-notice" role="note">${icon('user')}
+    <span><strong>${esc(t('name_missing'))}</strong> ${esc(t('name_missing_text', { site: app.settings.site_name || 'Juloodh' }))}</span>
+    <a class="btn small primary" href="${url('/studio/profile')}">${esc(t('add_my_name'))}</a></div>` : ''}
+  <ul class="big-actions" aria-label="${esc(t('what_to_do'))}">
+    <li><a class="write-cta" href="${url('/studio/write')}">
+      <span class="cta-ico" aria-hidden="true">${icon('edit')}</span>
+      <span><strong>${esc(t('write_new'))}</strong><small>${esc(t('write_cta_text'))}</small></span>
+      ${icon('arrow', 'flip')}</a></li>
+    <li><a class="write-cta quiet" href="${url('/studio/posts')}">
+      <span class="cta-ico" aria-hidden="true">${icon('file')}</span>
+      <span><strong>${esc(t('articles'))}</strong><small>${esc(t('articles_cta_text'))}</small></span>
+      ${icon('arrow', 'flip')}</a></li>
   </ul>
   ${review.length ? `
   <section class="panel" aria-labelledby="rv-h">
@@ -101,27 +115,37 @@ async function overview(box) {
       <div><a href="${url('/studio/write/' + p.id)}" dir="auto">${esc(p.title || t('untitled'))}</a><p class="meta">${esc(sectionName(sectionById(p.section_id)))} · ${esc(relTime(p.updated_at))}</p></div>
       <a class="btn small" href="${url('/studio/write/' + p.id)}">${esc(t('review_and_publish'))}</a></li>`).join('')}</ul>
   </section>` : ''}
-  ${isStaff() ? `
-  <section class="panel" aria-labelledby="ch-h">
-    <h2 id="ch-h">${esc(t('reads_14_days'))} <span class="pill">${total14.toLocaleString('en')}</span></h2>
+  ${isStaff() && data.pendingComments ? `
+  <p class="notice">${icon('comment')}<span>${esc(t('comments_to_check'))}: <strong>${data.pendingComments}</strong></span>
+    <a class="btn small" href="${url('/studio/comments')}">${esc(t('comments'))}</a></p>` : ''}
+  <section class="panel" aria-labelledby="dr-h">
+    <h2 id="dr-h">${esc(t('your_drafts'))}</h2>
+    ${drafts.length ? `<ul class="rows">${drafts.map(p => `<li class="row-item"><div><a href="${url('/studio/write/' + p.id)}" dir="auto">${esc(p.title || t('untitled'))}</a>
+      <p class="meta">${esc(t('edited_ago', { time: relTime(p.updated_at) }))}</p></div>
+      <a class="btn small" href="${url('/studio/write/' + p.id)}">${esc(t('continue'))}<span class="sr-only">: ${esc(p.title || t('untitled'))}</span></a></li>`).join('')}</ul>`
+      : `<p class="hint">${esc(t('no_drafts'))}</p>`}
+  </section>
+  <section class="panel" aria-labelledby="num-h">
+    <h2 id="num-h">${esc(t('reading_numbers'))}</h2>
+    <details class="numbers"><summary>${esc(t('show_numbers'))}</summary>
+    <ul class="stat-tiles" aria-label="${esc(t('numbers'))}">
+      <li><strong>${live.length}</strong><span>${esc(t('published_count'))}</span></li>
+      <li><strong>${count('draft')}</strong><span>${esc(t('drafts'))}</span></li>
+      <li><strong>${scheduled}</strong><span>${esc(t('scheduled'))}</span></li>
+      ${isStaff() ? `<li><strong>${count('review')}</strong><span>${esc(t('waiting_review'))}</span></li>` : ''}
+      <li><strong>${live.reduce((n, p) => n + p.views, 0).toLocaleString('en')}</strong><span>${esc(t('total_reads'))}</span></li>
+    </ul>
+    ${isStaff() ? `
+    <h3>${esc(t('reads_14_days'))} <span class="pill">${total14.toLocaleString('en')}</span></h3>
     <div class="chart" aria-hidden="true">${days.map(d => `<div class="col" title="${esc(fmtDate(d.day))}: ${d.views}"><span style="height:${Math.round((d.views / maxDay) * 100)}%"></span><small>${new Date(d.day).getDate()}</small></div>`).join('')}</div>
     <details class="sr-table"><summary>${esc(t('show_as_list'))}</summary>
-      <ul>${days.map(d => `<li>${esc(fmtDate(d.day))}: ${d.views}</li>`).join('')}</ul></details>
-  </section>` : ''}
-  <div class="studio-duo">
-    <section class="panel" aria-labelledby="top-h">
-      <h2 id="top-h">${esc(t('most_read'))}</h2>
-      ${top.length ? `<ol class="bars">${top.map(p => `<li><a href="${url('/article/' + p.slug)}" dir="auto">${esc(p.title)}</a>
-        <span class="bar" aria-hidden="true"><span style="width:${Math.round((p.views / maxTop) * 100)}%"></span></span><span class="num">${esc(t('n_reads', { n: p.views.toLocaleString('en') }))}</span></li>`).join('')}</ol>`
-        : `<p class="hint">${esc(t('no_reads_yet'))}</p>`}
-    </section>
-    <section class="panel" aria-labelledby="dr-h">
-      <h2 id="dr-h">${esc(t('your_drafts'))}</h2>
-      ${drafts.length ? `<ul class="rows">${drafts.map(p => `<li class="row-item"><div><a href="${url('/studio/write/' + p.id)}" dir="auto">${esc(p.title || t('untitled'))}</a>
-        <p class="meta">${esc(t('edited_ago', { time: relTime(p.updated_at) }))}</p></div></li>`).join('')}</ul>`
-        : `<p class="hint">${esc(t('no_drafts'))}</p>`}
-    </section>
-  </div>`;
+      <ul>${days.map(d => `<li>${esc(fmtDate(d.day))}: ${d.views}</li>`).join('')}</ul></details>` : ''}
+    <h3>${esc(t('most_read'))}</h3>
+    ${top.length ? `<ol class="bars">${top.map(p => `<li><a href="${url('/article/' + p.slug)}" dir="auto">${esc(p.title)}</a>
+      <span class="bar" aria-hidden="true"><span style="width:${Math.round((p.views / maxTop) * 100)}%"></span></span><span class="num">${esc(t('n_reads', { n: p.views.toLocaleString('en') }))}</span></li>`).join('')}</ol>`
+      : `<p class="hint">${esc(t('no_reads_yet'))}</p>`}
+    </details>
+  </section>`;
 }
 
 // ----- Articles -----

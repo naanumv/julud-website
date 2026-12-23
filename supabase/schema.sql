@@ -176,8 +176,14 @@ create table if not exists public.post_views_daily (
 -- Email, role and hidden details never reach visitors.
 -- is_owner lets the site show the owner's photo at the top of every page.
 drop view if exists public.authors;
+-- The public name is never any part of an email address: a name that is the
+-- start of the person's email, or holds an @, is shown as empty, and the site
+-- then shows the site name (owner) or "Writer".
 create view public.authors as
-  select id, display_name,
+  select id,
+         case when display_name like '%@%'
+                or lower(trim(display_name)) = lower(split_part(email, '@', 1))
+              then '' else display_name end                  as display_name,
          case when show_bio then bio else '' end            as bio,
          case when show_photo then avatar_url end            as avatar_url,
          case when show_title then title else '' end         as title,
@@ -215,7 +221,7 @@ begin
   values (
     new.id,
     new.email,
-    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data ->> 'display_name', ''),
     case when exists (select 1 from public.profiles where role = 'owner') then 'writer' else 'owner' end
   );
   return new;

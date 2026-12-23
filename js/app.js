@@ -29,6 +29,14 @@ export const sectionName = s => (s ? pick(s, 'name') : t('uncategorised'));
 export const pageTitle = p => (lang() === 'dv' && p.title_dv) || p.title;
 export const siteName = () => app.settings?.site_name || 'Juloodh';
 
+// The name visitors see for a person. Never any part of an email address:
+// with no name set, the owner shows as the site name and anyone else as "Writer".
+export function nameOf(person) {
+  const name = (person?.display_name || '').trim();
+  if (name && !name.includes('@')) return name;
+  return person?.is_owner || person?.role === 'owner' ? siteName() : t('writer');
+}
+
 export const coverOf = post => post.cover_url || coverArt(post.title || post.id, sectionById(post.section_id)?.color);
 
 export async function reloadStructure() {
@@ -40,7 +48,7 @@ export async function reloadStructure() {
 // A person's round photo, or their first letter when they have none.
 // Decorative by default (the name is always written beside it).
 export function avatar(person, cls = '', alt = '') {
-  const name = person?.display_name || siteName();
+  const name = nameOf(person);
   if (person?.avatar_url) return `<img class="avatar ${cls}" src="${esc(person.avatar_url)}" alt="${esc(alt)}" loading="lazy">`;
   return `<span class="avatar ${cls}" ${alt ? `role="img" aria-label="${esc(alt)}"` : 'aria-hidden="true"'}>${esc(name.slice(0, 1))}</span>`;
 }

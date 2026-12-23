@@ -63,19 +63,20 @@ export async function writeView(box, id) {
             ${app.sections.map(s => `<label class="chip-radio" style="--c:${esc(s.color)}"><input type="radio" name="section" value="${esc(s.id)}" ${state.section_id === s.id ? 'checked' : ''}><span>${esc(sectionName(s))}</span></label>`).join('')}
           </div>
         </fieldset>
-        <fieldset class="side-group">
-          <legend>${esc(t('when_to_publish'))}</legend>
-          <label class="opt"><input type="radio" name="when" value="now" ${state.when === 'now' ? 'checked' : ''}><span>${esc(t(isLiveNow() ? 'keep_live' : 'right_away'))}</span></label>
-          <label class="opt"><input type="radio" name="when" value="later" ${state.when === 'later' ? 'checked' : ''}><span>${esc(t('at_a_set_time'))}</span></label>
-          <label class="field" data-at ${state.when === 'later' ? '' : 'hidden'}><span>${esc(t('date_and_time'))}</span><input type="datetime-local" name="at" value="${esc(state.at)}"></label>
-        </fieldset>
-        <div class="side-group">
-          <label class="switch"><input type="checkbox" name="breaking" ${state.is_breaking ? 'checked' : ''}><span>${esc(t('breaking_toggle'))}</span></label>
-          <small class="hint">${esc(t('breaking_hint'))}</small>
-          ${isStaff() ? `<label class="switch"><input type="checkbox" name="featured" ${state.is_featured ? 'checked' : ''}><span>${esc(t('feature_toggle'))}</span></label><small class="hint">${esc(t('feature_hint'))}</small>` : ''}
-        </div>
-        <details class="side-group more-opts">
+        <details class="side-group more-opts" ${state.when === 'later' || state.is_breaking || state.is_featured ? 'open' : ''}>
           <summary>${esc(t('more_options'))}</summary>
+          <p class="hint">${esc(t('more_options_hint'))}</p>
+          <fieldset class="opts">
+            <legend>${esc(t('when_to_publish'))}</legend>
+            <label class="opt"><input type="radio" name="when" value="now" ${state.when === 'now' ? 'checked' : ''}><span>${esc(t(isLiveNow() ? 'keep_live' : 'right_away'))}</span></label>
+            <label class="opt"><input type="radio" name="when" value="later" ${state.when === 'later' ? 'checked' : ''}><span>${esc(t('at_a_set_time'))}</span></label>
+            <label class="field" data-at ${state.when === 'later' ? '' : 'hidden'}><span>${esc(t('date_and_time'))}</span><input type="datetime-local" name="at" value="${esc(state.at)}"></label>
+          </fieldset>
+          <div class="more-group">
+            <label class="switch"><input type="checkbox" name="breaking" ${state.is_breaking ? 'checked' : ''}><span>${esc(t('breaking_toggle'))}</span></label>
+            <small class="hint">${esc(t('breaking_hint'))}</small>
+            ${isStaff() ? `<label class="switch"><input type="checkbox" name="featured" ${state.is_featured ? 'checked' : ''}><span>${esc(t('feature_toggle'))}</span></label><small class="hint">${esc(t('feature_hint'))}</small>` : ''}
+          </div>
           <label class="field"><span>${esc(t('summary'))}</span><textarea name="excerpt" rows="3" maxlength="300" dir="auto">${esc(state.excerpt)}</textarea><small>${esc(t('summary_hint'))}</small></label>
           <label class="field"><span>${esc(t('tags'))}</span><input name="tags" value="${esc(state.tags)}" dir="auto"><small>${esc(t('tags_hint'))}</small></label>
         </details>

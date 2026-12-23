@@ -165,7 +165,7 @@ export async function structureView(box) {
         <a class="btn primary small" href="${url('/studio/page/new')}">${icon('plus')}<span>${esc(t('add_page'))}</span></a></div>
       ${pages.length ? `<ul class="struct-list">${pages.map(p => `
         <li>
-          <span class="sw big" style="--c:#0b4a5e" aria-hidden="true"></span>
+          <span class="sw big" style="--c:#a10103" aria-hidden="true"></span>
           <div class="grow"><h3 dir="auto">${esc(pageTitle(p))}</h3><p class="meta">${esc(t(p.published ? 'status_published' : 'status_draft'))}${p.in_menu ? ' · ' + esc(t('in_menu')) : ''}${p.in_footer ? ' · ' + esc(t('in_footer')) : ''}</p></div>
           <div class="row-btns">
             <a class="btn small" href="${url('/studio/page/' + p.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>

@@ -11,7 +11,7 @@ export function notFoundView(main) {
   setMeta(t('not_found'));
   main.innerHTML = `
   <div class="band center-page">
-    <img class="nf-art" src="${esc(coverArt('not-found', '#0b4a5e'))}" alt="">
+    <img class="nf-art" src="${esc(coverArt('not-found', '#a10103'))}" alt="">
     <h1 tabindex="-1">${esc(t('not_found'))}</h1>
     <p>${esc(t('not_found_text'))}</p>
     <div class="row-btns">
@@ -33,7 +33,7 @@ export async function pageView(main, { slug }) {
   main.innerHTML = `
   <article class="page-view" lang="${l}" dir="${l === 'dv' ? 'rtl' : 'ltr'}">
     <header class="page-hero">
-      <img src="${esc(page.cover_url || coverArt('page-' + page.slug, '#0b4a5e'))}" alt="${esc(page.cover_url ? page.cover_alt : '')}">
+      <img src="${esc(page.cover_url || coverArt('page-' + page.slug, '#a10103'))}" alt="${esc(page.cover_url ? page.cover_alt : '')}">
       <div class="page-hero-in"><h1 tabindex="-1">${esc(title)}</h1></div>
     </header>
     <div class="prose page-prose">${markBlockLanguage(sanitizeHtml(body))}</div>
@@ -50,7 +50,7 @@ export function loginView(main, _params, query) {
   main.innerHTML = `
   <div class="band auth-page">
     <div class="auth-card">
-      <img class="auth-art" src="${esc(coverArt('sign-in', '#0b4a5e'))}" alt="">
+      <img class="auth-art" src="${esc(coverArt('sign-in', '#a10103'))}" alt="">
       <div class="auth-in">
         <h1 tabindex="-1">${esc(t('sign_in'))}</h1>
         <p class="hint">${esc(t('sign_in_intro'))}</p>

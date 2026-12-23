@@ -57,10 +57,10 @@ export async function mountPushControl(box) {
   const state = await pushState();
   if (state === 'hidden') { box.innerHTML = ''; return; }
   box.innerHTML = {
-    'ios-install': `<p class="hint light">${icon('bell')} ${esc(t('push_ios_hint'))}</p>`,
-    blocked: `<p class="hint light">${icon('belloff')} ${esc(t('push_blocked'))}</p>`,
-    on: `<p class="hint light">${icon('bell')} ${esc(t('push_is_on'))}</p><button type="button" class="btn ghost light" data-push="off">${icon('belloff')}<span>${esc(t('push_turn_off'))}</span></button>`,
-    off: `<button type="button" class="btn ghost light" data-push="on">${icon('bell')}<span>${esc(t('push_turn_on'))}</span></button>`,
+    'ios-install': `<p class="hint">${icon('bell')} ${esc(t('push_ios_hint'))}</p>`,
+    blocked: `<p class="hint">${icon('belloff')} ${esc(t('push_blocked'))}</p>`,
+    on: `<p class="hint">${icon('bell')} ${esc(t('push_is_on'))}</p><button type="button" class="btn ghost" data-push="off">${icon('belloff')}<span>${esc(t('push_turn_off'))}</span></button>`,
+    off: `<button type="button" class="btn ghost" data-push="on">${icon('bell')}<span>${esc(t('push_turn_on'))}</span></button>`,
   }[state];
   box.onclick = e => act(e, () => mountPushControl(box));
 }

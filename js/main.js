@@ -60,29 +60,35 @@ async function render(r) {
 }
 
 // ---------- Header, ticker, footer ----------
-const builtInLogo = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="19" r="9" fill="var(--sun)"/><path d="M3 30c5-4 9-4 14 0s9 4 14 0 9-4 14 0v15H3z" fill="currentColor" opacity=".9"/><path d="M3 37c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--sun)" stroke-width="2.5"/></svg>`;
+const builtInLogo = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="var(--brand)"/><circle cx="24" cy="18" r="7.5" fill="var(--sun)"/><path d="M5 31c4.5-3.5 8.5-3.5 13 0s8.5 3.5 13 0 8.5-3.5 12 0v11H5z" fill="#fff" opacity=".95"/><path d="M5 37c4.5-3.5 8.5-3.5 13 0s8.5 3.5 13 0 8.5-3.5 12 0" fill="none" stroke="var(--brand)" stroke-width="2.2"/></svg>`;
 
 // The owner's own logo when one is uploaded, otherwise the built-in sun and waves.
 const logo = () => (app.settings.logo_url ? `<img class="logo" src="${esc(app.settings.logo_url)}" alt="">` : builtInLogo);
+
+// A header button: icon always, its words shown on wider screens (and always read out).
+const toolBtn = (tool, ic, label, extra = '') =>
+  `<button type="button" class="tool" data-tool="${tool}" ${extra}>${icon(ic)}<span class="tool-label">${label}</span></button>`;
 
 function renderHeader() {
   const s = session();
   const menuSections = app.sections.filter(x => x.in_menu);
   const menuPages = app.pages.filter(p => p.in_menu);
   const other = lang() === 'en' ? 'dv' : 'en';
+  const tagline = pick(app.settings, 'tagline');
   $('#site-header').innerHTML = `
-  <div class="brand-band">
-    <div class="brand-in">
-      <a class="brand" href="${url('/')}" aria-label="${esc(siteName())}, ${esc(t('home'))}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
-      ${pick(app.settings, 'tagline') ? `<p class="tagline">${esc(pick(app.settings, 'tagline'))}</p>` : ''}
-      <p class="today"><time datetime="${new Date().toISOString().slice(0, 10)}">${esc(fmtDate(new Date(), false, true))}</time></p>
-      ${app.owner ? `<p class="owner-badge">${avatar(app.owner, 'ring', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<span>${esc(app.owner.display_name)}</span></p>` : ''}
+  <div class="masthead">
+    <div class="mast-in">
+      <div class="brand-block">
+        <a class="brand" href="${url('/')}" aria-label="${esc(siteName())}, ${esc(t('home'))}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
+        ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
+      </div>
+      <div class="tools">
+        ${toolBtn('search', 'search', esc(t('search')), 'aria-keyshortcuts="/"')}
+        ${toolBtn('reading', 'type', esc(t('reading_settings')), 'aria-keyshortcuts="R"')}
+        <button type="button" class="tool lang-btn" data-tool="lang" lang="${other}" aria-keyshortcuts="L">${icon('globe')}<span>${other === 'dv' ? 'ދިވެހި' : 'English'}</span></button>
+        ${s ? `<a class="tool account" href="${url('/studio')}" data-path="/studio">${avatar(profile(), 'sm')}<span class="tool-label">${esc(t('studio'))}</span></a>` : ''}
+      </div>
     </div>
-    <svg class="waves" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
-      <path class="w1" d="M0 40c120-30 240-30 360 0s240 30 360 0 240-30 360 0 240 30 360 0v40H0z"/>
-      <path class="w2" d="M0 50c120-24 240-24 360 0s240 24 360 0 240-24 360 0 240 24 360 0v30H0z"/>
-      <path class="w3" d="M0 62c120-16 240-16 360 0s240 16 360 0 240-16 360 0 240 16 360 0v18H0z"/>
-    </svg>
   </div>
   <div class="navbar">
     <nav class="mainnav" aria-label="${esc(t('main_menu'))}">
@@ -92,12 +98,6 @@ function renderHeader() {
         ${menuPages.map(p => `<li><a href="${url('/page/' + p.slug)}" data-path="/page/${esc(p.slug)}">${esc(pageTitle(p))}</a></li>`).join('')}
       </ul>
     </nav>
-    <div class="tools">
-      <button type="button" class="tool" data-tool="search" aria-label="${esc(t('search'))}" aria-keyshortcuts="/">${icon('search')}</button>
-      <button type="button" class="tool lang-btn" data-tool="lang" lang="${other}" aria-keyshortcuts="L">${icon('globe')}<span>${other === 'dv' ? 'ދިވެހި' : 'English'}</span></button>
-      <button type="button" class="tool" data-tool="reading" aria-label="${esc(t('reading_settings'))}" aria-keyshortcuts="R">${icon('type')}</button>
-      ${s ? `<a class="tool account" href="${url('/studio')}" data-path="/studio">${avatar(profile(), 'sm')}<span>${esc(t('studio'))}</span></a>` : ''}
-    </div>
   </div>`;
 }
 
@@ -128,7 +128,6 @@ function renderFooter() {
     .filter(([k]) => /^https:\/\//.test(soc[k] || ''));
   const footPages = app.pages.filter(p => p.in_footer);
   $('#site-footer').innerHTML = `
-  <svg class="foot-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30c180-36 360-36 540 0s360 36 540 0 270-30 360-14V60H0z"/></svg>
   <div class="foot-in">
     <div class="foot-brand">
       <a class="brand" href="${url('/')}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
@@ -146,16 +145,16 @@ function renderFooter() {
     </ul></nav>
     <div class="foot-tools">
       <h2>${esc(t('your_reading'))}</h2>
-      <button type="button" class="btn ghost light" data-tool="reading">${icon('type')}<span>${esc(t('reading_settings'))}</span></button>
-      <button type="button" class="btn ghost light" data-tool="lang" lang="${lang() === 'en' ? 'dv' : 'en'}">${icon('globe')}<span>${lang() === 'en' ? 'ދިވެހި' : 'English'}</span></button>
-      <button type="button" class="btn ghost light" data-tool="keys">${icon('keyboard')}<span>${esc(t('shortcuts'))}</span></button>
+      <button type="button" class="btn ghost" data-tool="reading">${icon('type')}<span>${esc(t('reading_settings'))}</span></button>
+      <button type="button" class="btn ghost" data-tool="lang" lang="${lang() === 'en' ? 'dv' : 'en'}">${icon('globe')}<span>${lang() === 'en' ? 'ދިވެހި' : 'English'}</span></button>
+      <button type="button" class="btn ghost" data-tool="keys">${icon('keyboard')}<span>${esc(t('shortcuts'))}</span></button>
       <div class="push-control" data-push-control></div>
-      ${app.settings.contact_phone || app.settings.contact_email ? `<p class="contact-links">${app.settings.contact_phone ? phoneLink(app.settings.contact_phone, 'light') : ''}${app.settings.contact_email ? mailLink(app.settings.contact_email, 'light') : ''}</p>` : ''}
+      ${app.settings.contact_phone || app.settings.contact_email ? `<p class="contact-links">${app.settings.contact_phone ? phoneLink(app.settings.contact_phone) : ''}${app.settings.contact_email ? mailLink(app.settings.contact_email) : ''}</p>` : ''}
     </div>
   </div>
   <div class="foot-bottom">
     <p>© ${new Date().getFullYear()} ${esc(siteName())}. ${esc(t('rights'))}</p>
-    <button type="button" class="linkish light" data-tool="top">${icon('up')}<span>${esc(t('back_to_top'))}</span></button>
+    <button type="button" class="linkish" data-tool="top">${icon('up')}<span>${esc(t('back_to_top'))}</span></button>
   </div>`;
   mountPushControl($('[data-push-control]'));
 }

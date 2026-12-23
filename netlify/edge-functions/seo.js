@@ -15,7 +15,7 @@ export default async (request, context) => {
   const [owner] = (await rest('authors?is_owner=eq.true&select=display_name,avatar_url&limit=1')) || [];
   let meta = {
     title: `${site} · ${settings?.tagline_en || ''}`, description: settings?.tagline_en || '', type: 'website',
-    ...(owner?.avatar_url ? { image: owner.avatar_url, imageAlt: owner.display_name } : {}),
+    ...(owner?.avatar_url ? { image: owner.avatar_url, imageAlt: owner.display_name || site } : {}),
   };
   let ld = { '@context': 'https://schema.org', '@type': 'WebSite', name: site, url: url.origin, description: settings?.about_en || '' };
   let text = '';
@@ -24,7 +24,7 @@ export default async (request, context) => {
     const [post] = (await rest(`posts?slug=eq.${slug}&status=eq.published&published_at=lte.${nowIso()}&select=title,excerpt,body_text,cover_url,cover_alt,published_at,updated_at,lang,author_id,tags`)) || [];
     if (post) {
       const [author] = post.author_id ? (await rest(`authors?id=eq.${post.author_id}&select=display_name,avatar_url`)) || [] : [];
-      const image = post.cover_url ? { image: post.cover_url, imageAlt: post.cover_alt } : author?.avatar_url ? { image: author.avatar_url, imageAlt: author.display_name } : {};
+      const image = post.cover_url ? { image: post.cover_url, imageAlt: post.cover_alt } : author?.avatar_url ? { image: author.avatar_url, imageAlt: author.display_name || site } : {};
       meta = { title: `${post.title} · ${site}`, description: post.excerpt, type: 'article', ...image, published: post.published_at, modified: post.updated_at, lang: post.lang };
       ld = {
         '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.excerpt,
