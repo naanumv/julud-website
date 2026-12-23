@@ -1,5 +1,5 @@
 // Owner tools: people and permissions, sections and pages, site settings.
-import { app, avatar, session, setMeta, reloadStructure, sectionName, pageTitle } from '../app.js';
+import { app, avatar, session, setMeta, reloadStructure, sectionName, pageTitle, isOwner } from '../app.js';
 import { esc, icon, toast, modal, confirmDialog, slugify, fmtDate, copyText, announce, squarePhoto, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
@@ -358,9 +358,9 @@ export async function siteView(box) {
       <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
       <p class="hint">${esc(t('telegram_hint'))}</p>
       <p class="opts-sub"><strong>${esc(t('tg_bot'))}</strong></p>
-      <p class="hint">${esc(t('connect_bot_hint'))}</p>
-      <button type="button" class="btn" data-act="connect-bot">${icon('send')}<span>${esc(t('connect_bot'))}</span></button>
-      <p class="inline-result" role="status" data-bot-result></p>
+      ${isOwner() ? `<label class="switch"><input type="checkbox" role="switch" data-bot-switch disabled><span>${esc(t('bot_switch'))}</span></label>
+      <small class="hint">${esc(t('connect_bot_hint'))}</small>
+      <p class="inline-result" role="status" data-bot-result></p>` : ''}
     </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
@@ -388,27 +388,31 @@ export async function siteView(box) {
   $('[data-act="unlogo"]', box)?.addEventListener('click', async () => {
     try { await saveLogo(null); toast(t('logo_removed')); } catch { toast(t('something_wrong'), 'error'); }
   });
-  // The answer shows right under the button (and is read out), with a
-  // "Connecting" state while Telegram is being set up.
-  const botBtn = form.querySelector('[data-act="connect-bot"]');
-  const botResult = form.querySelector('[data-bot-result]');
-  botBtn.addEventListener('click', async () => {
-    if (botBtn.getAttribute('aria-busy') === 'true') return;
-    botBtn.setAttribute('aria-busy', 'true');
-    botBtn.querySelector('span').textContent = t('connecting_bot');
-    botResult.className = 'inline-result';
-    botResult.textContent = t('connecting_bot');
-    try {
-      const bot = await app.store.connectBot();
-      botResult.className = 'inline-result ok';
-      botResult.textContent = t('bot_connected', { bot });
-    } catch (e) {
-      botResult.className = 'inline-result error';
-      botResult.textContent = t({ not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram', not_allowed: 'bot_err_not_allowed' }[e.message] || 'bot_connect_failed');
-    }
-    botBtn.removeAttribute('aria-busy');
-    botBtn.querySelector('span').textContent = t('connect_bot');
-  });
+  // The owner's writing bot switch: shows whether the bot is on now, and the
+  // answer to each change appears right under it (and is read out).
+  const botSwitch = form.querySelector('[data-bot-switch]');
+  if (botSwitch) {
+    const botResult = form.querySelector('[data-bot-result]');
+    const say = (cls, text) => { botResult.className = 'inline-result ' + cls; botResult.textContent = text; };
+    app.store.botStatus().then(st => {
+      botSwitch.checked = st.connected;
+      botSwitch.disabled = false;
+      if (!st.username) say('error', t('bot_err_not_set_up'));
+    });
+    botSwitch.addEventListener('change', async () => {
+      const on = botSwitch.checked;
+      botSwitch.setAttribute('aria-busy', 'true');
+      say('', t(on ? 'connecting_bot' : 'disconnecting_bot'));
+      try {
+        const bot = await app.store.setBot(on);
+        say('ok', t(on ? 'bot_connected' : 'bot_disconnected', { bot }));
+      } catch (e) {
+        botSwitch.checked = !on;
+        say('error', t({ not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram', not_allowed: 'bot_err_not_allowed' }[e.message] || 'bot_connect_failed'));
+      }
+      botSwitch.removeAttribute('aria-busy');
+    });
+  }
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }

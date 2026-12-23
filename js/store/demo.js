@@ -183,7 +183,12 @@ export const store = {
     if (me().telegram_pending) Object.assign(me(), { telegram_user_id: 1, telegram_pending: false });
     save(); setSession(me()); return copy(me());
   },
-  async connectBot() { return 'JuloodhBot'; },
+  async botStatus() { return { username: 'JuloodhBot', connected: !!db.settings.bot_on }; },
+  async setBot(on) {
+    if (role() !== 'owner') throw new Error('not_allowed');
+    db.settings.bot_on = !!on; save();
+    return 'JuloodhBot';
+  },
 
   async trackView(id) {
     const p = db.posts.find(x => x.id === id && isLive(x));

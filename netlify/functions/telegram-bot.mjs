@@ -7,7 +7,8 @@
 //      Send for review). Publishing posts it to the channel as usual.
 // Telegram proves each call with a secret made from the bot token, so only
 // Telegram can talk to this address. People who are not linked writers only
-// get a polite note. The owner connects the bot once from Site settings.
+// get a polite note. Only the owner can switch the bot on or off, with the
+// "Writing bot" switch in Site settings.
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { keyHeaders } from '../shared/db.js';
@@ -220,6 +221,11 @@ async function onCallback(cb, base) {
 }
 
 // ----- The owner connects the bot once, from Site settings -----
+// Is Telegram sending this bot's messages to this site right now?
+const isConnected = async req => (await tg('getWebhookInfo', {}))?.url === `${site(req)}/api/telegram-bot`;
+
+// The owner's switch: { on: true } connects the bot, { on: false } unhooks it
+// so it stops answering. Anyone who is not the signed-in owner is refused.
 async function setup(req) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const who = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers: { apikey: env('SUPABASE_SERVICE_ROLE_KEY'), Authorization: `Bearer ${token}` } });
@@ -227,6 +233,13 @@ async function setup(req) {
   const user = await who.json();
   const [me] = await db(`profiles?id=eq.${user.id}&select=role`) || [];
   if (me?.role !== 'owner') return json({ error: 'not_allowed' }, 403);
+  const { on = true } = await req.json().catch(() => ({}));
+  const bot = await tg('getMe', {});
+  if (!bot) return json({ error: 'telegram' }, 502);
+  if (!on) {
+    if (!(await tg('deleteWebhook', { drop_pending_updates: true }))) return json({ error: 'telegram' }, 502);
+    return json({ ok: true, connected: false, username: bot.username || '' });
+  }
   const hooked = await tg('setWebhook', { url: `${site(req)}/api/telegram-bot`, secret_token: secret(), max_connections: 1, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
   if (!hooked) return json({ error: 'telegram' }, 502);
   for (const [lang, code] of [['en', undefined], ['dv', 'dv']]) {
@@ -236,15 +249,14 @@ async function setup(req) {
       { command: 'cancel', description: B.btn_cancel[i] }, { command: 'language', description: B.btn_lang[i] },
     ], ...(code ? { language_code: code } : {}) });
   }
-  const bot = await tg('getMe', {});
-  return json({ ok: true, username: bot?.username || '' });
+  return json({ ok: true, connected: true, username: bot.username || '' });
 }
 
 export default async req => {
   if (!ready()) return req.method === 'GET' ? json({}) : json({ error: 'not_set_up' }, 503);
   if (req.method === 'GET') {
     const bot = await tg('getMe', {});
-    return json({ username: bot?.username || '' });
+    return json({ username: bot?.username || '', connected: await isConnected(req) });
   }
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const given = req.headers.get('x-telegram-bot-api-secret-token');

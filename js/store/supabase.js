@@ -160,16 +160,20 @@ export const store = {
   },
 
   // ----- Telegram writing bot -----
-  async telegramBot() {
+  async telegramBot() { return (await this.botStatus()).username; },
+  // { username, connected } of the writing bot, or empty when it is not set up.
+  async botStatus() {
     const res = await fetch('/api/telegram-bot').catch(() => null);
-    return res?.ok ? (await res.json().catch(() => ({}))).username || '' : '';
+    const out = res?.ok ? await res.json().catch(() => ({})) : {};
+    return { username: out.username || '', connected: !!out.connected };
   },
   async telegramCode() { return must(await sb.rpc('telegram_new_code')); },
   async telegramUnlink() { must(await sb.rpc('telegram_unlink')); },
   async refreshMe() { session.profile = await loadProfile(session.user); return session.profile; },
-  async connectBot() {
+  // Owner only (the server checks): switch the writing bot on or off.
+  async setBot(on) {
     const { data } = await sb.auth.getSession();
-    const res = await fetch('/api/telegram-bot', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}` } });
+    const res = await fetch('/api/telegram-bot', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.ok) throw new Error(out.error || 'bot');
     return out.username;

@@ -73,7 +73,7 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only on the server, by the owner's People tool and the Telegram poster)
    - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID` (optional): the bot's token from @BotFather and the channel's @name or number. Add the bot to the channel as an admin that can post. Without these two, nothing is sent to Telegram.
 
-   For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and presses **Connect the writing bot** in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Press it again if the bot token ever changes.
+   For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and turns on the **Writing bot on** switch in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Turn it off and on again if the bot token ever changes; turning it off makes the bot stop answering.
 3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.
 4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
 
