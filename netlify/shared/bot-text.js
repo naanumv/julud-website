@@ -20,7 +20,7 @@ export const B = {
   ],
   new_prompt: [
     'Send your article now.\n\n• The first line is the title, the rest is the article.\n• Long texts can come in several messages; I join them in order.\n• To pick a section, start the first line with its name and a colon, like: Breaking news: Your title\n• For a cover, send one photo, and a line starting with Photo: that describes it.\n\nTap Done when you have sent everything.',
-    'ލިޔުން މިހާރު ފޮނުއްވާ.\n\n• ފުރަތަމަ ލައިނަކީ ސުރުޚީ، ބާކީ އޮތީ ލިޔުން.\n• ދިގު ލިޔުމެއް ތަފާތު މެސެޖުތަކުގައި އަތުވެދާނެ؛ އަހަރެން އެ ތަރުތީބުން ގުޅުވާނަން.\n• ބައެއް ހޮވުމަށް، ފުރަތަމަ ލައިން ފައްޓަވާ ބައިގެ ނަމާއި ކޯލަނަކުން، މިސާލަކަށް: އަވަސް ޚަބަރު: ސުރުޚީ\n• ކަވަރަށް އެއް ފޮޓޯ ފޮނުއްވާ، އަދި ފޮޓޯ ސިފަކުރާ ލައިނެއް ފޮޓޯ: އިން ފައްޓަވާ.\n\nހުރިހާ އެއްޗެއް ފޮނުއްވުމުން ނިމުނީ އަށް ފިއްތަވާ.',
+    'ލިޔުން މިހާރު ފޮނުއްވާ.\n\n• ފުރަތަމަ ލައިނަކީ ސުރުޚީއެވެ. ދެން އޮންނާނީ މުޅި ލިޔުމެވެ.\n• ދިގު ލިޔުންތައް އެކި މެސެޖުތަކަށް ބަހާލައިގެން ފޮނުއްވިދާނެއެވެ؛ އޭރުން ފޮނުއްވި ތަރުތީބުން ގުޅުވައިދޭނަމެވެ.\n• ސެކްޝަނެއް ޚިޔާރުކުރުމަށް، ފުރަތަމަ ލައިން ފައްޓަވާނީ ސެކްޝަނުގެ ނަމަށްފަހު ކޯލަނެއް ޖަހައިގެންނެވެ. މިސާލަކަށް: އަވަސް ޚަބަރު: ތިބާގެ ސުރުޚީ\n• ކަވަރު ފޮޓޯއަކަށް އެއް ފޮޓޯ ފޮނުއްވާށެވެ. އަދި ފޮޓޯ ސިފަކޮށްދޭ ލިޔުންކޮޅު ފައްޓަވާނީ "ފޮޓޯ:" ނުވަތަ "Photo:" މިހެންނެވެ.\n\nހުރިހާ އެއްޗެއް ފޮނުއްވައި ނިމުމުން "ނިމުނީ" އަށް ފިތާލައްވާ.',
   ],
   received: [
     'Received {n} part(s), {w} words. Send more, or tap Done.',
@@ -35,7 +35,7 @@ export const B = {
   btn_publish: ['Publish', 'ޝާއިޢުކުރޭ'],
   btn_review: ['Send for review', 'ރިވިއުއަށް ފޮނުވާ'],
   btn_view: ['View article', 'ލިޔުން ބަލާ'],
-  lang_set: ['I will write to you in English from now on.', 'މިހާހިސާބުން ދިވެހިން ލިޔާނަން.'],
+  lang_set: ['I will write to you in English from now on.', 'މިހާހިސާބުން ފެށިގެން މެސެޖުކުރާނީ ދިވެހި ބަހުންނެވެ.'],
   cancelled: ['Cancelled. Nothing was saved.', 'ކެންސަލްކުރެވިއްޖެ. އެއްވެސް އެއްޗެއް ރައްކާނުކުރެވޭ.'],
   nothing_yet: ['Nothing to save yet. Send your article first.', 'ރައްކާކުރާނެ އެއްޗެއް ނެތް. ފުރަތަމަ ލިޔުން ފޮނުއްވާ.'],
   need_text: ['Please send a title on the first line and the article below it.', 'ފުރަތަމަ ލައިނުގައި ސުރުޚީ، އަދި އޭގެ ދަށުން ލިޔުން ފޮނުއްވާ.'],
