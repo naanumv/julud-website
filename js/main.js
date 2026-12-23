@@ -6,6 +6,7 @@ import { t, lang, setLang } from './i18n.js';
 import { route, setRouting, current, url, go, interceptLinks } from './router.js';
 import { phoneLink, mailLink } from './contact.js';
 import { mountPushControl } from './push.js';
+import { startInstall, setupInstall, install, refresh as refreshInstall } from './install.js';
 import { esc, icon, $, $$, announce, modal, debounce, fmtDate, local, toast, labelChoices } from './ui.js';
 import { applyPrefs, openReadingSettings, stopListening, stopTracking } from './reader.js';
 import { homeView } from './views/home.js';
@@ -102,9 +103,11 @@ function renderHeader() {
         <li><a href="${url('/')}" data-path="/">${icon('home')}<span>${esc(t('home'))}</span></a></li>
         ${menuSections.map(x => `<li><a href="${url('/section/' + x.slug)}" data-path="/section/${esc(x.slug)}" style="--c:${esc(x.color)}">${esc(sectionName(x))}</a></li>`).join('')}
         ${menuPages.map(p => `<li><a href="${url('/page/' + p.slug)}" data-path="/page/${esc(p.slug)}">${esc(pageTitle(p))}</a></li>`).join('')}
+        <li data-install-item hidden><button type="button" class="nav-install" data-install>${icon('download')}<span>${esc(t('install_app', { name: siteName() }))}</span></button></li>
       </ul>
     </nav>
   </div>`;
+  refreshInstall();
 }
 
 let tickerPaused = local.get('ticker-paused', false);
@@ -315,10 +318,13 @@ async function boot() {
   setRouting(app.store.mode === 'live' ? 'path' : 'hash', render);
   interceptLinks();
   await render(current());
+  setupInstall();
+  document.addEventListener('click', e => { if (e.target.closest('[data-install]')) install(); });
   if (session() && isStaff()) {
     // Owners and editors: a gentle hint when comments are waiting.
     app.store.stats().then(s => { if (s.pendingComments) toast(t('comments_waiting', { n: s.pendingComments })); }).catch(() => {});
   }
 }
 
+startInstall();
 boot();

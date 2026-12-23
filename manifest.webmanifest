@@ -1,10 +1,19 @@
 {
+  "id": "/",
   "name": "Juloodh",
   "short_name": "Juloodh",
+  "description": "Thoughts, knowledge and news",
+  "lang": "en",
+  "dir": "auto",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#a10103",
+  "categories": [
+    "news",
+    "books"
+  ],
   "icons": [
     {
       "src": "/favicon.svg",
