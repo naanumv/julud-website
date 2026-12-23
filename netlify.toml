@@ -15,15 +15,18 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
+# Styles and scripts are checked with the server on every load (a quick "not
+# changed" answer when nothing is new), so a new version reaches phones at once
+# and never mixes with old files.
 [[headers]]
   for = "/css/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 [[headers]]
   for = "/js/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600"
+    Cache-Control = "public, max-age=0, must-revalidate"
 
 # The notification worker must always be fresh, so updates reach readers.
 [[headers]]
