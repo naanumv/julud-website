@@ -513,7 +513,8 @@ html[lang=dv] #site-footer h2 { font-family: var(--thaana); }
 .grow { flex: 1 1 200px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .swatches legend { width: 100%; }
-.swatch input { position: absolute; opacity: 0; }
+.swatch { position: relative; }
+.swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .swatch span { display: block; width: 40px; height: 40px; border-radius: 12px; background: var(--c); border: 3px solid transparent; cursor: pointer; }
 .swatch input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 3px var(--bg) inset; }
 .swatch input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
@@ -555,7 +556,9 @@ html[lang=dv] #site-footer h2 { font-family: var(--thaana); }
 .more-opts summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .more-opts[open] summary { margin-bottom: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-radio input { position: absolute; opacity: 0; }
+.chip-radio { position: relative; }
+/* The real round choice covers the whole chip, so touch and screen readers land on it. */
+.chip-radio input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chip-radio span { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); font-weight: 700; cursor: pointer; }
 .chip-radio input:checked + span { background: var(--c); color: #fff; border-color: var(--c); }
 .chip-radio input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
@@ -722,3 +725,5 @@ html[lang=dv] .studio-group { font-family: var(--thaana); letter-spacing: 0; tex
 .tg-account dl { margin: 0; display: grid; gap: 4px 20px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); flex: 1 1 320px; }
 .tg-account dt { font-size: .82rem; color: var(--muted); font-weight: 600; }
 .tg-account dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.writer-label { display: block; font-weight: 700; font-size: .95rem; color: var(--muted); margin: 6px 0 4px; }

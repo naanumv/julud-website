@@ -278,22 +278,24 @@ export function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
 }
 
-// Ties every tick box and round choice to its own words, so screen readers
-// (TalkBack on Android especially) read "English, radio button, checked" and
-// not just "checked". Runs on everything the site draws, forms and dialogs.
-let choiceSeq = 0;
+// Ties every field, tick box and round choice to its own words, so screen
+// readers (TalkBack on Android especially) read "Environment, radio button,
+// checked" or "Title, edit box" and never just "checked" or "edit box".
+// The hint under a field is read after it. Runs on everything the site
+// draws: pages, forms and dialogs.
+let fieldSeq = 0;
 export function labelChoices(root = document) {
-  root.querySelectorAll('label > input[type=radio]:not([data-labelled]), label > input[type=checkbox]:not([data-labelled])').forEach(input => {
+  root.querySelectorAll('label > :is(input, select, textarea):not([type=hidden]):not([type=file]):not([data-labelled])').forEach(input => {
     const label = input.parentElement;
-    if (!input.id) input.id = 'choice-' + ++choiceSeq;
+    if (!input.id) input.id = 'field-' + ++fieldSeq;
     label.htmlFor = input.id;
-    const words = label.querySelector(':scope > span');
-    if (words && !input.hasAttribute('aria-label')) {
+    const words = label.querySelector(':scope > span, :scope > strong');
+    if (words && !input.hasAttribute('aria-label') && !input.hasAttribute('aria-labelledby')) {
       if (!words.id) words.id = input.id + '-words';
       input.setAttribute('aria-labelledby', words.id);
     }
-    const hint = label.nextElementSibling;
-    if (hint?.matches('small.hint') && !input.hasAttribute('aria-describedby')) {
+    const hint = label.querySelector(':scope > small') || (label.nextElementSibling?.matches('small.hint') ? label.nextElementSibling : null);
+    if (hint && !input.hasAttribute('aria-describedby')) {
       if (!hint.id) hint.id = input.id + '-hint';
       input.setAttribute('aria-describedby', hint.id);
     }

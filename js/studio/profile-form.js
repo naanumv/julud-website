@@ -87,7 +87,8 @@ function fieldError(input, message) {
   err.textContent = message;
   input.closest('.field').after(err);
   input.setAttribute('aria-invalid', 'true');
-  input.setAttribute('aria-describedby', err.id);
+  input.dataset.hintIds = input.getAttribute('aria-describedby') || '';
+  input.setAttribute('aria-describedby', [err.id, input.dataset.hintIds].filter(Boolean).join(' '));
   input.focus();
   announce(message, true);
 }
@@ -96,7 +97,10 @@ function fieldError(input, message) {
 export function readProfileFields(root, state) {
   const get = n => root.querySelector(`[name="${n}"]`);
   root.querySelectorAll('.field-error').forEach(e => e.remove());
-  root.querySelectorAll('[aria-invalid]').forEach(e => { e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
+  root.querySelectorAll('[aria-invalid]').forEach(e => {
+    e.removeAttribute('aria-invalid');
+    if (e.dataset.hintIds) e.setAttribute('aria-describedby', e.dataset.hintIds); else e.removeAttribute('aria-describedby');
+  });
   const out = { display_name: get('display_name').value.trim(), bio: get('bio').value.trim() };
   if (!out.display_name) { fieldError(get('display_name'), t('name_needed')); return null; }
   for (const [key] of TEXT) out[key] = get(key).value.trim();

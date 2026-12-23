@@ -50,9 +50,10 @@ export async function writeView(box, id) {
     ${lockedForWriter ? `<p class="notice">${icon('alert')}<span>${esc(t('writer_locked'))}</span></p>` : ''}
     <div class="writer-grid">
       <div class="writer-main">
-        <label class="sr-only" for="w-title">${esc(t('title'))}</label>
+        <label class="writer-label" for="w-title">${esc(t('title'))}</label>
         <textarea id="w-title" class="title-input" rows="1" placeholder="${esc(t('title_placeholder'))}" maxlength="180" dir="auto">${esc(state.title)}</textarea>
         <div class="cover-box" data-cover></div>
+        <p class="writer-label" aria-hidden="true">${esc(t('article_text'))}</p>
         <div class="editor-wrap" data-editor></div>
         <p class="hint">${icon('check')} ${esc(t('editor_tip'))}</p>
       </div>
