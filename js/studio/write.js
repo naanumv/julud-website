@@ -7,7 +7,7 @@ import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
 import { createEditor, attachThaana, askImageDetails, uploadPicked } from './editor.js';
-import { statusBadge } from './studio.js';
+import { statusBadge, syncChannel } from './studio.js';
 
 export async function writeView(box, id) {
   let post = id ? await app.store.getPostById(id) : null;
@@ -248,7 +248,10 @@ export async function writeView(box, id) {
     const wasLive = isLiveNow();
     try { await save({ quiet: true, extra }); } catch { return; }
     local.set('last-section', d.section_id);
-    if (extra.status === 'published' && !later) app.store.announce(post.id);
+    // A new article goes to the channel; an article that was live already has
+    // its channel post follow a new title or photo (or go, if it moved later).
+    if (wasLive) syncChannel(post.id, 'update');
+    else if (extra.status === 'published' && !later) syncChannel(post.id);
     const link = shareUrl('/article/' + post.slug);
     const headline = extra.status === 'review' ? t('sent_for_review') : later ? t('scheduled_done', { time: fmtDate(new Date(form.elements.at.value).toISOString(), true) }) : wasLive ? t('updated_done') : t('published_done');
     celebrate();
@@ -310,7 +313,10 @@ export async function writeView(box, id) {
     if (act === 'cover') coverInput.click();
     if (act === 'uncover') { state.cover_url = null; state.cover_alt = ''; paintCover(); changed(); }
     if (act === 'preview') preview();
-    if (act === 'save') { try { await save(); toast(t('saved_changes')); } catch { /* shown already */ } }
+    if (act === 'save') {
+      try { await save(); toast(t('saved_changes')); } catch { return; /* shown already */ }
+      if (isLiveNow()) syncChannel(post.id, 'update');
+    }
     if (act === 'restore') {
       titleEl.value = backup.title || '';
       editor.setHTML(backup.body);

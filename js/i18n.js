@@ -482,6 +482,7 @@ const S = {
   logo_removed: ['Back to the built-in logo', 'ސައިޓާއެކު އަންނަ ލޯގޯއަށް ބަދަލުކުރެވިއްޖެ'],
   settings_saved: ['Settings saved', 'ސެޓިންގްސް ރައްކާކުރެވިއްޖެ'],
   // ----- Telegram writing bot -----
+  tg_channel_failed: ['Done on the website, but the Telegram channel post could not be changed. Check that the bot is still an admin of the channel.', 'ވެބްސައިޓުގައި ނިމިއްޖެ، އެކަމަކު ޓެލެގްރާމް ޗެނަލުގައިވާ ޕޯސްޓު ބަދަލެއް ނުކުރެވުނު. ބޮޓު އަދިވެސް ޗެނަލުގެ އެޑްމިނެއްކަން ޗެކްކޮށްލައްވާ.'],
   tg_bot: ['Telegram writing bot', 'ލިޔުން ފޮނުވާ ޓެލެގްރާމް ބޮޓު'],
   tg_bot_intro: ['Write on Telegram: send your article to the bot and it is saved here as a draft. The first line is the title.', 'ޓެލެގްރާމުން ލިޔުއްވާ: ލިޔުން ބޮޓަށް ފޮނުއްވުމުން، މިތަނުގައި ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާވާނެ. ފުރަތަމަ ލައިނަކީ ސުރުޚީ.'],
   tg_not_ready: ['The bot is not set up yet. The owner connects it in Site settings.', 'ބޮޓު އަދި ސެޓަޕްކޮށްފައެއް ނެތް. ވެރިފަރާތުން ސައިޓުގެ ސެޓިންގްސްގައި ގުޅުވާނެ.'],

@@ -174,7 +174,7 @@ export const store = {
     save();
   },
 
-  async announce() { /* Telegram posting runs only on the live site. */ },
+  async announce() { return 'skipped'; /* The Telegram channel runs only on the live site. */ },
   // The Telegram bot runs only on the live site; the preview pretends to link.
   async telegramBot() { return 'JuloodhBot'; },
   async telegramCode() { me().telegram_pending = true; save(); return 'A7K2Q9'; },

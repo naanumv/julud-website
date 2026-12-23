@@ -156,6 +156,11 @@ create table if not exists public.posts (
 );
 -- When the article was posted to the Telegram channel (set only by the site's server).
 alter table public.posts add column if not exists telegram_sent_at timestamptz;
+-- The article's post in the Telegram channel, so title and photo changes can
+-- update it and deleting the article can remove it.
+alter table public.posts add column if not exists telegram_message_id bigint;
+alter table public.posts add column if not exists telegram_photo      text;
+alter table public.posts add column if not exists telegram_hash       text;
 -- When readers were notified (web push), also set only by the site's server.
 alter table public.posts add column if not exists push_sent_at timestamptz;
 create index if not exists posts_public_idx on public.posts (status, published_at desc);
@@ -305,6 +310,9 @@ begin
   end if;
   if coalesce(auth.role(), '') <> 'service_role' then
     new.telegram_sent_at := old.telegram_sent_at;
+    new.telegram_message_id := old.telegram_message_id;
+    new.telegram_photo := old.telegram_photo;
+    new.telegram_hash := old.telegram_hash;
     new.push_sent_at := old.push_sent_at;
   end if;
   return new;

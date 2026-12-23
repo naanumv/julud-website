@@ -59,6 +59,13 @@ const ownerNameMissing = () => {
   return isOwner() && (!name || name.includes('@') || name === (p.email || '').split('@')[0].toLowerCase());
 };
 
+// Tells the site an article changed so its Telegram channel post follows
+// (see store.announce). It never holds up the work; if Telegram refuses,
+// a note says the channel post could not be changed.
+export async function syncChannel(id, action) {
+  if ((await app.store.announce(id, action)) === 'failed') toast(t('tg_channel_failed'), 'error');
+}
+
 export function statusBadge(p) {
   const scheduled = p.status === 'published' && new Date(p.published_at) > new Date();
   const key = scheduled ? 'status_scheduled' : 'status_' + p.status;
@@ -205,13 +212,14 @@ async function postsView(box, _id, query) {
     try {
       if (act === 'delete') {
         if (!(await confirmDialog(t('confirm_delete_post', { title: btn.dataset.title }), t('delete'), true))) return;
+        await syncChannel(id, 'remove');
         await app.store.deletePost(id);
         toast(t('post_deleted'));
       }
-      if (act === 'unpublish') { await app.store.savePost({ id, status: 'draft' }); toast(t('post_unpublished')); }
+      if (act === 'unpublish') { await app.store.savePost({ id, status: 'draft' }); toast(t('post_unpublished')); syncChannel(id, 'update'); }
       if (act === 'publish') {
         await app.store.savePost({ id, status: 'published', published_at: new Date().toISOString() });
-        app.store.announce(id);
+        syncChannel(id);
         toast(t('post_published'));
       }
       await load();

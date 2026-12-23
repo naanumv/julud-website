@@ -147,16 +147,19 @@ export const store = {
   },
   async deletePost(id) { must(await sb.from('posts').delete().eq('id', id)); },
 
-  // Asks the server to announce a just-published article (Telegram channel and
-  // reader notifications).
-  // Does nothing when Telegram is not set up; never blocks publishing.
-  async announce(id) {
+  // Tells the server an article changed. No action: it was just published
+  // (Telegram channel post and reader notifications). 'update': it was saved
+  // again, so its channel post follows a new title or photo, or goes when the
+  // article is no longer live. 'remove': it is about to be deleted.
+  // Returns the channel result ('failed' when Telegram refused); never throws.
+  async announce(id, action) {
     const { data } = await sb.auth.getSession();
-    await fetch('/api/announce', {
+    const res = await fetch('/api/announce', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` },
-      body: JSON.stringify({ id }),
-    }).catch(() => {});
+      body: JSON.stringify(action ? { id, action } : { id }),
+    }).catch(() => null);
+    return (res?.ok && (await res.json().catch(() => ({}))).telegram) || 'skipped';
   },
 
   // ----- Telegram writing bot -----
