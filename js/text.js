@@ -34,16 +34,6 @@ export function readingMinutes(text) {
   return Math.max(1, Math.round(words / 200));
 }
 
-// The summary to show at the top of an article, or '' when it only repeats
-// the article's own opening (as a summary made from the first lines does),
-// so readers and screen readers never hear the start twice. Cards, lists and
-// sharing keep using the summary as it is.
-export function leadSummary(excerpt, bodyText) {
-  const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
-  const summary = norm(excerpt).replace(/…$/, '').trim();
-  return summary && !norm(bodyText).startsWith(summary) ? norm(excerpt) : '';
-}
-
 export function makeExcerpt(text, max = 180) {
   const clean = String(text).replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;

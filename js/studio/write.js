@@ -1,7 +1,7 @@
 // The one-screen writer: title, cover photo, text, section, Publish.
 // Drafts save by themselves; publishing can be now or at a set time.
-import { app, session, isStaff, canPublish, sectionName, setMeta, shareUrl } from '../app.js';
-import { esc, icon, toast, modal, announce, local, fmtDate, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, leadSummary, toLocalInput, copyText, $ } from '../ui.js';
+import { app, session, profile, nameOf, isStaff, canPublish, sectionName, setMeta, shareUrl } from '../app.js';
+import { esc, icon, toast, modal, announce, local, fmtDate, postedHtml, slugify, langOf, htmlToText, readingMinutes, makeExcerpt, toLocalInput, copyText, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
@@ -287,8 +287,10 @@ export async function writeView(box, id) {
     modal({
       title: t('preview'), wide: true,
       body: `<article class="article preview-article" lang="${d.lang}" dir="${d.lang === 'dv' ? 'rtl' : 'ltr'}">
-        <h1>${esc(d.title || t('untitled'))}</h1>${leadSummary(d.excerpt, d.body_text) ? `<p class="dek">${esc(leadSummary(d.excerpt, d.body_text))}</p>` : ''}
         <figure class="art-cover"><img src="${esc(d.cover_url || coverArt(d.title || 'new', color))}" alt="${esc(d.cover_url ? d.cover_alt : '')}"></figure>
+        <header class="art-head"><h1>${esc(d.title || t('untitled'))}</h1>
+          <p class="meta art-date">${postedHtml(post?.published_at || new Date().toISOString())}</p>
+          <div class="byline"><div><p class="by">${esc(nameOf(post?.author || profile()))}</p></div></div></header>
         <div class="prose">${markBlockLanguage(sanitizeHtml(d.body))}</div></article>`,
     });
   }

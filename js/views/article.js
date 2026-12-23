@@ -2,7 +2,7 @@
 // related articles and comments.
 import { app, avatar, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session, nameOf } from '../app.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
-import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, leadSummary, $ } from '../ui.js';
+import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { card } from './cards.js';
@@ -27,42 +27,45 @@ export async function articleView(main, { slug }) {
   linkifyContacts(body);
   const canEdit = session() && (isStaff() || post.author_id === session().user.id);
 
+  // Read in this order: the title, the date and time, the writer's name (a
+  // link to their profile), their position, then straight into the text.
+  // The photo sits above the title; the summary is kept for cards, sharing and
+  // the channel, and the tools (listen, save, share, edit) come after the text,
+  // so nothing comes between the byline and the words.
   main.innerHTML = `
   <div class="article-wrap" style="--c:${esc(s?.color || 'var(--brand)')}">
     ${live ? '' : `<p class="notice">${icon('eyeoff')}<span>${esc(post.status === 'published' ? t('scheduled_notice', { date: fmtDate(post.published_at, true) }) : t('not_public_notice'))}</span></p>`}
     <article class="article" lang="${post.lang}" dir="${dir}" aria-labelledby="art-title">
+      <nav class="crumbs" aria-label="${esc(t('breadcrumb'))}"><a href="${url('/')}">${esc(t('home'))}</a>${icon('chevron', 'flip')}${s ? sectionChip(s) : ''}</nav>
+      <figure class="art-cover">
+        <img src="${esc(coverOf(post))}" alt="${esc(post.cover_url ? post.cover_alt : '')}">
+      </figure>
       <header class="art-head">
-        <nav class="crumbs" aria-label="${esc(t('breadcrumb'))}"><a href="${url('/')}">${esc(t('home'))}</a>${icon('chevron', 'flip')}${s ? sectionChip(s) : ''}</nav>
-        ${post.is_breaking ? `<span class="badge-live">${esc(t('breaking'))}</span>` : ''}
         <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
-        ${leadSummary(post.excerpt, post.body_text) ? `<p class="dek">${esc(leadSummary(post.excerpt, post.body_text))}</p>` : ''}
+        <p class="meta art-date">${post.published_at ? `${postedHtml(post.published_at)}<span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}${post.is_breaking ? `<span class="dot" aria-hidden="true">·</span><span class="badge-live">${esc(t('breaking'))}</span>` : ''}</p>
         <div class="byline">
           ${avatar(post.author)}
           <div>
             <p class="by">${post.author ? `<a href="${url('/author/' + post.author.id)}">${esc(nameOf(post.author))}</a>` : esc(app.settings.site_name)}</p>
-            <p class="meta">${post.published_at ? `${postedHtml(post.published_at)}<span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}</p>
+            ${post.author?.title ? `<p class="by-title">${esc(post.author.title)}</p>` : ''}
           </div>
         </div>
-        <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
-          <div class="listen" data-listen></div>
-          <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
-          <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
-          ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
-        </div>
       </header>
-      <figure class="art-cover">
-        <img src="${esc(coverOf(post))}" alt="${esc(post.cover_url ? post.cover_alt : '')}">
-      </figure>
+      <div class="prose">${body.innerHTML}</div>
+      <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
+        <div class="listen" data-listen></div>
+        <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
+        <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
+        ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
+      </div>
       ${heads.length >= 3 ? `
       <details class="toc">
         <summary>${icon('list')}<span>${esc(t('in_this_article'))}</span></summary>
         <ol>${heads.map(h => `<li class="${h.tagName === 'H3' ? 'sub' : ''}"><button type="button" class="linkish" data-goto="${h.id}">${esc(h.textContent)}</button></li>`).join('')}</ol>
       </details>` : ''}
-      <div class="prose">${body.innerHTML}</div>
       ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
       <footer class="art-foot">
         <button type="button" class="like" data-act="like" aria-pressed="false"></button>
-        <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share_this'))}</span></button>
       </footer>
     </article>
     ${post.author ? `

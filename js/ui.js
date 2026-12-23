@@ -115,7 +115,7 @@ export async function copyText(text) {
 
 // Language detection, slugs, reading time and summaries live in text.js,
 // so the server (the Telegram bot) uses exactly the same rules.
-export { langOf, slugify, readingMinutes, makeExcerpt, leadSummary } from './text.js';
+export { langOf, slugify, readingMinutes, makeExcerpt } from './text.js';
 
 // ----- Text helpers -----
 export function htmlToText(html) {
