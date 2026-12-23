@@ -10,6 +10,10 @@ export const B = {
     'That link code is not valid or has expired. Make a new one in My profile on the website.',
     'މި ކޯޑު ރަނގަޅެއް ނޫން، ނުވަތަ މުއްދަތު ހަމަވެއްޖެ. ވެބްސައިޓުގައި އަހަރެންގެ ޕްރޮފައިލުން އާ ކޯޑެއް ހައްދަވާ.',
   ],
+  too_many: [
+    'This writer already has {n} Telegram accounts linked. Unlink one in My profile on the website first.',
+    'މި ލިޔުންތެރިޔާގެ {n} ޓެލެގްރާމް އެކައުންޓް ކުރިން ގުޅިފައިވޭ. ފުރަތަމަ ވެބްސައިޓުގައި އަހަރެންގެ ޕްރޮފައިލުން އެއް އެކައުންޓެއްގެ ގުޅުން ކަނޑާލައްވާ.',
+  ],
   linked: [
     'Linked! You are {name} on the Juloodh website. Tap New article to write, or just send your article.',
     'ގުޅިއްޖެ! ޖުލޫދު ވެބްސައިޓުގައި ތިބޭފުޅާއަކީ {name}. ލިޔުމަށް އާ ލިޔުމެއް އަށް ފިއްތަވާ، ނުވަތަ ލިޔުން ފޮނުއްވާ.',

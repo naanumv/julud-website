@@ -168,8 +168,8 @@ export const store = {
     return { username: out.username || '', connected: !!out.connected };
   },
   async telegramCode() { return must(await sb.rpc('telegram_new_code')); },
-  async telegramUnlink() { must(await sb.rpc('telegram_unlink')); },
-  async refreshMe() { session.profile = await loadProfile(session.user); return session.profile; },
+  async telegramAccounts() { return must(await sb.from('telegram_accounts').select('*').order('linked_at')); },
+  async telegramUnlink(id) { must(await sb.rpc('telegram_unlink', { p_account: id })); },
   // Owner only (the server checks): switch the writing bot on or off.
   async setBot(on) {
     const { data } = await sb.auth.getSession();

@@ -178,10 +178,20 @@ export const store = {
   // The Telegram bot runs only on the live site; the preview pretends to link.
   async telegramBot() { return 'JuloodhBot'; },
   async telegramCode() { me().telegram_pending = true; save(); return 'A7K2Q9'; },
-  async telegramUnlink() { Object.assign(me(), { telegram_user_id: null, telegram_pending: false }); save(); setSession(me()); },
-  async refreshMe() {
-    if (me().telegram_pending) Object.assign(me(), { telegram_user_id: 1, telegram_pending: false });
-    save(); setSession(me()); return copy(me());
+  // The preview pretends the code was sent: the next look adds a sample account.
+  async telegramAccounts() {
+    const list = (db.telegram_accounts ||= []);
+    if (me().telegram_pending) {
+      const n = list.filter(a => a.profile_id === me().id).length;
+      list.push({ telegram_user_id: 700100200 + n, profile_id: me().id, first_name: n ? '' : 'Muhammad', last_name: n ? '' : 'Juloodh', username: n ? '' : 'juloodh_mv', linked_at: new Date().toISOString() });
+      me().telegram_pending = false;
+      save();
+    }
+    return copy(list.filter(a => a.profile_id === me().id));
+  },
+  async telegramUnlink(id) {
+    db.telegram_accounts = (db.telegram_accounts || []).filter(a => !(a.telegram_user_id === id && a.profile_id === me().id));
+    save();
   },
   async botStatus() { return { username: 'JuloodhBot', connected: !!db.settings.bot_on }; },
   async setBot(on) {

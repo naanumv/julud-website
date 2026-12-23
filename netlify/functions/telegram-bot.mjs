@@ -34,9 +34,21 @@ function sameSecret(given) {
 const keyboard = lang => ({ keyboard: [[{ text: bt(lang, 'btn_new') }, { text: bt(lang, 'btn_lang') }]], resize_keyboard: true, is_persistent: true });
 const say = (chat_id, text, reply_markup) => tg('sendMessage', { chat_id, text, ...(reply_markup ? { reply_markup } : {}), link_preview_options: { is_disabled: true } });
 
-async function writerFor(telegramId) {
-  const rows = await db(`profiles?telegram_user_id=eq.${telegramId}&select=${PROFILE}`);
-  return rows?.[0] || null;
+const MAX_ACCOUNTS = 5;
+// The Telegram account's own name and @username, as saved for the writer.
+const details = from => ({ first_name: from.first_name || '', last_name: from.last_name || '', username: from.username || '' });
+
+// The writer this Telegram account is linked to. Keeps the saved name and
+// @username up to date when they change in Telegram.
+async function writerFor(from) {
+  const rows = await db(`telegram_accounts?telegram_user_id=eq.${from.id}&select=first_name,last_name,username,profile:profiles(${PROFILE})`);
+  const row = rows?.[0];
+  if (!row?.profile) return null;
+  const now = details(from);
+  if (Object.keys(now).some(k => now[k] !== row[k])) {
+    await db(`telegram_accounts?telegram_user_id=eq.${from.id}`, { method: 'PATCH', body: { ...now, last_seen_at: new Date().toISOString() } });
+  }
+  return row.profile;
 }
 
 async function sessionFor(telegramId) {
@@ -50,8 +62,14 @@ async function link(msg, code) {
   const writer = rows?.[0];
   const lang = writer?.telegram_lang || (msg.from.language_code === 'dv' ? 'dv' : 'en');
   if (!writer) return say(msg.chat.id, bt(lang, 'bad_code'));
-  await db(`profiles?telegram_user_id=eq.${msg.from.id}`, { method: 'PATCH', body: { telegram_user_id: null } });
-  await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_user_id: msg.from.id, telegram_code: null, telegram_code_expires: null } });
+  const mine = (await db(`telegram_accounts?profile_id=eq.${writer.id}&select=telegram_user_id`)) || [];
+  if (mine.length >= MAX_ACCOUNTS && !mine.some(a => a.telegram_user_id === msg.from.id)) return say(msg.chat.id, bt(lang, 'too_many', { n: MAX_ACCOUNTS }));
+  // A Telegram account belongs to one writer: linking it here moves it.
+  await db('telegram_accounts?on_conflict=telegram_user_id', {
+    method: 'POST', prefer: 'resolution=merge-duplicates',
+    body: { telegram_user_id: msg.from.id, profile_id: writer.id, ...details(msg.from), linked_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
+  });
+  await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_code: null, telegram_code_expires: null } });
   return say(msg.chat.id, bt(lang, 'linked', { name: writer.display_name }), keyboard(lang));
 }
 
@@ -178,7 +196,7 @@ async function onMessage(msg, base) {
   const text = (msg.text || '').trim();
   // The code from My profile, sent by the Start button or typed (spaces allowed).
   const code = text.match(/^\/start\s+([A-Za-z0-9]{6})$/) || text.replace(/\s+/g, '').match(/^([A-Za-z0-9]{6})$/);
-  const writer = await writerFor(msg.from.id);
+  const writer = await writerFor(msg.from);
   if (code && (!writer || text.startsWith('/start'))) return link(msg, code[1]);
   if (!writer) return say(msg.chat.id, `${B.welcome_stranger[0]}\n\n${B.welcome_stranger[1]}`, { remove_keyboard: true });
   const lang = writer.telegram_lang;
@@ -204,7 +222,7 @@ async function onMessage(msg, base) {
 }
 
 async function onCallback(cb, base) {
-  const writer = await writerFor(cb.from.id);
+  const writer = await writerFor(cb.from);
   let note = null;
   if (!writer) note = B.not_allowed[0];
   else if (cb.data === 'done') note = await finish(cb.from, cb.message.chat.id, writer, base);

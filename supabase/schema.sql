@@ -49,10 +49,34 @@ begin
 end $$;
 -- Telegram writing bot: the writer's linked Telegram account, the language the
 -- bot speaks to them, and a short one-time code used to link it.
-alter table public.profiles add column if not exists telegram_user_id      bigint unique;
 alter table public.profiles add column if not exists telegram_lang         text not null default 'en' check (telegram_lang in ('en', 'dv'));
 alter table public.profiles add column if not exists telegram_code         text;
 alter table public.profiles add column if not exists telegram_code_expires timestamptz;
+-- The Telegram accounts each writer has linked (up to 5 each, for example a
+-- phone and a second phone). The name and @username are saved when the
+-- account is linked and refreshed whenever it writes to the bot, so the
+-- writer can tell their accounts apart; the number always identifies it.
+create table if not exists public.telegram_accounts (
+  telegram_user_id bigint primary key,
+  profile_id       uuid not null references public.profiles (id) on delete cascade,
+  first_name       text not null default '',
+  last_name        text not null default '',
+  username         text not null default '',
+  linked_at        timestamptz not null default now(),
+  last_seen_at     timestamptz not null default now()
+);
+create index if not exists telegram_accounts_profile_idx on public.telegram_accounts (profile_id);
+-- Earlier versions kept one linked account on the profile: move it over once.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'profiles' and column_name = 'telegram_user_id') then
+    insert into public.telegram_accounts (telegram_user_id, profile_id)
+      select telegram_user_id, id from public.profiles where telegram_user_id is not null
+      on conflict do nothing;
+    alter table public.profiles drop column telegram_user_id;
+  end if;
+end $$;
 
 -- Site-wide settings. Exactly one row (id = 1).
 create table if not exists public.site_settings (
@@ -321,8 +345,8 @@ end;
 $$;
 
 -- Telegram writing bot. A signed-in writer asks for a one-time code (valid
--- 15 minutes) and sends it to the bot to link their Telegram account, or
--- unlinks it again.
+-- 15 minutes) and sends it to the bot to link a Telegram account, or unlinks
+-- one of their linked accounts.
 create or replace function public.telegram_new_code() returns text
 language plpgsql security definer set search_path = public as $$
 declare c text := upper(substr(md5(gen_random_uuid()::text), 1, 6));
@@ -333,12 +357,13 @@ begin
   return c;
 end;
 $$;
-create or replace function public.telegram_unlink() returns void
+drop function if exists public.telegram_unlink();
+create or replace function public.telegram_unlink(p_account bigint) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update public.profiles set telegram_user_id = null, telegram_code = null, telegram_code_expires = null
-   where id = auth.uid();
-  delete from public.telegram_sessions where profile_id = auth.uid();
+  delete from public.telegram_accounts where telegram_user_id = p_account and profile_id = auth.uid();
+  if not found then raise exception 'not your account'; end if;
+  delete from public.telegram_sessions where telegram_user_id = p_account;
 end;
 $$;
 -- Adds one part to an article being sent, in a single step, so parts that
@@ -351,10 +376,10 @@ language sql security definer set search_path = public as $$
   returning jsonb_array_length(parts)
 $$;
 revoke execute on function public.telegram_new_code() from public, anon;
-revoke execute on function public.telegram_unlink() from public, anon;
+revoke execute on function public.telegram_unlink(bigint) from public, anon;
 revoke execute on function public.telegram_add_part(bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.telegram_new_code() to authenticated;
-grant execute on function public.telegram_unlink() to authenticated;
+grant execute on function public.telegram_unlink(bigint) to authenticated;
 grant execute on function public.telegram_add_part(bigint, jsonb) to service_role;
 
 grant execute on function public.track_view(uuid) to anon, authenticated;
@@ -372,9 +397,17 @@ alter table public.posts            enable row level security;
 alter table public.comments         enable row level security;
 alter table public.post_views_daily enable row level security;
 alter table public.telegram_sessions enable row level security;
+alter table public.telegram_accounts enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.push_keys enable row level security;
 revoke all on public.push_keys from anon, authenticated;
+-- Linked Telegram accounts: each writer may see their own (to tell them apart
+-- and unlink one). Linking and refreshing happen only on the site's server.
+revoke insert, update, delete on public.telegram_accounts from anon, authenticated;
+grant select on public.telegram_accounts to authenticated;
+drop policy if exists telegram_accounts_own on public.telegram_accounts;
+create policy telegram_accounts_own on public.telegram_accounts for select
+  using (profile_id = auth.uid());
 
 -- Profiles: you see yourself; the owner sees everyone. You may change only
 -- your own details, photo and "show publicly" switches. Roles, and the owner's
