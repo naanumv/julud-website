@@ -55,6 +55,7 @@ export async function articleView(main, { slug }) {
           <div class="listen" data-listen></div>
           <button type="button" class="btn ghost" data-act="save" aria-pressed="${isSaved(post.slug)}"></button>
           <button type="button" class="btn ghost" data-act="share">${icon('share')}<span>${esc(t('share'))}</span></button>
+          <button type="button" class="btn ghost" data-act="copy" aria-label="${esc(t('copy_article_label'))}">${icon('copy')}<span>${esc(t('copy_article'))}</span></button>
           ${canEdit ? `<a class="btn ghost" href="${url('/studio/write/' + post.id)}">${icon('edit')}<span>${esc(t('edit'))}</span></a>` : ''}
         </div>
       </header>
@@ -157,6 +158,18 @@ export async function articleView(main, { slug }) {
     });
   }
 
+  // Copies the article as plain text: title, writer, date, then the text.
+  async function copyArticle() {
+    const parts = [...main.querySelectorAll('.prose p, .prose h2, .prose h3, .prose h4, .prose li, .prose blockquote')]
+      .filter(b => !b.closest('li p, blockquote p') || b.matches('blockquote'))
+      .map(b => (b.matches('li') ? '• ' : '') + b.textContent.trim()).filter(Boolean);
+    const head = [post.title, post.author ? nameOf(post.author) : app.settings.site_name, post.published_at ? fmtDate(post.published_at, true, true) : ''].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(head.join('\n') + '\n\n' + parts.join('\n\n'));
+      toast(t('article_copied'));
+    } catch { toast(t('copy_failed'), 'error'); }
+  }
+
   // The cover photo as a file, for sharing. It is already on screen, so it
   // usually comes from the browser's cache; give up after a moment.
   async function coverFile() {
@@ -174,6 +187,7 @@ export async function articleView(main, { slug }) {
     if (goto) { const h = document.getElementById(goto); h.setAttribute('tabindex', '-1'); h.scrollIntoView(); h.focus(); }
     if (act === 'save') save();
     if (act === 'share') share();
+    if (act === 'copy') copyArticle();
     if (act === 'like' && live) {
       const list = local.get('liked', []);
       const was = list.includes(post.id);

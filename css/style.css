@@ -827,3 +827,28 @@ h1:lang(dv) { font-size: clamp(34px, 5.2vw, 58px); line-height: 1.45; }
 .list-head h1:lang(dv) { font-size: clamp(36px, 5.4vw, 60px); }
 html[lang=dv] .mainnav a, html[lang=dv] .tool, html[lang=dv] .btn { font-size: 1.05rem; }
 .card-title:lang(dv) { font-size: 1.12em; line-height: 1.6; }
+
+/* Listen: speed and pitch sliders, and the small player while reading. */
+.field.slider span { display: flex; justify-content: space-between; gap: 12px; }
+.field.slider output { font-weight: 700; color: var(--brand); }
+.field.slider input[type=range] { width: 100%; min-height: 44px; accent-color: var(--brand); }
+.listen-bar { position: fixed; z-index: 70; inset-inline: 12px; bottom: 12px; margin: 0 auto; max-width: 520px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px 10px 16px; border-radius: 999px; background: linear-gradient(135deg, var(--brand-deep), var(--brand)); color: var(--brand-ink); box-shadow: 0 22px 44px -18px rgb(60 0 0 / .65); animation: install-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.listen-bar:has(.player-menu:not([hidden])) { border-radius: 24px; }
+.player-title { margin: 0; flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-btns { display: flex; gap: 6px; }
+.player-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(255 255 255 / .16); color: inherit; cursor: pointer; transition: background .2s, transform .15s; }
+.player-btn:hover { background: rgb(255 255 255 / .28); transform: scale(1.06); }
+.player-btn.main { background: var(--brand-ink); color: var(--brand); }
+.player-btn[aria-expanded=true] { background: rgb(255 255 255 / .34); }
+.player-menu { flex: 1 1 100%; display: grid; gap: 4px; padding: 6px 6px 8px; }
+.player-menu .field span { color: inherit; }
+.player-menu output { color: inherit !important; }
+.player-menu input[type=range] { accent-color: var(--brand-ink); }
+.player-wave { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.player-wave i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: wave 1s ease-in-out infinite; transform-origin: bottom; }
+.player-wave i:nth-child(2) { animation-delay: .15s; } .player-wave i:nth-child(3) { animation-delay: .3s; } .player-wave i:nth-child(4) { animation-delay: .45s; }
+.listen-bar.paused .player-wave i { animation-play-state: paused; transform: scaleY(.35); }
+@keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+:root[data-reduce-motion] .player-wave i, :root[data-reduce-motion] .listen-bar { animation: none; }
+@media (prefers-reduced-motion: reduce) { .player-wave i, .listen-bar { animation: none; } }
+body:has(#listen-bar) #install-bar { display: none; }

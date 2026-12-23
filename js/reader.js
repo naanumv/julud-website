@@ -34,12 +34,15 @@ export function openReadingSettings() {
     </fieldset>
     <label class="switch"><input type="checkbox" name="contrast" ${p.contrast ? 'checked' : ''}><span>${esc(t('high_contrast'))}</span></label>
     <label class="switch"><input type="checkbox" name="motion" ${p.motion === 'reduce' ? 'checked' : ''}><span>${esc(t('reduce_motion'))}</span></label>
+    ${synth ? `<fieldset class="opts listen-opts"><legend>${esc(t('listen_settings'))}</legend>${listenFields()}</fieldset>` : ''}
     <p class="hint">${esc(t('settings_saved_hint'))}</p>`;
   modal({
     title: t('reading_settings'), body,
     actions: [{ label: t('done'), value: null, kind: 'primary' }],
     onOpen(dlg) {
-      dlg.addEventListener('change', () => {
+      wireListenFields(dlg);
+      dlg.addEventListener('change', e => {
+        if (e.target.closest('.listen-opts')) return;
         const f = dlg.querySelector('form');
         const next = {
           theme: f.elements.theme.value, text: Number(f.elements.text.value),
@@ -101,7 +104,54 @@ export function continueReading() {
 
 // ----- Listen to this article (the browser's own speech) -----
 const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+synth?.getVoices(); // starts loading the voice list early
 let listen = null;
+
+// Speed and pitch (0.5 to 2) and the chosen voice, kept on this device.
+const clamp = v => Math.min(2, Math.max(0.5, Math.round(Number(v) * 10) / 10 || 1));
+const voiceSet = () => ({ speed: clamp(local.get('speed', 1)), pitch: clamp(local.get('pitch', 1)), voice: local.get('voice', '') });
+const times = n => t('times_n', { n: n.toFixed(1) });
+
+// The sliders and the voice list, used in Reading settings and in the
+// player's small menu.
+function listenFields({ voices = true } = {}) {
+  const v = voiceSet();
+  const slider = (name, value) => `<label class="field slider"><span>${esc(t('listen_' + name))} <output data-out="${name}">${esc(times(value))}</output></span>
+    <input type="range" name="${name}" min="0.5" max="2" step="0.1" value="${value}" aria-valuetext="${esc(times(value))}"></label>`;
+  const list = synth.getVoices();
+  const byLang = {};
+  list.forEach(x => { (byLang[x.lang.split('-')[0]] ||= []).push(x); });
+  const options = Object.keys(byLang).sort().map(l => `<optgroup label="${esc(langName(l))}">${byLang[l].map(x => `<option value="${esc(x.voiceURI)}" ${x.voiceURI === v.voice ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+  return slider('speed', v.speed) + slider('pitch', v.pitch) + (voices ? `<label class="field"><span>${esc(t('listen_voice'))}</span>
+    <select name="voice"><option value="">${esc(t('listen_voice_default'))}</option>${options}</select><small>${esc(t('listen_voice_hint'))}</small></label>` : '');
+}
+const langName = code => { try { return new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }).of(code) || code; } catch { return code; } };
+
+function wireListenFields(box) {
+  box.addEventListener('input', e => {
+    const name = e.target.name;
+    if (!['speed', 'pitch'].includes(name)) return;
+    const value = clamp(e.target.value);
+    e.target.setAttribute('aria-valuetext', times(value));
+    box.querySelector(`[data-out="${name}"]`).textContent = times(value);
+    local.set(name, value);
+    restartSpeech();
+  });
+  box.addEventListener('change', e => {
+    if (e.target.name !== 'voice') return;
+    local.set('voice', e.target.value);
+    announce(t('settings_changed'));
+    restartSpeech();
+  });
+}
+
+// A new speed, pitch or voice starts again from the current part.
+let restartTimer;
+function restartSpeech() {
+  if (!listen || synth.paused) return;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => { if (listen) { listen.token++; synth.cancel(); listen.speak(); } }, 250);
+}
 
 export function stopListening() {
   if (!listen) return;
@@ -110,37 +160,71 @@ export function stopListening() {
   listen.blocks.forEach(b => b.classList.remove('speaking'));
   listen.render('idle');
   listen = null;
+  playerBar('idle');
 }
 
 function voiceFor(lang) {
   const voices = synth.getVoices();
+  const chosen = voices.find(v => v.voiceURI === voiceSet().voice);
+  if (chosen && chosen.lang.toLowerCase().startsWith(lang)) return chosen;
   return voices.find(v => v.lang.toLowerCase().startsWith(lang)) || (lang === 'en' ? voices.find(v => /^en/i.test(v.lang)) : null);
+}
+
+// The small player at the bottom while an article is being read aloud.
+function playerBar(state) {
+  let bar = document.getElementById('listen-bar');
+  if (state === 'idle') { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('section');
+    bar.id = 'listen-bar';
+    bar.className = 'listen-bar';
+    bar.setAttribute('aria-label', t('listen_player'));
+    document.body.append(bar);
+    bar.addEventListener('click', e => {
+      const act = e.target.closest('[data-player]')?.dataset.player;
+      if (act === 'toggle') listen?.toggle();
+      if (act === 'stop') { stopListening(); announce(t('listen_stopped')); }
+      if (act === 'menu') {
+        const menu = bar.querySelector('.player-menu');
+        const open = menu.hidden;
+        menu.hidden = !open;
+        e.target.closest('[data-player]').setAttribute('aria-expanded', open);
+        if (open) menu.querySelector('input').focus();
+      }
+    });
+    bar.innerHTML = `<span class="player-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <p class="player-title"></p>
+      <div class="player-btns">
+        <button type="button" class="player-btn main" data-player="toggle"></button>
+        <button type="button" class="player-btn" data-player="stop" aria-label="${esc(t('stop'))}">${icon('stop')}</button>
+        <button type="button" class="player-btn" data-player="menu" aria-expanded="false" aria-controls="player-menu" aria-label="${esc(t('listen_speed_pitch'))}">${icon('speed')}</button>
+      </div>
+      <div class="player-menu" id="player-menu" hidden>${listenFields({ voices: false })}</div>`;
+    wireListenFields(bar.querySelector('.player-menu'));
+  }
+  const playing = state === 'playing';
+  bar.classList.toggle('paused', !playing);
+  bar.querySelector('.player-title').textContent = t(playing ? 'listen_now' : 'listen_paused_now');
+  const main = bar.querySelector('[data-player="toggle"]');
+  main.innerHTML = icon(playing ? 'pause' : 'play');
+  main.setAttribute('aria-label', t(playing ? 'pause' : 'resume'));
 }
 
 // Wires up the listen controls inside `box` for the article element `el`.
 export function setupListen(box, el) {
   if (!synth) { box.hidden = true; return; }
-  const speeds = [0.8, 1, 1.25, 1.5];
-  let speed = local.get('speed', 1);
+  // The Listen button by the article; while it reads, the small player at
+  // the bottom has pause, stop, and speed and pitch.
   const render = state => {
     box.innerHTML = `
       <button type="button" class="btn ghost" data-act="toggle" aria-pressed="${state === 'playing'}">
         ${icon(state === 'playing' ? 'pause' : 'play')}<span>${esc(t(state === 'playing' ? 'pause' : state === 'paused' ? 'resume' : 'listen'))}</span>
-      </button>
-      ${state === 'idle' ? '' : `<button type="button" class="btn ghost icon-only" data-act="stop" aria-label="${esc(t('stop'))}">${icon('stop')}</button>`}
-      <button type="button" class="btn ghost speed" data-act="speed" aria-label="${esc(t('speed_label', { n: speed }))}">${speed}×</button>`;
+      </button>`;
+    playerBar(state);
   };
   render('idle');
   box.onclick = e => {
-    const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'toggle') toggle();
-    if (act === 'stop') stopListening();
-    if (act === 'speed') {
-      speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
-      local.set('speed', speed);
-      announce(t('speed_label', { n: speed }));
-      if (listen) { listen.token++; synth.cancel(); synth.resume(); render('playing'); speak(); } else render('idle');
-    }
+    if (e.target.closest('[data-act]')?.dataset.act === 'toggle') toggle();
   };
   const blocks = () => [$('h1', el), ...el.querySelectorAll('.prose p, .prose h2, .prose h3, .prose h4, .prose li, .prose blockquote > p, .prose figcaption')].filter(b => b && b.textContent.trim());
   function speak() {
@@ -158,17 +242,19 @@ export function setupListen(box, el) {
     const u = new SpeechSynthesisUtterance(block.textContent.trim());
     if (voice) u.voice = voice;
     u.lang = voice?.lang || l;
+    const { speed, pitch } = voiceSet();
     u.rate = speed;
+    u.pitch = pitch;
     const token = listen.token;
     u.onend = () => { if (listen && !listen.stopped && token === listen.token) { listen.index++; speak(); } };
     synth.speak(u);
   }
   function toggle() {
     if (!listen) {
-      listen = { blocks: blocks(), index: 0, token: 0, render, stopped: false };
+      listen = { blocks: blocks(), index: 0, token: 0, render, speak, toggle, stopped: false };
       render('playing'); speak(); return;
     }
-    if (synth.paused) { synth.resume(); render('playing'); } else { synth.pause(); render('paused'); }
+    if (synth.paused) { synth.resume(); render('playing'); announce(t('resume')); } else { synth.pause(); render('paused'); announce(t('listen_paused_now')); }
   }
   return toggle;
 }
