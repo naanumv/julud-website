@@ -431,9 +431,9 @@ const S = {
   page_version: ['Language version', 'ޞަފްޙާ އޮންނާނެ ބަސް'],
   english_version: ['English version', 'އިނގިރޭސި ބަހުން'],
   dhivehi_version: ['Dhivehi version', 'ދިވެހި ބަހުން'],
-  page_version_hint: ['Write the page in English, and in Dhivehi if you like. Visitors see the version for the language they chose.', 'ސަފްޙާ އިނގިރޭސިން ލިޔުއްވާ، ބޭނުންފުޅުނަމަ ދިވެހިން ވެސް. ޒިޔާރަތްތެރިންނަށް ފެންނާނީ އެމީހުން ހޮވި ބަހުގެ ނުސްޚާ.'],
-  editing_english: ['Editing the English version', 'އިނގިރޭސި ނުސްޚާ އެޑިޓްކުރަނީ'],
-  editing_dhivehi: ['Editing the Dhivehi version', 'ދިވެހި ނުސްޚާ އެޑިޓްކުރަނީ'],
+  page_version_hint: ['Write the page in English, and in Dhivehi if you like. Visitors see the version for the language they chose.', 'މި ޞަފްޙާ އިނގިރޭސި ބަހުން ލިޔުއްވާ، އަދި ބޭނުންފުޅުނަމަ ދިވެހި ބަހުންވެސް ލިޔުއްވިދާނެއެވެ. ޒިޔާރަތްކުރާ ފަރާތްތަކަށް ފެންނާނީ އެމީހުން ޚިޔާރުކުރި ބަހުންނެވެ.'],
+  editing_english: ['Editing the English version', 'އިނގިރޭސި ބަހުން ލިޔެފައިވާ ލިޔުން ބަދަލުކުރަނީ'],
+  editing_dhivehi: ['Editing the Dhivehi version', 'ދިވެހި ބަހުން ލިޔެފައިވާ ލިޔުން ބަދަލުކުރަނީ'],
   english_title_needed: ['Please add the English title', 'އިނގިރޭސި ސުރުޚީ ލިޔުއްވާ'],
   duplicate_link: ['Something with this name already exists. Please choose another name.', 'މި ނަމުގައި އެއްޗެއް މިހާރުވެސް އެބަހުރި. އެހެން ނަމެއް ހޮވައްވާ.'],
 
