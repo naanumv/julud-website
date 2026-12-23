@@ -22,7 +22,9 @@ export async function writeView(box, id) {
   const lastSection = local.get('last-section');
   const state = {
     title: post?.title || '', cover_url: post?.cover_url || null, cover_alt: post?.cover_alt || '',
-    section_id: post?.section_id || (app.sections.some(s => s.id === lastSection) ? lastSection : null),
+    // A new article starts in the section used last time, or else the first
+    // section, so Publish never stops at "choose a section".
+    section_id: post?.section_id || (app.sections.some(s => s.id === lastSection) ? lastSection : app.sections[0]?.id || null),
     tags: (post?.tags || []).join(', '), excerpt: post?.excerpt || '',
     is_breaking: !!post?.is_breaking, is_featured: !!post?.is_featured,
     when: post?.status === 'published' && new Date(post.published_at) > new Date() ? 'later' : 'now',
