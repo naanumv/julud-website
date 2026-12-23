@@ -4,6 +4,8 @@ import { SUPABASE_URL } from './config.js';
 import { app, reloadStructure, session, profile, avatar, sectionName, pageTitle, pick, siteName, isStaff } from './app.js';
 import { t, lang, setLang } from './i18n.js';
 import { route, setRouting, current, url, go, interceptLinks } from './router.js';
+import { phoneLink, mailLink } from './contact.js';
+import { mountPushControl } from './push.js';
 import { esc, icon, $, $$, announce, modal, debounce, fmtDate, local, toast } from './ui.js';
 import { applyPrefs, openReadingSettings, stopListening, stopTracking } from './reader.js';
 import { homeView } from './views/home.js';
@@ -105,7 +107,7 @@ async function renderTicker() {
   if (!items.length) { box.innerHTML = ''; return; }
   const links = items.map(p => `<li lang="${p.lang}" dir="${p.lang === 'dv' ? 'rtl' : 'ltr'}"><a href="${url('/article/' + p.slug)}">${esc(p.title)}</a></li>`).join('');
   box.innerHTML = `
-  <section class="ticker ${tickerPaused ? 'paused' : ''}" aria-labelledby="tk-label">
+  <section class="ticker ${tickerPaused ? 'paused' : ''}" aria-label="${esc(t('ticker_label'))}">
     <h2 id="tk-label" class="tk-label">${icon('flame')}<span>${esc(t('breaking'))}</span></h2>
     <div class="tk-window"><ul class="tk-track">${links}</ul><ul class="tk-track" aria-hidden="true">${links.replace(/<a /g, '<a tabindex="-1" ')}</ul></div>
     <button type="button" class="tk-btn" aria-pressed="${tickerPaused}" aria-label="${esc(t(tickerPaused ? 'play_ticker' : 'pause_ticker'))}">${icon(tickerPaused ? 'play' : 'pause')}</button>
@@ -145,13 +147,15 @@ function renderFooter() {
       <button type="button" class="btn ghost light" data-tool="reading">${icon('type')}<span>${esc(t('reading_settings'))}</span></button>
       <button type="button" class="btn ghost light" data-tool="lang" lang="${lang() === 'en' ? 'dv' : 'en'}">${icon('globe')}<span>${lang() === 'en' ? 'ދިވެހި' : 'English'}</span></button>
       <button type="button" class="btn ghost light" data-tool="keys">${icon('keyboard')}<span>${esc(t('shortcuts'))}</span></button>
-      ${app.settings.contact_email ? `<p class="hint light">${icon('mail')} <span dir="ltr">${esc(app.settings.contact_email)}</span></p>` : ''}
+      <div class="push-control" data-push-control></div>
+      ${app.settings.contact_phone || app.settings.contact_email ? `<p class="contact-links">${app.settings.contact_phone ? phoneLink(app.settings.contact_phone, 'light') : ''}${app.settings.contact_email ? mailLink(app.settings.contact_email, 'light') : ''}</p>` : ''}
     </div>
   </div>
   <div class="foot-bottom">
     <p>© ${new Date().getFullYear()} ${esc(siteName())}. ${esc(t('rights'))}</p>
     <button type="button" class="linkish light" data-tool="top">${icon('up')}<span>${esc(t('back_to_top'))}</span></button>
   </div>`;
+  mountPushControl($('[data-push-control]'));
 }
 
 function renderChrome() {
@@ -163,6 +167,8 @@ function renderChrome() {
     $('#demo-bar')?.remove();
     const bar = document.createElement('div');
     bar.id = 'demo-bar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', t('preview_mode'));
     bar.className = 'demo-bar';
     bar.innerHTML = `<p>${icon('eye')}<span>${esc(t('preview_banner'))}</span></p><a class="linkish" href="${url('/login')}">${esc(t('try_studio'))}</a><button type="button" class="linkish" data-tool="reset">${esc(t('reset_preview'))}</button>`;
     document.body.prepend(bar);

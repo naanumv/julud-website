@@ -5,6 +5,7 @@ import { esc, icon, fmtDate, toast, langOf, htmlToText } from '../ui.js';
 import { t, lang } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
+import { linkifyContacts } from '../contact.js';
 
 export function notFoundView(main) {
   setMeta(t('not_found'));
@@ -38,6 +39,7 @@ export async function pageView(main, { slug }) {
     <div class="prose page-prose">${markBlockLanguage(sanitizeHtml(body))}</div>
     <p class="hint page-updated">${esc(t('updated_on', { date: fmtDate(page.updated_at) }))}</p>
   </article>`;
+  linkifyContacts(main.querySelector('.page-prose'));
 }
 
 export function loginView(main, _params, query) {

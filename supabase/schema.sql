@@ -52,6 +52,8 @@ create table if not exists public.site_settings (
 );
 alter table public.site_settings add column if not exists logo_url text;
 alter table public.site_settings add column if not exists telegram_on boolean not null default true;
+alter table public.site_settings add column if not exists push_on boolean not null default true;
+alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
 
 -- Sections (categories). Each gets an automatic layout on the site.
@@ -113,6 +115,8 @@ create table if not exists public.posts (
 );
 -- When the article was posted to the Telegram channel (set only by the site's server).
 alter table public.posts add column if not exists telegram_sent_at timestamptz;
+-- When readers were notified (web push), also set only by the site's server.
+alter table public.posts add column if not exists push_sent_at timestamptz;
 create index if not exists posts_public_idx on public.posts (status, published_at desc);
 create index if not exists posts_section_idx on public.posts (section_id);
 create index if not exists posts_author_idx on public.posts (author_id);
@@ -128,6 +132,15 @@ create table if not exists public.telegram_sessions (
   prompt_message_id bigint,
   parts             jsonb not null default '[]'::jsonb,
   expires_at        timestamptz not null default now() + interval '1 hour'
+);
+
+-- Readers who turned on notifications for new articles (web push). Only the
+-- site's server (secret key) reads or writes this table.
+create table if not exists public.push_subscriptions (
+  endpoint   text primary key check (endpoint ~ '^https://'),
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
 );
 
 -- Reader comments. New comments wait for approval.
@@ -222,7 +235,8 @@ create trigger settings_touch before update on public.site_settings
 
 -- Views and likes can only change through the counter functions below,
 -- never by editing a post directly. The Telegram mark is set only by the
--- site's server (secret key), so no one can block or repeat a channel post.
+-- site's server (secret key), so no one can block or repeat a channel post
+-- or a reader notification.
 create or replace function public.protect_counters() returns trigger
 language plpgsql as $$
 begin
@@ -232,6 +246,7 @@ begin
   end if;
   if coalesce(auth.role(), '') <> 'service_role' then
     new.telegram_sent_at := old.telegram_sent_at;
+    new.push_sent_at := old.push_sent_at;
   end if;
   return new;
 end;
@@ -322,6 +337,7 @@ alter table public.posts            enable row level security;
 alter table public.comments         enable row level security;
 alter table public.post_views_daily enable row level security;
 alter table public.telegram_sessions enable row level security;
+alter table public.push_subscriptions enable row level security;
 
 -- Profiles: you see yourself; the owner sees everyone. You may change only
 -- your own details, photo and "show publicly" switches. Roles, and the owner's

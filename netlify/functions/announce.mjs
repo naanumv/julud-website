@@ -1,8 +1,8 @@
 // Called by the Studio right after an article is published: posts it to the
-// Telegram channel at once. Only signed-in writers, editors and the owner
-// can call it, and the article must really be live.
+// Telegram channel and notifies readers at once. Only signed-in writers,
+// editors and the owner can call it, and the article must really be live.
 import { keyHeaders } from '../shared/db.js';
-import { announce } from '../shared/telegram.js';
+import { announceAll } from '../shared/announce.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -15,7 +15,7 @@ export default async req => {
   if (!who.ok) return json({ error: 'not_allowed' }, 403);
   const { id } = await req.json().catch(() => ({}));
   if (!/^[0-9a-f-]{36}$/i.test(id || '')) return json({ error: 'bad_id' }, 400);
-  return json({ result: await announce(id, process.env.URL || new URL(req.url).origin) });
+  return json(await announceAll(id, process.env.URL || new URL(req.url).origin));
 };
 
-export const config = { path: '/api/telegram' };
+export const config = { path: '/api/announce' };

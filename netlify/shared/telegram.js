@@ -6,10 +6,11 @@ import { keyHeaders } from './db.js';
 const env = name => process.env[name] || '';
 const DAY = 864e5;
 
-export async function db(path, { method = 'GET', body } = {}) {
+// prefer adds to Supabase's Prefer header, e.g. 'resolution=merge-duplicates'.
+export async function db(path, { method = 'GET', body, prefer = '' } = {}) {
   const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/${path}`, {
     method,
-    headers: { ...keyHeaders(env('SUPABASE_SERVICE_ROLE_KEY')), 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    headers: { ...keyHeaders(env('SUPABASE_SERVICE_ROLE_KEY')), 'Content-Type': 'application/json', Prefer: ['return=representation', prefer].filter(Boolean).join(',') },
     body: body ? JSON.stringify(body) : undefined,
   });
   return res.ok ? res.json() : null;
@@ -27,7 +28,7 @@ export async function tg(method, payload) {
 }
 const telegram = async (method, payload) => !!(await tg(method, payload));
 
-export const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
+const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 
 // Sends one article. Returns 'sent', 'skipped' or 'failed'.
 export async function announce(postId, siteUrl) {

@@ -8,6 +8,8 @@ import { url } from '../router.js';
 import { card } from './cards.js';
 import { setupListen, trackProgress, isSaved, toggleSaved } from '../reader.js';
 import { notFoundView } from './misc.js';
+import { linkifyContacts } from '../contact.js';
+import { mountPushCard } from '../push.js';
 
 export async function articleView(main, { slug }) {
   const post = await app.store.getPost(slug);
@@ -22,6 +24,7 @@ export async function articleView(main, { slug }) {
   body.innerHTML = markBlockLanguage(sanitizeHtml(post.body));
   const heads = [...body.querySelectorAll('h2, h3')];
   heads.forEach((h, i) => { h.id = 'part-' + (i + 1); });
+  linkifyContacts(body);
   const canEdit = session() && (isStaff() || post.author_id === session().user.id);
 
   main.innerHTML = `
@@ -68,9 +71,10 @@ export async function articleView(main, { slug }) {
       <div>
         <p class="eyebrow">${esc(post.author.title || t('written_by'))}</p>
         <h2><a href="${url('/author/' + post.author.id)}">${esc(post.author.display_name)}</a></h2>
-        ${post.author.bio ? `<p>${esc(post.author.bio)}</p>` : ''}
+        ${post.author.bio ? `<p data-contacts>${esc(post.author.bio)}</p>` : ''}
       </div>
     </aside>` : ''}
+    ${live ? '<div data-push-card></div>' : ''}
     <section class="related band" aria-labelledby="rel-h" hidden>
       <h2 id="rel-h">${esc(t('related'))}</h2>
       <div class="grid grid-medium" data-related></div>
@@ -91,6 +95,8 @@ export async function articleView(main, { slug }) {
   </div>`;
 
   const articleEl = $('.article', main);
+  main.querySelectorAll('[data-contacts]').forEach(linkifyContacts);
+  mountPushCard($('[data-push-card]', main));
   trackProgress(post, articleEl);
   const toggleListen = setupListen($('[data-listen]', main), articleEl);
 

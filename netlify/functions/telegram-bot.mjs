@@ -11,7 +11,8 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { keyHeaders } from '../shared/db.js';
-import { db, tg, announce } from '../shared/telegram.js';
+import { db, tg } from '../shared/telegram.js';
+import { announceAll } from '../shared/announce.js';
 import { buildArticle, joinParts } from '../shared/bot-article.js';
 import { B, bt } from '../shared/bot-text.js';
 
@@ -165,7 +166,7 @@ async function decide(cb, writer, base, action, postId) {
   if (post.cover_url && !post.cover_alt.trim()) return bt(lang, 'no_alt_alert');
   const live = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { status: 'published', published_at: new Date().toISOString() } });
   if (!live?.length) return bt(lang, 'error');
-  await announce(post.id, base);
+  await announceAll(post.id, base);
   await tg('editMessageText', { ...where, text: bt(lang, 'published', { title: post.title }), reply_markup: viewButton });
   return null;
 }

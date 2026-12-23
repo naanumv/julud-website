@@ -145,11 +145,12 @@ export const store = {
   },
   async deletePost(id) { must(await sb.from('posts').delete().eq('id', id)); },
 
-  // Asks the server to post a just-published article to the Telegram channel.
+  // Asks the server to announce a just-published article (Telegram channel and
+  // reader notifications).
   // Does nothing when Telegram is not set up; never blocks publishing.
   async announce(id) {
     const { data } = await sb.auth.getSession();
-    await fetch('/api/telegram', {
+    await fetch('/api/announce', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token}` },
       body: JSON.stringify({ id }),

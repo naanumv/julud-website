@@ -345,14 +345,19 @@ export async function siteView(box) {
       <label class="field"><span>${esc(t('about_dhivehi'))}</span><textarea name="about_dv" rows="4" maxlength="600" dir="rtl" lang="dv">${esc(s.about_dv)}</textarea></label>
     </div>
     <label class="field"><span>${esc(t('contact_email'))}</span><input name="contact_email" type="email" value="${esc(s.contact_email)}" dir="ltr"></label>
+    <label class="field"><span>${esc(t('contact_phone'))}</span><input name="contact_phone" type="tel" inputmode="tel" maxlength="25" value="${esc(s.contact_phone || '')}" dir="ltr" autocomplete="tel"><small>${esc(t('contact_phone_hint'))}</small></label>
     <fieldset class="opts"><legend>${esc(t('default_language'))}</legend>
       <label class="opt"><input type="radio" name="default_lang" value="en" ${s.default_lang !== 'dv' ? 'checked' : ''}><span>English</span></label>
       <label class="opt"><input type="radio" name="default_lang" value="dv" ${s.default_lang === 'dv' ? 'checked' : ''}><span lang="dv">ދިވެހި</span></label>
     </fieldset>
+    <fieldset class="opts"><legend>${esc(t('push_setting'))}</legend>
+      <label class="switch"><input type="checkbox" name="push_on" ${s.push_on !== false ? 'checked' : ''}><span>${esc(t('push_toggle'))}</span></label>
+      <p class="hint">${esc(t('push_hint'))}</p>
+    </fieldset>
     <fieldset class="opts"><legend>${esc(t('telegram_channel'))}</legend>
       <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
       <p class="hint">${esc(t('telegram_hint'))}</p>
-      <h3>${esc(t('tg_bot'))}</h3>
+      <p class="opts-sub"><strong>${esc(t('tg_bot'))}</strong></p>
       <p class="hint">${esc(t('connect_bot_hint'))}</p>
       <button type="button" class="btn" data-act="connect-bot">${esc(t('connect_bot'))}</button>
     </fieldset>
@@ -388,6 +393,8 @@ export async function siteView(box) {
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }
+    const phone = form.elements.contact_phone.value.trim();
+    if (!/^[+0-9 ()-]{0,25}$/.test(phone)) { toast(t('phone_invalid'), 'error'); form.elements.contact_phone.focus(); return; }
     const social = {};
     for (const k of SOCIAL) {
       const v = form.elements['soc_' + k].value.trim();
@@ -397,8 +404,8 @@ export async function siteView(box) {
     try {
       await app.store.saveSettings({
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
-        about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(),
-        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked,
+        about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(), contact_phone: phone,
+        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, push_on: form.elements.push_on.checked,
       });
       await refresh();
       toast(t('settings_saved'));

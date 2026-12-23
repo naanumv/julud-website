@@ -6,6 +6,7 @@ import { esc, icon } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { continueReading } from '../reader.js';
+import { linkifyContacts } from '../contact.js';
 
 export async function homeView(main) {
   setMeta('');
@@ -78,7 +79,7 @@ export async function homeView(main) {
       </ol>
     </div>
     <div class="about-card">
-      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<p><strong>${esc(app.owner.display_name)}</strong>${app.owner.bio ? `<span>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
+      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<p><strong>${esc(app.owner.display_name)}</strong>${app.owner.bio ? `<span data-contacts>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
       <h2>${esc(t('about_this_site'))}</h2>
       ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
       <div class="about-links">
@@ -87,4 +88,5 @@ export async function homeView(main) {
       </div>
     </div>
   </section>`;
+  main.querySelectorAll('[data-contacts]').forEach(linkifyContacts);
 }

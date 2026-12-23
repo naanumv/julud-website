@@ -9,6 +9,7 @@ import { url } from '../router.js';
 import { coverArt } from '../art.js';
 import { savedList } from '../reader.js';
 import { notFoundView } from './misc.js';
+import { linkifyContacts } from '../contact.js';
 
 const PAGE = 12;
 
@@ -20,7 +21,7 @@ function banner({ title, text, color, art, label, photo = '', extra = '' }) {
       ${photo}
       ${label ? `<p class="eyebrow">${esc(label)}</p>` : ''}
       <h1 tabindex="-1">${esc(title)}</h1>
-      ${text ? `<p dir="auto">${esc(text)}</p>` : ''}
+      ${text ? `<p dir="auto" data-contacts>${esc(text)}</p>` : ''}
       ${extra}
     </div>
   </header>`;
@@ -59,6 +60,7 @@ export async function sectionView(main, { slug }) {
   setMeta(sectionName(s), pick(s, 'description'));
   main.innerHTML = banner({ title: sectionName(s), text: pick(s, 'description'), color: s.color, art: coverArt(s.slug + s.name_en, s.color), label: t('section') })
     + '<div class="band" data-list></div>';
+  linkifyContacts(main.querySelector('[data-contacts]'));
   await pagedList(main, { section_id: s.id }, t('section_empty'), t('section_empty_text'));
 }
 
