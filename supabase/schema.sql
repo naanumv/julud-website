@@ -20,16 +20,33 @@ create table if not exists public.profiles (
   can_publish  boolean not null default false,
   created_at   timestamptz not null default now()
 );
--- Public profile details. Each one, and the photo, has its own "show publicly"
--- switch; only what is switched on ever reaches visitors (see the authors view).
+-- Public profile details. Each one, and the photo, has its own choice of where
+-- it shows: 'articles' (on the profile page and with every article),
+-- 'profile' (on the profile page only) or 'private' (nowhere). Only what is
+-- chosen ever reaches visitors (see the authors view).
 alter table public.profiles add column if not exists title         text not null default '';
 alter table public.profiles add column if not exists location      text not null default '';
 alter table public.profiles add column if not exists website       text not null default '' check (website = '' or website ~ '^https://');
-alter table public.profiles add column if not exists show_photo    boolean not null default true;
-alter table public.profiles add column if not exists show_bio      boolean not null default true;
-alter table public.profiles add column if not exists show_title    boolean not null default true;
-alter table public.profiles add column if not exists show_location boolean not null default false;
-alter table public.profiles add column if not exists show_website  boolean not null default true;
+alter table public.profiles add column if not exists vis_photo    text not null default 'articles' check (vis_photo    in ('articles', 'profile', 'private'));
+alter table public.profiles add column if not exists vis_bio      text not null default 'articles' check (vis_bio      in ('articles', 'profile', 'private'));
+alter table public.profiles add column if not exists vis_title    text not null default 'articles' check (vis_title    in ('articles', 'profile', 'private'));
+alter table public.profiles add column if not exists vis_location text not null default 'private'  check (vis_location in ('articles', 'profile', 'private'));
+alter table public.profiles add column if not exists vis_website  text not null default 'profile'  check (vis_website  in ('articles', 'profile', 'private'));
+-- Earlier versions had a single on/off switch per detail (show_photo and so
+-- on). Carry each choice over once (on = articles, off = private), then
+-- remove the old switches.
+drop view if exists public.authors;
+do $$
+declare k text;
+begin
+  foreach k in array array['photo', 'bio', 'title', 'location', 'website'] loop
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'profiles' and column_name = 'show_' || k) then
+      execute format('update public.profiles set vis_%1$s = case when show_%1$s then ''articles'' else ''private'' end', k);
+      execute format('alter table public.profiles drop column show_%s', k);
+    end if;
+  end loop;
+end $$;
 -- Telegram writing bot: the writer's linked Telegram account, the language the
 -- bot speaks to them, and a short one-time code used to link it.
 alter table public.profiles add column if not exists telegram_user_id      bigint unique;
@@ -184,11 +201,13 @@ create view public.authors as
          case when display_name like '%@%'
                 or lower(trim(display_name)) = lower(split_part(email, '@', 1))
               then '' else display_name end                  as display_name,
-         case when show_bio then bio else '' end            as bio,
-         case when show_photo then avatar_url end            as avatar_url,
-         case when show_title then title else '' end         as title,
-         case when show_location then location else '' end   as location,
-         case when show_website then website else '' end     as website,
+         case when vis_bio      <> 'private' then bio      else '' end as bio,
+         case when vis_photo    <> 'private' then avatar_url    end  as avatar_url,
+         case when vis_title    <> 'private' then title    else '' end as title,
+         case when vis_location <> 'private' then location else '' end as location,
+         case when vis_website  <> 'private' then website  else '' end as website,
+         -- Where each detail may show: the site leaves 'profile' details off articles.
+         vis_photo, vis_bio, vis_title, vis_location, vis_website,
          role = 'owner'                                      as is_owner
     from public.profiles;
 
@@ -369,7 +388,7 @@ create policy profiles_update_self on public.profiles for update
   using (id = auth.uid()) with check (id = auth.uid());
 revoke update on public.profiles from anon, authenticated;
 grant update (display_name, bio, avatar_url, title, location, website,
-               show_photo, show_bio, show_title, show_location, show_website) on public.profiles to authenticated;
+               vis_photo, vis_bio, vis_title, vis_location, vis_website) on public.profiles to authenticated;
 grant select on public.authors to anon, authenticated;
 
 -- Site settings (including the site logo): everyone reads; only the owner changes.

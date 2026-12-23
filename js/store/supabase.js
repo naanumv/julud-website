@@ -2,6 +2,7 @@
 // Every read and write here is also checked by the security rules in
 // supabase/schema.sql, so the site cannot do more than a person's role allows.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+import { forArticles } from '../visibility.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
 // persistSession + autoRefreshToken keep people signed in on this device
@@ -32,7 +33,7 @@ async function withAuthors(posts) {
   if (!ids.length) return posts;
   const authors = must(await sb.from('authors').select('*').in('id', ids));
   const byId = Object.fromEntries(authors.map(a => [a.id, a]));
-  return posts.map(p => ({ ...p, author: byId[p.author_id] || null }));
+  return posts.map(p => ({ ...p, author: forArticles(byId[p.author_id]) || null }));
 }
 
 const nowIso = () => new Date().toISOString();
@@ -71,6 +72,7 @@ export const store = {
   },
 
   // The owner's public card (name, bio, photo), shown across the site.
+  async getAuthor(id) { return must(await sb.from('authors').select('*').eq('id', id).maybeSingle()); },
   async getOwner() { return must(await sb.from('authors').select('*').eq('is_owner', true).limit(1).maybeSingle()); },
 
   // ----- Site settings -----

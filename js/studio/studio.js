@@ -2,7 +2,7 @@
 // Overview, articles, comments and "my profile" live here; the writer and
 // the owner's tools are in write.js and admin.js.
 import { app, avatar, nameOf, reloadStructure, session, profile, role, isStaff, isOwner, canPublish, sectionById, sectionName, setMeta } from '../app.js';
-import { esc, icon, fmtDate, relTime, toast, confirmDialog, $, $$ } from '../ui.js';
+import { esc, icon, fmtDate, relTime, toast, showToast, confirmDialog, $, $$ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { writeView } from './write.js';
@@ -281,6 +281,7 @@ async function profileView(box) {
       <button class="btn primary">${icon('check')}<span>${esc(t('save'))}</span></button>
       <a class="btn ghost" href="${url('/author/' + me.id)}">${icon('eye')}<span>${esc(t('view_public_profile'))}</span></a>
     </div>
+    <p class="save-note" role="alert" data-save-note></p>
   </form>
   ${app.store.mode === 'live' ? `
   <form class="panel stack-form" data-form="password">
@@ -302,12 +303,24 @@ async function profileView(box) {
     const f = e.target;
     try {
       if (f.dataset.form === 'profile') {
+        const note = f.querySelector('[data-save-note]');
+        note.textContent = '';
         const fields = readProfileFields(f, photo);
         if (!fields) return;
-        await app.store.updateMyProfile(fields);
+        try {
+          await app.store.updateMyProfile(fields);
+        } catch {
+          note.textContent = t('profile_not_saved');
+          return;
+        }
+        // Saved: say so (shown and read out), then go back to where they came from.
         await reloadStructure();
         app.refreshChrome();
-        toast(t('saved_changes'));
+        // Shown as a message, and read out with the page they land on.
+        showToast(t('profile_saved'));
+        app.flash = t('profile_saved');
+        const back = app.previousPath && !app.previousPath.startsWith('/studio/profile') && !app.previousPath.startsWith('/login') ? app.previousPath : '/studio';
+        go(back);
       } else {
         if (f.elements.password.value.length < 8) { toast(t('password_rule'), 'error'); f.elements.password.focus(); return; }
         await app.store.changePassword(f.elements.password.value);

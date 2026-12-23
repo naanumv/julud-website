@@ -2,6 +2,7 @@
 // browser only, filled with sample articles. Used when js/config.js has no
 // Supabase address, so the site can be tried before it goes online.
 import { sampleData } from './demo-data.js';
+import { VIS_DETAILS, VIS_DEFAULTS, forProfile, forArticles } from '../visibility.js';
 import { local } from '../ui.js';
 
 const KEY = 'demo-db-v2';
@@ -17,18 +18,17 @@ const me = () => session && db.people.find(u => u.id === session.user.id);
 const role = () => me()?.role;
 const staff = () => ['owner', 'editor'].includes(role());
 const canPublish = () => staff() || !!me()?.can_publish;
-// Same rule as the authors view in schema.sql: only switched-on details are public.
-const publicCard = a => ({
-  id: a.id, display_name: a.display_name,
-  bio: a.show_bio !== false ? a.bio : '', avatar_url: a.show_photo !== false ? a.avatar_url : null,
-  title: a.show_title !== false ? a.title || '' : '', location: a.show_location ? a.location || '' : '',
-  website: a.show_website !== false ? a.website || '' : '', is_owner: a.role === 'owner',
+// Same rule as the authors view in schema.sql: private details never reach visitors.
+const publicCard = a => forProfile({
+  id: a.id, display_name: a.display_name, bio: a.bio || '', avatar_url: a.avatar_url || null,
+  title: a.title || '', location: a.location || '', website: a.website || '', is_owner: a.role === 'owner',
+  ...Object.fromEntries(VIS_DETAILS.map(k => ['vis_' + k, a['vis_' + k] || VIS_DEFAULTS[k]])),
 });
-const PROFILE_KEYS = ['display_name', 'bio', 'avatar_url', 'title', 'location', 'website', 'show_photo', 'show_bio', 'show_title', 'show_location', 'show_website'];
+const PROFILE_KEYS = ['display_name', 'bio', 'avatar_url', 'title', 'location', 'website', ...VIS_DETAILS.map(k => 'vis_' + k)];
 const profileFields = p => Object.fromEntries(PROFILE_KEYS.filter(k => k in p).map(k => [k, p[k]]));
 const authorOf = p => {
   const a = db.people.find(u => u.id === p.author_id);
-  return a ? publicCard(a) : null;
+  return a ? forArticles(publicCard(a)) : null;
 };
 const visible = p => isLive(p) || (session && (p.author_id === session.user.id || staff()));
 const fail = code => { throw new Error(code); };
@@ -67,6 +67,10 @@ export const store = {
     return copy(me());
   },
 
+  async getAuthor(id) {
+    const p = db.people.find(u => u.id === id);
+    return p ? publicCard(p) : null;
+  },
   async getOwner() {
     const o = db.people.find(u => u.role === 'owner');
     return o ? publicCard(o) : null;

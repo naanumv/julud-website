@@ -63,15 +63,15 @@ export async function sectionView(main, { slug }) {
 }
 
 export async function authorView(main, { id }) {
-  const { items, total } = await app.store.listPosts({ author_id: id, limit: 1 });
-  const author = items[0]?.author;
+  // The profile shows even before the person's first article is published.
+  const [author, { total }] = await Promise.all([app.store.getAuthor(id), app.store.listPosts({ author_id: id, limit: 1 })]);
   if (!author) return notFoundView(main);
   setMeta(nameOf(author), author.bio);
   const photo = avatar(author, 'hero-photo', author.avatar_url ? t('photo_of', { name: nameOf(author) }) : '');
   main.innerHTML = banner({ title: nameOf(author), text: author.bio, label: [author.title || t('writer'), t('n_articles', { n: total })].join(' · '), photo,
     extra: author.location || author.website ? `<p class="profile-facts">${author.location ? `<span dir="auto">${esc(author.location)}</span>` : ''}${author.website ? `<a href="${esc(author.website)}" target="_blank" rel="noopener noreferrer" dir="ltr">${icon('link')}<span>${esc(author.website.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span></a>` : ''}</p>` : '' })
     + '<div class="band" data-list></div>';
-  await pagedList(main, { author_id: id }, t('section_empty'), '');
+  await pagedList(main, { author_id: id }, t('section_empty'), t('author_empty_text'));
 }
 
 export async function searchView(main, _params, query) {

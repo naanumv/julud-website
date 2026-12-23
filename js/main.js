@@ -6,7 +6,7 @@ import { t, lang, setLang } from './i18n.js';
 import { route, setRouting, current, url, go, interceptLinks } from './router.js';
 import { phoneLink, mailLink } from './contact.js';
 import { mountPushControl } from './push.js';
-import { esc, icon, $, $$, announce, modal, debounce, fmtDate, local, toast } from './ui.js';
+import { esc, icon, $, $$, announce, modal, debounce, fmtDate, local, toast, labelChoices } from './ui.js';
 import { applyPrefs, openReadingSettings, stopListening, stopTracking } from './reader.js';
 import { homeView } from './views/home.js';
 import { articleView } from './views/article.js';
@@ -33,6 +33,8 @@ route('/studio/:tab', studioView);
 route('/studio/:tab/:id', studioView);
 
 async function render(r) {
+  // Remember where the visitor was, so a form can take them back there.
+  if (app.currentPath !== r.path) [app.previousPath, app.currentPath] = [app.currentPath, r.path];
   stopListening();
   stopTracking();
   app.articleActions = null;
@@ -54,7 +56,11 @@ async function render(r) {
     scrollTo({ top: 0 });
     const h1 = main.querySelector('h1');
     if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
-    announce(t('page_loaded', { title: document.title }));
+    // A message carried over from the page before (such as "Your profile is
+    // saved") is read out first, together with the new page's name.
+    const flash = app.flash ? app.flash + ' ' : '';
+    app.flash = '';
+    announce(flash + t('page_loaded', { title: document.title }));
   }
   firstRender = false;
 }
@@ -299,6 +305,8 @@ async function boot() {
     main.innerHTML = `<div class="band center-page"><h1>${esc(t('cannot_connect'))}</h1><p>${esc(t('cannot_connect_text'))}</p></div>`;
     return;
   }
+  labelChoices();
+  new MutationObserver(() => labelChoices()).observe(document.body, { childList: true, subtree: true });
   setLang(local.get('lang') || app.settings.default_lang || 'en');
   applyLang();
   renderChrome();

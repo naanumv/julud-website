@@ -32,10 +32,13 @@ export function announce(message, urgent = false) {
   const region = document.getElementById(urgent ? 'sr-alert' : 'sr-status');
   if (!region) return;
   region.textContent = '';
-  setTimeout(() => { region.textContent = message; }, 60);
+  setTimeout(() => { region.textContent = message; }, 120);
 }
 
-export function toast(message, kind = 'ok') {
+// A toast that is only shown; the caller has the words read out itself.
+export const showToast = message => toast(message, 'ok', false);
+
+export function toast(message, kind = 'ok', speak = true) {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
@@ -43,9 +46,11 @@ export function toast(message, kind = 'ok') {
   el.innerHTML = icon(kind === 'error' ? 'alert' : 'check') + '<span></span>';
   el.querySelector('span').textContent = message;
   box.append(el);
-  announce(message, kind === 'error');
-  setTimeout(() => el.classList.add('out'), 3600);
-  setTimeout(() => el.remove(), 4200);
+  // Read out at once (the assertive region), so the answer to a button press
+  // is not lost behind the screen reader's own words. Stays on screen 6 seconds.
+  if (speak) announce(message, true);
+  setTimeout(() => el.classList.add('out'), 6000);
+  setTimeout(() => el.remove(), 6600);
 }
 
 // ----- Dialogs (native <dialog>: traps focus, closes with Escape) -----
@@ -271,4 +276,27 @@ const P = {
 
 export function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
+}
+
+// Ties every tick box and round choice to its own words, so screen readers
+// (TalkBack on Android especially) read "English, radio button, checked" and
+// not just "checked". Runs on everything the site draws, forms and dialogs.
+let choiceSeq = 0;
+export function labelChoices(root = document) {
+  root.querySelectorAll('label > input[type=radio]:not([data-labelled]), label > input[type=checkbox]:not([data-labelled])').forEach(input => {
+    const label = input.parentElement;
+    if (!input.id) input.id = 'choice-' + ++choiceSeq;
+    label.htmlFor = input.id;
+    const words = label.querySelector(':scope > span');
+    if (words && !input.hasAttribute('aria-label')) {
+      if (!words.id) words.id = input.id + '-words';
+      input.setAttribute('aria-labelledby', words.id);
+    }
+    const hint = label.nextElementSibling;
+    if (hint?.matches('small.hint') && !input.hasAttribute('aria-describedby')) {
+      if (!hint.id) hint.id = input.id + '-hint';
+      input.setAttribute('aria-describedby', hint.id);
+    }
+    input.dataset.labelled = '';
+  });
 }

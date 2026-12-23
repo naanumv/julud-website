@@ -6,7 +6,7 @@ const ago = ms => new Date(Date.now() - ms).toISOString();
 
 const people = [
   { id: 'u-owner', email: 'juloodh@example.com', display_name: 'Muhammad Juloodh', role: 'owner', can_publish: true,
-    bio: 'Writes about the environment, faith, ethics and everyday knowledge.', avatar_url: null, title: 'Writer and founder', location: 'Addu City', website: '', show_location: true, created_at: ago(400 * D) },
+    bio: 'Writes about the environment, faith, ethics and everyday knowledge.', avatar_url: null, title: 'Writer and founder', location: 'Addu City', website: '', vis_location: 'profile', created_at: ago(400 * D) },
   { id: 'u-editor', email: 'aisha@example.com', display_name: 'Aisha Rasheed', role: 'editor', can_publish: true,
     bio: 'Edits stories and keeps the news section up to date.', avatar_url: null, title: 'Editor', location: '', website: '', created_at: ago(200 * D) },
   { id: 'u-writer', email: 'hassan@example.com', display_name: 'Hassan Ibrahim', role: 'writer', can_publish: false,

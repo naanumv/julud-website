@@ -359,7 +359,8 @@ export async function siteView(box) {
       <p class="hint">${esc(t('telegram_hint'))}</p>
       <p class="opts-sub"><strong>${esc(t('tg_bot'))}</strong></p>
       <p class="hint">${esc(t('connect_bot_hint'))}</p>
-      <button type="button" class="btn" data-act="connect-bot">${esc(t('connect_bot'))}</button>
+      <button type="button" class="btn" data-act="connect-bot">${icon('send')}<span>${esc(t('connect_bot'))}</span></button>
+      <p class="inline-result" role="status" data-bot-result></p>
     </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
@@ -387,8 +388,26 @@ export async function siteView(box) {
   $('[data-act="unlogo"]', box)?.addEventListener('click', async () => {
     try { await saveLogo(null); toast(t('logo_removed')); } catch { toast(t('something_wrong'), 'error'); }
   });
-  form.querySelector('[data-act="connect-bot"]').addEventListener('click', async () => {
-    try { toast(t('bot_connected', { bot: await app.store.connectBot() })); } catch { toast(t('bot_connect_failed'), 'error'); }
+  // The answer shows right under the button (and is read out), with a
+  // "Connecting" state while Telegram is being set up.
+  const botBtn = form.querySelector('[data-act="connect-bot"]');
+  const botResult = form.querySelector('[data-bot-result]');
+  botBtn.addEventListener('click', async () => {
+    if (botBtn.getAttribute('aria-busy') === 'true') return;
+    botBtn.setAttribute('aria-busy', 'true');
+    botBtn.querySelector('span').textContent = t('connecting_bot');
+    botResult.className = 'inline-result';
+    botResult.textContent = t('connecting_bot');
+    try {
+      const bot = await app.store.connectBot();
+      botResult.className = 'inline-result ok';
+      botResult.textContent = t('bot_connected', { bot });
+    } catch (e) {
+      botResult.className = 'inline-result error';
+      botResult.textContent = t({ not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram', not_allowed: 'bot_err_not_allowed' }[e.message] || 'bot_connect_failed');
+    }
+    botBtn.removeAttribute('aria-busy');
+    botBtn.querySelector('span').textContent = t('connect_bot');
   });
   form.addEventListener('submit', async e => {
     e.preventDefault();
