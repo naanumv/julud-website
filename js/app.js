@@ -10,6 +10,7 @@ export const app = {
   settings: null,
   sections: [],
   pages: [],
+  owner: null,
 };
 
 export const session = () => app.store.session();
@@ -26,14 +27,22 @@ export const sectionBySlug = slug => app.sections.find(s => s.slug === slug) || 
 export const pick = (obj, field) => (lang() === 'dv' && obj?.[field + '_dv']) || obj?.[field + '_en'] || '';
 export const sectionName = s => (s ? pick(s, 'name') : t('uncategorised'));
 export const pageTitle = p => (lang() === 'dv' && p.title_dv) || p.title;
-export const siteName = () => app.settings?.site_name || 'Julud';
+export const siteName = () => app.settings?.site_name || 'Juloodh';
 
 export const coverOf = post => post.cover_url || coverArt(post.title || post.id, sectionById(post.section_id)?.color);
 
 export async function reloadStructure() {
-  [app.settings, app.sections, app.pages] = await Promise.all([
-    app.store.getSettings(), app.store.listSections(), app.store.listPages(),
+  [app.settings, app.sections, app.pages, app.owner] = await Promise.all([
+    app.store.getSettings(), app.store.listSections(), app.store.listPages(), app.store.getOwner(),
   ]);
+}
+
+// A person's round photo, or their first letter when they have none.
+// Decorative by default (the name is always written beside it).
+export function avatar(person, cls = '', alt = '') {
+  const name = person?.display_name || siteName();
+  if (person?.avatar_url) return `<img class="avatar ${cls}" src="${esc(person.avatar_url)}" alt="${esc(alt)}" loading="lazy">`;
+  return `<span class="avatar ${cls}" ${alt ? `role="img" aria-label="${esc(alt)}"` : 'aria-hidden="true"'}>${esc(name.slice(0, 1))}</span>`;
 }
 
 // Page title and description for the browser tab and for sharing.

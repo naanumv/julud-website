@@ -56,7 +56,7 @@ export function loginView(main, _params, query) {
         <div class="demo-box">
           <p><strong>${esc(t('preview_mode'))}</strong> ${esc(t('preview_sign_in_hint'))}</p>
           <div class="row-btns">
-            <button type="button" class="btn" data-demo="julud@example.com">${esc(t('role_owner'))}</button>
+            <button type="button" class="btn" data-demo="juloodh@example.com">${esc(t('role_owner'))}</button>
             <button type="button" class="btn" data-demo="aisha@example.com">${esc(t('role_editor'))}</button>
             <button type="button" class="btn" data-demo="hassan@example.com">${esc(t('role_writer'))}</button>
           </div>

@@ -1,17 +1,17 @@
 // Article cards used across the site. Each card has a single link (the
 // title) that covers the whole card, so screen readers hear one clear link
 // and sighted visitors can click anywhere on it.
-import { esc, fmtDate, relTime } from '../ui.js';
+import { esc, postedHtml } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
-import { sectionById, sectionChip, coverOf } from '../app.js';
+import { avatar, sectionById, sectionChip, coverOf } from '../app.js';
 
 const dirOf = p => (p.lang === 'dv' ? 'rtl' : 'ltr');
 
-export function meta(p, { author = true, time = false } = {}) {
+export function meta(p, { author = true } = {}) {
   const bits = [];
-  if (author && p.author) bits.push(`<span>${esc(p.author.display_name)}</span>`);
-  if (p.published_at) bits.push(`<time datetime="${esc(p.published_at)}">${esc(time ? relTime(p.published_at) : fmtDate(p.published_at))}</time>`);
+  if (author && p.author) bits.push(`<a class="by-link" href="${url('/author/' + p.author.id)}">${avatar(p.author, 'xs')}<span>${esc(p.author.display_name)}</span></a>`);
+  if (p.published_at) bits.push(postedHtml(p.published_at));
   bits.push(`<span>${esc(t('min_read', { n: p.reading_minutes || 1 }))}</span>`);
   return `<p class="meta">${bits.join('<span class="dot" aria-hidden="true">·</span>')}</p>`;
 }
@@ -29,7 +29,7 @@ export function card(p, size = 'medium', { headingLevel = 3, showSection = true,
       ${p.is_breaking ? `<span class="badge-live">${esc(t('breaking'))}</span>` : ''}
       <${h} class="card-title" lang="${p.lang}" dir="${dirOf(p)}"><a href="${url('/article/' + p.slug)}" class="stretch">${esc(p.title)}</a></${h}>
       ${excerpt && p.excerpt ? `<p class="card-excerpt" lang="${p.lang}" dir="${dirOf(p)}">${esc(p.excerpt)}</p>` : ''}
-      ${meta(p, { author: size !== 'mini', time: size === 'mini' })}
+      ${meta(p, { author: size !== 'mini' })}
     </div>
   </article>`;
 }

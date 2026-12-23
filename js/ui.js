@@ -157,13 +157,28 @@ export function makeExcerpt(text, max = 180) {
 // ----- Dates -----
 const DV_MONTHS = ['ޖަނަވަރީ', 'ފެބުރުއަރީ', 'މާރިޗު', 'އޭޕްރީލް', 'މެއި', 'ޖޫން', 'ޖުލައި', 'އޮގަސްޓު', 'ސެޕްޓެމްބަރު', 'އޮކްޓޫބަރު', 'ނޮވެމްބަރު', 'ޑިސެމްބަރު'];
 
-export function fmtDate(iso, withTime = false) {
+const DV_DAYS = ['އާދިއްތަ', 'ހޯމަ', 'އަންގާރަ', 'ބުދަ', 'ބުރާސްފަތި', 'ހުކުރު', 'ހޮނިހިރު'];
+
+// Dates are always written out: "December 23, 2026" or, with the weekday and
+// time, "Wednesday, December 23, 2026, 1:05 PM". Dhivehi uses its own names.
+export function fmtDate(iso, withTime = false, withDay = false) {
   if (!iso) return '';
   const d = new Date(iso);
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (lang() === 'dv') return `${d.getDate()} ${DV_MONTHS[d.getMonth()]} ${d.getFullYear()}${withTime ? '، ' + time : ''}`;
-  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  return withTime ? `${date}, ${time}` : date;
+  if (lang() === 'dv') {
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return `${withDay ? DV_DAYS[d.getDay()] + '، ' : ''}${d.getDate()} ${DV_MONTHS[d.getMonth()]} ${d.getFullYear()}${withTime ? '، ' + time : ''}`;
+  }
+  const date = d.toLocaleDateString('en-US', { ...(withDay ? { weekday: 'long' } : {}), month: 'long', day: 'numeric', year: 'numeric' });
+  return withTime ? `${date}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : date;
+}
+
+// When an article was posted: the full date and time, plus "5 min ago"
+// during its first 24 hours.
+export function postedHtml(iso) {
+  if (!iso) return '';
+  const age = Date.now() - new Date(iso).getTime();
+  const recent = age >= 0 && age < 864e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(relTime(iso))}</span>` : '';
+  return `<time datetime="${esc(iso)}">${esc(fmtDate(iso, true, true))}</time>${recent}`;
 }
 
 export function relTime(iso) {
@@ -199,6 +214,25 @@ export function resizeImage(file, max = 1600) {
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
     img.src = url;
+  });
+}
+
+// Profile photos: cut to a centred square so they sit well in a circle.
+export function squarePhoto(file, size = 640) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const out = Math.min(size, side);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = out;
+      canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+      URL.revokeObjectURL(src);
+      canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('resize'))), 'image/webp', 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('image')); };
+    img.src = src;
   });
 }
 

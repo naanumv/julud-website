@@ -1,5 +1,5 @@
 -- =====================================================================
--- Julud website: database, security rules and image storage
+-- Juloodh website: database, security rules and image storage
 -- Paste this whole file into Supabase > SQL Editor > New query > Run.
 -- It is safe to run again: it only creates what is missing.
 -- =====================================================================
@@ -20,11 +20,21 @@ create table if not exists public.profiles (
   can_publish  boolean not null default false,
   created_at   timestamptz not null default now()
 );
+-- Public profile details. Each one, and the photo, has its own "show publicly"
+-- switch; only what is switched on ever reaches visitors (see the authors view).
+alter table public.profiles add column if not exists title         text not null default '';
+alter table public.profiles add column if not exists location      text not null default '';
+alter table public.profiles add column if not exists website       text not null default '' check (website = '' or website ~ '^https://');
+alter table public.profiles add column if not exists show_photo    boolean not null default true;
+alter table public.profiles add column if not exists show_bio      boolean not null default true;
+alter table public.profiles add column if not exists show_title    boolean not null default true;
+alter table public.profiles add column if not exists show_location boolean not null default false;
+alter table public.profiles add column if not exists show_website  boolean not null default true;
 
 -- Site-wide settings. Exactly one row (id = 1).
 create table if not exists public.site_settings (
   id           int primary key default 1 check (id = 1),
-  site_name    text not null default 'Julud',
+  site_name    text not null default 'Juloodh',
   tagline_en   text not null default 'Thoughts, knowledge and news',
   tagline_dv   text not null default '',
   about_en     text not null default '',
@@ -34,6 +44,7 @@ create table if not exists public.site_settings (
   social       jsonb not null default '{}'::jsonb,
   updated_at   timestamptz not null default now()
 );
+alter table public.site_settings add column if not exists logo_url text;
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
 
 -- Sections (categories). Each gets an automatic layout on the site.
@@ -116,9 +127,19 @@ create table if not exists public.post_views_daily (
   primary key (post_id, day)
 );
 
--- Public author cards: only the safe columns of profiles (no email, no role).
-create or replace view public.authors as
-  select id, display_name, bio, avatar_url from public.profiles;
+-- Public author cards: the name, plus only the details each person switched on.
+-- Email, role and hidden details never reach visitors.
+-- is_owner lets the site show the owner's photo at the top of every page.
+drop view if exists public.authors;
+create view public.authors as
+  select id, display_name,
+         case when show_bio then bio else '' end            as bio,
+         case when show_photo then avatar_url end            as avatar_url,
+         case when show_title then title else '' end         as title,
+         case when show_location then location else '' end   as location,
+         case when show_website then website else '' end     as website,
+         role = 'owner'                                      as is_owner
+    from public.profiles;
 
 -- ---------------------------------------------------------------------
 -- 2. Helper functions used by the security rules
@@ -239,8 +260,9 @@ alter table public.comments         enable row level security;
 alter table public.post_views_daily enable row level security;
 
 -- Profiles: you see yourself; the owner sees everyone. You may change only
--- your name, bio and photo. Roles change through the site's owner-only
--- function (netlify/functions/users.mjs), which uses the service key.
+-- your own details, photo and "show publicly" switches. Roles, and the owner's
+-- changes to other people's details, go through the owner-only function
+-- (netlify/functions/users.mjs), which uses the secret key.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select
   using (id = auth.uid() or public.my_role() = 'owner');
@@ -248,10 +270,11 @@ drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update
   using (id = auth.uid()) with check (id = auth.uid());
 revoke update on public.profiles from anon, authenticated;
-grant update (display_name, bio, avatar_url) on public.profiles to authenticated;
+grant update (display_name, bio, avatar_url, title, location, website,
+               show_photo, show_bio, show_title, show_location, show_website) on public.profiles to authenticated;
 grant select on public.authors to anon, authenticated;
 
--- Site settings: everyone reads; only the owner changes.
+-- Site settings (including the site logo): everyone reads; only the owner changes.
 drop policy if exists settings_read on public.site_settings;
 create policy settings_read on public.site_settings for select using (true);
 drop policy if exists settings_write on public.site_settings;

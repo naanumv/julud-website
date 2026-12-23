@@ -33,7 +33,7 @@ export default async request => {
     rest(`posts?${live}&select=slug,title,excerpt,published_at,cover_url&order=published_at.desc&limit=30`),
   ]);
   const settings = settingsRows?.[0] || {};
-  const site = settings?.site_name || 'Julud';
+  const site = settings?.site_name || 'Juloodh';
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${esc(site)}</title><link>${esc(origin)}</link><description>${esc(settings?.tagline_en || '')}</description>`
     + (posts || []).map(p => `<item><title>${esc(p.title)}</title><link>${esc(origin + '/article/' + p.slug)}</link><guid>${esc(origin + '/article/' + p.slug)}</guid><pubDate>${new Date(p.published_at).toUTCString()}</pubDate><description>${esc(p.excerpt)}</description>${p.cover_url ? `<enclosure url="${esc(p.cover_url)}" type="image/webp" length="0"/>` : ''}</item>`).join('')
     + '</channel></rss>';

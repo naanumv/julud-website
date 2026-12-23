@@ -1,8 +1,8 @@
 // Article page: progress bar, listen, save, share, contents, like,
 // related articles and comments.
-import { app, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session } from '../app.js';
+import { app, avatar, sectionById, sectionChip, setMeta, shareUrl, coverOf, isStaff, session } from '../app.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
-import { esc, icon, fmtDate, toast, modal, copyText, local, announce, $ } from '../ui.js';
+import { esc, icon, fmtDate, postedHtml, toast, modal, copyText, local, announce, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url } from '../router.js';
 import { card } from './cards.js';
@@ -34,10 +34,10 @@ export async function articleView(main, { slug }) {
         <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
         ${post.excerpt ? `<p class="dek">${esc(post.excerpt)}</p>` : ''}
         <div class="byline">
-          <span class="avatar" aria-hidden="true">${esc((post.author?.display_name || app.settings.site_name).slice(0, 1))}</span>
+          ${avatar(post.author)}
           <div>
             <p class="by">${post.author ? `<a href="${url('/author/' + post.author.id)}">${esc(post.author.display_name)}</a>` : esc(app.settings.site_name)}</p>
-            <p class="meta">${post.published_at ? `<time datetime="${esc(post.published_at)}">${esc(fmtDate(post.published_at))}</time><span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}</p>
+            <p class="meta">${post.published_at ? `${postedHtml(post.published_at)}<span class="dot" aria-hidden="true">·</span>` : ''}<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? `<span class="dot" aria-hidden="true">·</span><span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>` : ''}</p>
           </div>
         </div>
         <div class="art-tools" role="group" aria-label="${esc(t('article_tools'))}">
@@ -64,9 +64,9 @@ export async function articleView(main, { slug }) {
     </article>
     ${post.author ? `
     <aside class="author-box" aria-label="${esc(t('about_the_author'))}">
-      <span class="avatar big" aria-hidden="true">${esc(post.author.display_name.slice(0, 1))}</span>
+      ${avatar(post.author, 'big ring', post.author.avatar_url ? t('photo_of', { name: post.author.display_name }) : '')}
       <div>
-        <p class="eyebrow">${esc(t('written_by'))}</p>
+        <p class="eyebrow">${esc(post.author.title || t('written_by'))}</p>
         <h2><a href="${url('/author/' + post.author.id)}">${esc(post.author.display_name)}</a></h2>
         ${post.author.bio ? `<p>${esc(post.author.bio)}</p>` : ''}
       </div>

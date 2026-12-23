@@ -10,17 +10,22 @@ export default async (request, context) => {
   const [, kind, rawSlug] = url.pathname.split('/');
   const slug = encodeURIComponent(decodeURIComponent(rawSlug || ''));
   const [settings] = (await rest('site_settings?id=eq.1&select=site_name,tagline_en,about_en')) || [{}];
-  const site = settings?.site_name || 'Julud';
+  const site = settings?.site_name || 'Juloodh';
 
-  let meta = { title: `${site} · ${settings?.tagline_en || ''}`, description: settings?.tagline_en || '', type: 'website' };
+  const [owner] = (await rest('authors?is_owner=eq.true&select=display_name,avatar_url&limit=1')) || [];
+  let meta = {
+    title: `${site} · ${settings?.tagline_en || ''}`, description: settings?.tagline_en || '', type: 'website',
+    ...(owner?.avatar_url ? { image: owner.avatar_url, imageAlt: owner.display_name } : {}),
+  };
   let ld = { '@context': 'https://schema.org', '@type': 'WebSite', name: site, url: url.origin, description: settings?.about_en || '' };
   let text = '';
 
   if (kind === 'article' && slug) {
     const [post] = (await rest(`posts?slug=eq.${slug}&status=eq.published&published_at=lte.${nowIso()}&select=title,excerpt,body_text,cover_url,cover_alt,published_at,updated_at,lang,author_id,tags`)) || [];
     if (post) {
-      const [author] = post.author_id ? (await rest(`authors?id=eq.${post.author_id}&select=display_name`)) || [] : [];
-      meta = { title: `${post.title} · ${site}`, description: post.excerpt, type: 'article', image: post.cover_url, imageAlt: post.cover_alt, published: post.published_at, modified: post.updated_at, lang: post.lang };
+      const [author] = post.author_id ? (await rest(`authors?id=eq.${post.author_id}&select=display_name,avatar_url`)) || [] : [];
+      const image = post.cover_url ? { image: post.cover_url, imageAlt: post.cover_alt } : author?.avatar_url ? { image: author.avatar_url, imageAlt: author.display_name } : {};
+      meta = { title: `${post.title} · ${site}`, description: post.excerpt, type: 'article', ...image, published: post.published_at, modified: post.updated_at, lang: post.lang };
       ld = {
         '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.excerpt,
         datePublished: post.published_at, dateModified: post.updated_at, inLanguage: post.lang === 'dv' ? 'dv' : 'en',
@@ -31,12 +36,12 @@ export default async (request, context) => {
     }
   } else if (kind === 'section' && slug) {
     const [s] = (await rest(`sections?slug=eq.${slug}&select=name_en,description_en`)) || [];
-    if (s) meta = { title: `${s.name_en} · ${site}`, description: s.description_en, type: 'website' };
+    if (s) meta = { ...meta, title: `${s.name_en} · ${site}`, description: s.description_en };
   } else if (kind === 'page' && slug) {
     const [p] = (await rest(`pages?slug=eq.${slug}&published=eq.true&select=title,body,cover_url,cover_alt`)) || [];
     if (p) {
       const plain = String(p.body).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      meta = { title: `${p.title} · ${site}`, description: plain.slice(0, 180), type: 'website', image: p.cover_url, imageAlt: p.cover_alt };
+      meta = { ...meta, title: `${p.title} · ${site}`, description: plain.slice(0, 180), ...(p.cover_url ? { image: p.cover_url, imageAlt: p.cover_alt } : {}) };
     }
   }
 

@@ -5,12 +5,12 @@ const D = 24 * H;
 const ago = ms => new Date(Date.now() - ms).toISOString();
 
 const people = [
-  { id: 'u-owner', email: 'julud@example.com', display_name: 'Muhammad Julud', role: 'owner', can_publish: true,
-    bio: 'Writes about the environment, faith, ethics and everyday knowledge.', avatar_url: null, created_at: ago(400 * D) },
+  { id: 'u-owner', email: 'juloodh@example.com', display_name: 'Muhammad Juloodh', role: 'owner', can_publish: true,
+    bio: 'Writes about the environment, faith, ethics and everyday knowledge.', avatar_url: null, title: 'Writer and founder', location: 'Addu City', website: '', show_location: true, created_at: ago(400 * D) },
   { id: 'u-editor', email: 'aisha@example.com', display_name: 'Aisha Rasheed', role: 'editor', can_publish: true,
-    bio: 'Edits stories and keeps the news section up to date.', avatar_url: null, created_at: ago(200 * D) },
+    bio: 'Edits stories and keeps the news section up to date.', avatar_url: null, title: 'Editor', location: '', website: '', created_at: ago(200 * D) },
   { id: 'u-writer', email: 'hassan@example.com', display_name: 'Hassan Ibrahim', role: 'writer', can_publish: false,
-    bio: 'Writes practical advice and general knowledge pieces.', avatar_url: null, created_at: ago(90 * D) },
+    bio: 'Writes practical advice and general knowledge pieces.', avatar_url: null, title: 'Guest writer', location: '', website: '', created_at: ago(90 * D) },
 ];
 
 const sections = [
@@ -178,10 +178,10 @@ function words(html) { return html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(
 export function sampleData() {
   return {
     settings: {
-      id: 1, site_name: 'Julud', default_lang: 'en', contact_email: 'hello@example.com',
+      id: 1, site_name: 'Juloodh', default_lang: 'en', contact_email: 'hello@example.com',
       tagline_en: 'Thoughts, knowledge and news from the islands',
       tagline_dv: 'ރަށްތަކުން ފިކުރާއި، މަޢުލޫމާތާއި، ޚަބަރު',
-      about_en: 'A personal space where Muhammad Julud writes about the environment, faith, ethics, everyday knowledge and the news that matters.',
+      about_en: 'A personal space where Muhammad Juloodh writes about the environment, faith, ethics, everyday knowledge and the news that matters.',
       about_dv: 'މިއީ މުޙައްމަދު ޖުލޫދު، ތިމާވެށްޓާއި، ދީނާއި، އަޚްލާޤާއި، ޢާންމު މަޢުލޫމާތާއި، މުހިންމު ޚަބަރުތަކާ ބެހޭގޮތުން ލިޔުއްވާ ތަނެވެ.',
       social: { facebook: 'https://facebook.com', x: 'https://x.com', instagram: 'https://instagram.com', youtube: 'https://youtube.com', telegram: 'https://t.me' },
     },
@@ -189,7 +189,7 @@ export function sampleData() {
     sections: structuredClone(sections),
     pages: [
       { id: 'pg-about', slug: 'about', title: 'About', title_dv: 'ތައާރަފު', published: true, in_menu: true, in_footer: true, position: 0, cover_url: null, cover_alt: '', updated_at: ago(30 * D),
-        body: '<p>This website is a home for writing about the things that matter in daily life: the islands and the ocean around them, faith and reflection, how we treat each other, useful knowledge, and the news.</p><h2>Who writes here</h2><p>Most articles are written by Muhammad Julud. Guest writers are invited from time to time.</p><h2>Built for everyone</h2><p>Every page works with screen readers and keyboards, and every article can be read aloud. Text size, contrast and motion can be changed from the reading settings button at the top of every page.</p>',
+        body: '<p>This website is a home for writing about the things that matter in daily life: the islands and the ocean around them, faith and reflection, how we treat each other, useful knowledge, and the news.</p><h2>Who writes here</h2><p>Most articles are written by Muhammad Juloodh. Guest writers are invited from time to time.</p><h2>Built for everyone</h2><p>Every page works with screen readers and keyboards, and every article can be read aloud. Text size, contrast and motion can be changed from the reading settings button at the top of every page.</p>',
         body_dv: '<p>މި ވެބްސައިޓަކީ ދުވަހުން ދުވަހަށް މުހިންމު ކަންކަމާ ބެހޭގޮތުން ލިޔާ ތަނެކެވެ: ރަށްތަކާއި އެ ރަށްތައް ވަށައިގެންވާ ކަނޑު، ދީނާއި ފިކުރު، އެކަކު އަނެކަކާ މުޢާމަލާތްކުރާ ގޮތް، ބޭނުންތެރި މަޢުލޫމާތާއި ޚަބަރު.</p><h2>މިތާ ލިޔަނީ ކާކު؟</h2><p>ގިނަ ލިޔުންތައް ލިޔުއްވަނީ މުޙައްމަދު ޖުލޫދެވެ. ފަހަރުގައި އެހެން ލިޔުންތެރިން ވެސް ދައުވަތު ދެވޭނެއެވެ.</p><h2>އެންމެންނަށް ބޭނުންކުރެވޭ ގޮތަށް</h2><p>ހުރިހާ ސަފްޙާއެއް ސްކްރީން ރީޑަރާއި ކީބޯޑުން ބޭނުންކުރެވޭނެއެވެ. ކޮންމެ ލިޔުމެއް އަޑުން ކިޔައިދެވޭނެއެވެ. އަކުރުގެ ބޮޑުމިނާއި، ކޮންޓްރާސްޓާއި، ހަރަކާތްތައް ކޮންމެ ސަފްޙާއެއްގެ މަތީގައިވާ ކިޔުމުގެ ސެޓިންގްސް ފިތުން ބަދަލުކުރެވޭނެއެވެ.</p>' },
       { id: 'pg-contact', slug: 'contact', title: 'Contact', title_dv: 'ގުޅުއްވުމަށް', published: true, in_menu: false, in_footer: true, position: 1, cover_url: null, cover_alt: '', updated_at: ago(30 * D),
         body: '<p>Have a story idea, a correction or a question? Write to hello@example.com. Every message is read.</p>',

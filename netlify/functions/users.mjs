@@ -3,19 +3,29 @@
 // service key, which never reaches the browser. Every request is checked:
 // only a signed-in owner may use it.
 
+import { keyHeaders } from '../shared/db.js';
+
 const URL_ = () => process.env.SUPABASE_URL;
 const SERVICE = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ROLES = ['editor', 'writer'];
+
+// Profile details the owner may fill in for someone. Strings are trimmed and
+// cut to size; the website must be an https address.
+function profileFields(b) {
+  const out = {};
+  for (const [k, max] of [['display_name', 80], ['bio', 300], ['title', 80], ['location', 80]]) if (typeof b[k] === 'string') out[k] = b[k].trim().slice(0, max);
+  if (typeof b.website === 'string') out.website = /^https:\/\/\S+$/.test(b.website.trim()) ? b.website.trim().slice(0, 200) : '';
+  if (b.avatar_url === null || (typeof b.avatar_url === 'string' && /^https:\/\//.test(b.avatar_url))) out.avatar_url = b.avatar_url;
+  for (const k of ['show_photo', 'show_bio', 'show_title', 'show_location', 'show_website']) if (typeof b[k] === 'boolean') out[k] = b[k];
+  return out;
+}
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 async function api(path, { method = 'GET', body, prefer } = {}) {
   const res = await fetch(`${URL_()}${path}`, {
     method,
-    headers: {
-      apikey: SERVICE(), Authorization: `Bearer ${SERVICE()}`, 'Content-Type': 'application/json',
-      ...(prefer ? { Prefer: prefer } : {}),
-    },
+    headers: { ...keyHeaders(SERVICE()), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => null);
@@ -55,7 +65,7 @@ export default async req => {
     if (!created.ok) return json({ error: /already|exists|registered/i.test(JSON.stringify(created.data)) ? 'email_taken' : 'create_failed' }, 400);
     await api(`/rest/v1/profiles?id=eq.${created.data.id}`, {
       method: 'PATCH', prefer: 'return=minimal',
-      body: { role, can_publish: role === 'writer' ? !!body.can_publish : true, display_name: String(body.display_name || '').slice(0, 80) || email.split('@')[0] },
+      body: { ...profileFields(body), role, can_publish: role === 'writer' ? !!body.can_publish : true, display_name: String(body.display_name || '').trim().slice(0, 80) || email.split('@')[0] },
     });
     return json({ ok: true, id: created.data.id });
   }
@@ -64,7 +74,7 @@ export default async req => {
     const role = ROLES.includes(body.role) ? body.role : 'writer';
     const r = await api(`/rest/v1/profiles?id=eq.${id}&role=neq.owner`, {
       method: 'PATCH', prefer: 'return=minimal',
-      body: { role, can_publish: role === 'writer' ? !!body.can_publish : true, display_name: String(body.display_name || '').slice(0, 80) },
+      body: { ...profileFields(body), role, can_publish: role === 'writer' ? !!body.can_publish : true },
     });
     return r.ok ? json({ ok: true }) : json({ error: 'update_failed' }, 400);
   }

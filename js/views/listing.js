@@ -1,7 +1,7 @@
 // Lists of articles: a section, an author, search results and saved articles.
 // Every section gets the same polished automatic layout, including ones the
 // owner adds later.
-import { app, sectionBySlug, sectionName, setMeta, pick } from '../app.js';
+import { app, avatar, sectionBySlug, sectionName, setMeta, pick } from '../app.js';
 import { autoLayout, grid, emptyState } from './cards.js';
 import { esc, icon, debounce, announce, $ } from '../ui.js';
 import { t } from '../i18n.js';
@@ -12,14 +12,16 @@ import { notFoundView } from './misc.js';
 
 const PAGE = 12;
 
-function banner({ title, text, color, art, label }) {
+function banner({ title, text, color, art, label, photo = '', extra = '' }) {
   return `
   <header class="list-head" style="--c:${esc(color)}">
     <img class="list-art" src="${esc(art)}" alt="">
     <div class="list-head-in">
+      ${photo}
       ${label ? `<p class="eyebrow">${esc(label)}</p>` : ''}
       <h1 tabindex="-1">${esc(title)}</h1>
-      ${text ? `<p>${esc(text)}</p>` : ''}
+      ${text ? `<p dir="auto">${esc(text)}</p>` : ''}
+      ${extra}
     </div>
   </header>`;
 }
@@ -61,11 +63,13 @@ export async function sectionView(main, { slug }) {
 }
 
 export async function authorView(main, { id }) {
-  const { items } = await app.store.listPosts({ author_id: id, limit: 1 });
+  const { items, total } = await app.store.listPosts({ author_id: id, limit: 1 });
   const author = items[0]?.author;
   if (!author) return notFoundView(main);
   setMeta(author.display_name, author.bio);
-  main.innerHTML = banner({ title: author.display_name, text: author.bio, color: '#0b4a5e', art: coverArt(author.id, '#0b4a5e'), label: t('writer') })
+  const photo = avatar(author, 'hero-photo', author.avatar_url ? t('photo_of', { name: author.display_name }) : '');
+  main.innerHTML = banner({ title: author.display_name, text: author.bio, color: '#0b4a5e', art: coverArt(author.id, '#0b4a5e'), label: [author.title || t('writer'), t('n_articles', { n: total })].join(' · '), photo,
+    extra: author.location || author.website ? `<p class="profile-facts">${author.location ? `<span dir="auto">${esc(author.location)}</span>` : ''}${author.website ? `<a href="${esc(author.website)}" target="_blank" rel="noopener noreferrer" dir="ltr">${icon('link')}<span>${esc(author.website.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span></a>` : ''}</p>` : '' })
     + '<div class="band" data-list></div>';
   await pagedList(main, { author_id: id }, t('section_empty'), '');
 }

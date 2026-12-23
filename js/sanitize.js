@@ -11,13 +11,45 @@ const RENAME = { H1: 'H2', H5: 'H4', H6: 'H4', DIV: 'P', SECTION: 'P', ARTICLE: 
 const ATTRS = { A: ['href', 'title'], IMG: ['src', 'alt', 'width', 'height'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan', 'scope'] };
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/)/i;
 const SAFE_SRC = /^(https:|blob:|data:image\/(png|jpe?g|webp|gif);base64,)/i;
+const BLOCKS = 'p,div,section,article,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,figure,table,pre,hr';
+const BLOCK_TAGS = new Set(['P', 'H2', 'H3', 'H4', 'UL', 'OL', 'BLOCKQUOTE', 'FIGURE', 'TABLE', 'PRE', 'HR']);
 
 export function sanitizeHtml(dirty) {
   const doc = new DOMParser().parseFromString(`<body>${dirty || ''}</body>`, 'text/html');
   clean(doc.body, doc);
+  paragraphs(doc.body, doc);
   // Remove empty paragraphs left behind by pasted layouts.
-  doc.body.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && !p.querySelector('img,br')) p.remove(); });
+  doc.body.querySelectorAll('p').forEach(p => { if (!p.textContent.trim() && !p.querySelector('img')) p.remove(); });
   return doc.body.innerHTML.trim();
+}
+
+// Screen readers move paragraph by paragraph, so every paragraph must be its
+// own <p>: loose text is wrapped, and blank lines inside a block (<br><br>)
+// start a new paragraph.
+function paragraphs(body, doc) {
+  let run = [];
+  const flush = before => {
+    if (run.some(n => n.nodeType === Node.ELEMENT_NODE || n.textContent.trim())) {
+      const p = doc.createElement('p');
+      before ? before.before(p) : body.append(p);
+      p.append(...run);
+    } else run.forEach(n => n.remove());
+    run = [];
+  };
+  [...body.childNodes].forEach(n => {
+    if (n.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has(n.tagName)) flush(n); else run.push(n);
+  });
+  flush(null);
+  body.querySelectorAll('p').forEach(p => {
+    if (!/<br>\s*(<br>\s*)+/.test(p.innerHTML)) return;
+    p.innerHTML.split(/<br>\s*(?:<br>\s*)+/).forEach(part => {
+      const q = doc.createElement('p');
+      q.innerHTML = part;
+      for (const attr of p.attributes) q.setAttribute(attr.name, attr.value);
+      p.before(q);
+    });
+    p.remove();
+  });
 }
 
 function clean(node, doc) {
@@ -26,6 +58,19 @@ function clean(node, doc) {
     if (child.nodeType !== Node.ELEMENT_NODE) return;
     let el = child;
     if (DROP.has(el.tagName)) { el.remove(); return; }
+    // A wrapper that holds whole paragraphs (as Google Docs and Word paste do)
+    // is removed, so its paragraphs stay separate paragraphs.
+    if (!/^H[1-6]$/.test(el.tagName) && !['UL', 'OL', 'LI', 'BLOCKQUOTE', 'FIGURE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH'].includes(el.tagName) && el.querySelector(BLOCKS)) {
+      clean(el, doc);
+      el.replaceWith(...el.childNodes);
+      return;
+    }
+    // Google Docs marks bold and italic with styles; keep them as real emphasis.
+    if (el.tagName === 'SPAN') {
+      const style = el.getAttribute('style') || '';
+      const tag = /font-weight:\s*(bold|[6-9]00)/i.test(style) ? 'STRONG' : /font-style:\s*italic/i.test(style) ? 'EM' : '';
+      if (tag) { const r = doc.createElement(tag); r.append(...el.childNodes); el.replaceWith(r); el = r; }
+    }
     if (RENAME[el.tagName]) {
       const renamed = doc.createElement(RENAME[el.tagName]);
       renamed.append(...el.childNodes);
@@ -114,15 +159,17 @@ export function markdownToHtml(md) {
     } else if ((m = line.match(/^\s*>\s?(.*)$/))) {
       flushPara(); flushList(); out.push(`<blockquote><p>${inline(m[1])}</p></blockquote>`);
     } else {
-      flushList(); para.push(line.trim());
+      // Each line is its own paragraph, so screen readers can move line by line.
+      flushList(); para.push(line.trim()); flushPara();
     }
   }
   flushPara(); flushList();
   return out.join('').replace(/<\/blockquote><blockquote>/g, '');
 }
 
-// Plain text without Markdown: paragraphs at blank lines, line breaks kept.
+// Plain text without Markdown (notes, WhatsApp, emails): every line becomes
+// its own paragraph.
 export function textToHtml(text) {
-  return String(text).replace(/\r\n?/g, '\n').split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
-    .map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  return String(text).replace(/\r\n?/g, '\n').split(/\n+/).map(p => p.trim()).filter(Boolean)
+    .map(p => `<p>${esc(p)}</p>`).join('');
 }

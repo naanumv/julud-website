@@ -1,4 +1,4 @@
-# Netlify settings for the Julud website. No build step: the files are served as they are.
+# Netlify settings for the Juloodh website. No build step: the files are served as they are.
 [build]
   publish = "."
 

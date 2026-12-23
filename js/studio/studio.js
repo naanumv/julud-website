@@ -1,12 +1,13 @@
 // Studio: the private area for writing and managing the site.
 // Overview, articles, comments and "my profile" live here; the writer and
 // the owner's tools are in write.js and admin.js.
-import { app, session, profile, role, isStaff, isOwner, canPublish, sectionById, sectionName, setMeta } from '../app.js';
+import { app, avatar, reloadStructure, session, profile, role, isStaff, isOwner, canPublish, sectionById, sectionName, setMeta } from '../app.js';
 import { esc, icon, fmtDate, relTime, toast, confirmDialog, $, $$ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { writeView } from './write.js';
 import { peopleView, structureView, siteView, pageEditView } from './admin.js';
+import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
 
 const TABS = [
   ['', 'home', 'studio_overview', () => true],
@@ -36,7 +37,7 @@ function shell(active, content) {
   return `
   <div class="studio">
     <nav class="studio-nav" aria-label="${esc(t('studio'))}">
-      <p class="studio-who"><span class="avatar" aria-hidden="true">${esc((profile()?.display_name || '?').slice(0, 1))}</span>
+      <p class="studio-who">${avatar(profile())}
         <span><strong>${esc(profile()?.display_name || '')}</strong><small>${esc(t('role_' + role()))}</small></span></p>
       <ul>${TABS.filter(x => x[3]()).map(([id, ic, key]) => `<li><a href="${url('/studio' + (id ? '/' + id : ''))}" ${id === active ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(key))}</span></a></li>`).join('')}</ul>
     </nav>
@@ -243,11 +244,14 @@ async function profileView(box) {
   const me = profile();
   box.innerHTML = `
   <header class="studio-head"><h1 tabindex="-1">${esc(t('my_profile'))}</h1><p class="hint">${esc(session().user.email)} · ${esc(t('role_' + me.role))}</p></header>
-  <form class="panel stack-form" data-form="profile">
+  <form class="panel stack-form" data-form="profile" novalidate>
     <h2>${esc(t('about_you'))}</h2>
-    <label class="field"><span>${esc(t('display_name'))}</span><input id="pf-name" name="display_name" value="${esc(me.display_name)}" required maxlength="80" dir="auto"></label>
-    <label class="field"><span>${esc(t('short_bio'))}</span><textarea id="pf-bio" name="bio" rows="3" maxlength="300" dir="auto">${esc(me.bio || '')}</textarea><small>${esc(t('short_bio_hint'))}</small></label>
-    <button class="btn primary">${icon('check')}<span>${esc(t('save'))}</span></button>
+    <p class="hint">${esc(t(me.role === 'owner' ? 'photo_hint_owner' : 'photo_hint'))}</p>
+    ${profileFieldsHtml(me, 'me')}
+    <div class="row-btns">
+      <button class="btn primary">${icon('check')}<span>${esc(t('save'))}</span></button>
+      <a class="btn ghost" href="${url('/author/' + me.id)}">${icon('eye')}<span>${esc(t('view_public_profile'))}</span></a>
+    </div>
   </form>
   ${app.store.mode === 'live' ? `
   <form class="panel stack-form" data-form="password">
@@ -260,13 +264,18 @@ async function profileView(box) {
     <p class="hint">${esc(t('sign_out_hint'))}</p>
     <button type="button" class="btn danger" data-act="signout">${icon('logout')}<span>${esc(t('sign_out'))}</span></button>
   </div>`;
+  const profileForm = box.querySelector('[data-form="profile"]');
+  const photo = wireProfileFields(profileForm, blob => app.store.uploadImage(blob));
   box.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
     try {
       if (f.dataset.form === 'profile') {
-        if (!f.elements.display_name.value.trim()) { toast(t('name_needed'), 'error'); f.elements.display_name.focus(); return; }
-        await app.store.updateMyProfile({ display_name: f.elements.display_name.value.trim(), bio: f.elements.bio.value.trim() });
+        const fields = readProfileFields(f, photo);
+        if (!fields) return;
+        await app.store.updateMyProfile(fields);
+        await reloadStructure();
+        app.refreshChrome();
         toast(t('saved_changes'));
       } else {
         if (f.elements.password.value.length < 8) { toast(t('password_rule'), 'error'); f.elements.password.focus(); return; }
@@ -282,4 +291,3 @@ async function profileView(box) {
     go('/');
   });
 }
-

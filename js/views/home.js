@@ -1,6 +1,6 @@
 // Home page: the main story, the latest headlines, every section in its own
 // automatic layout, most-read, and "continue reading".
-import { app, sectionName, pageTitle, setMeta, pick, sectionById, coverOf } from '../app.js';
+import { app, avatar, session, sectionName, pageTitle, setMeta, pick, sectionById, coverOf } from '../app.js';
 import { card, autoLayout, meta, emptyState } from './cards.js';
 import { esc, icon } from '../ui.js';
 import { t } from '../i18n.js';
@@ -15,7 +15,7 @@ export async function homeView(main) {
   ]);
   if (!items.length) {
     main.innerHTML = `<h1 class="sr-only" tabindex="-1">${esc(app.settings.site_name)}</h1>`
-      + emptyState(t('no_articles_yet'), t('no_articles_yet_text'), `<a class="btn primary" href="${url('/studio/write')}">${icon('edit')}<span>${esc(t('write_first'))}</span></a>`);
+      + emptyState(t('no_articles_yet'), t('no_articles_yet_text'), session() ? `<a class="btn primary" href="${url('/studio/write')}">${icon('edit')}<span>${esc(t('write_first'))}</span></a>` : '');
     return;
   }
   const lead = items.find(p => p.is_featured) || items[0];
@@ -78,8 +78,9 @@ export async function homeView(main) {
       </ol>
     </div>
     <div class="about-card">
+      ${app.owner ? `<div class="about-owner">${avatar(app.owner, 'hero-photo', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<p><strong>${esc(app.owner.display_name)}</strong>${app.owner.bio ? `<span>${esc(app.owner.bio)}</span>` : ''}</p></div>` : ''}
       <h2>${esc(t('about_this_site'))}</h2>
-      <p>${esc(pick(app.settings, 'about'))}</p>
+      ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
       <div class="about-links">
         ${app.pages.filter(p => p.in_menu || p.in_footer).slice(0, 3).map(p => `<a class="btn ghost" href="${url('/page/' + p.slug)}">${esc(pageTitle(p))}</a>`).join('')}
         <a class="btn ghost" href="${url('/saved')}">${icon('bookmark')}<span>${esc(t('saved_articles'))}</span></a>

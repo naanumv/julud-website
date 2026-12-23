@@ -1,6 +1,8 @@
-# Julud website
+# Juloodh website
 
 A personal article and news website in English and Dhivehi. Visitors read without signing in. The owner and the writers he adds sign in to the **Studio** to write, schedule and publish.
+
+The sign-in page is not linked anywhere on the public site and is hidden from search engines. Writers open it by its direct address: the site's address followed by `/login`.
 
 It is built to be inclusive: every page works fully with screen readers and keyboards, and sighted visitors get a magazine look with colour, artwork and gentle animation.
 
@@ -38,7 +40,7 @@ It is built to be inclusive: every page works fully with screen readers and keyb
 
 ## Try it first (preview mode)
 
-With `js/config.js` left empty, the site runs on sample articles in the browser. Open it with any static file server, for example `npx serve .`, then sign in from the Sign in page with the Owner, Editor or Writer button.
+With the two values in `js/config.js` empty, the site runs on sample articles in the browser. Open it with any static file server, for example `npx serve .`, then use "Try the Studio" in the preview bar and choose Owner, Editor or Writer.
 
 ## Putting it online (free)
 
@@ -49,22 +51,22 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
 2. Open **SQL Editor > New query**, paste all of `supabase/schema.sql`, and press **Run**.
 3. Open **Authentication > Sign In / Providers** and turn **off** "Allow new users to sign up". Only the owner adds people.
 4. Open **Authentication > Users > Add user > Create new user**. Enter the owner's email and a password, and tick "Auto Confirm User". The first account becomes the **owner** automatically.
-5. Open **Project Settings > API** and copy the **Project URL**, the **anon public** key and the **service_role** key (the last one is secret).
+5. Open **Project Settings > API Keys** and copy the **Project URL**, the **publishable** key (`sb_publishable_...`) and the **secret** key (`sb_secret_...`, keep it private). Older projects call these the anon key and the service_role key; both kinds work.
 
 ### 2. The code
-1. In `js/config.js`, paste the Project URL and the anon public key.
+1. In `js/config.js`, paste the Project URL and the publishable key.
 2. Put the whole folder in a new GitHub repository (for example `julud-website`).
 
 ### 3. Netlify
 1. **Add new site > Import an existing project**, and pick the GitHub repository. Leave the build command empty; the publish folder is `.` (already set in `netlify.toml`).
 2. In **Site configuration > Environment variables**, add:
    - `SUPABASE_URL`: the Project URL
-   - `SUPABASE_ANON_KEY`: the anon public key
-   - `SUPABASE_SERVICE_ROLE_KEY`: the service_role key (secret; used only by the owner's People tool on the server)
-3. Deploy. In **Domain management** you can rename the address, for example `julud.netlify.app`.
+   - `SUPABASE_ANON_KEY`: the publishable key
+   - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only by the owner's People tool on the server)
+3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.
 4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
 
-Then open `/login` on the site and sign in as the owner.
+Then open the site's address followed by `/login` and sign in as the owner.
 
 ## How it is built
 

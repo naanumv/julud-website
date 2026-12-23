@@ -1,7 +1,7 @@
 // Live data: Supabase (sign-in, database, image storage).
 // Every read and write here is also checked by the security rules in
 // supabase/schema.sql, so the site cannot do more than a person's role allows.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
 // persistSession + autoRefreshToken keep people signed in on this device
@@ -69,6 +69,9 @@ export const store = {
     listeners.forEach(fn => fn(session));
     return row;
   },
+
+  // The owner's public card (name, bio, photo), shown across the site.
+  async getOwner() { return must(await sb.from('authors').select('*').eq('is_owner', true).limit(1).maybeSingle()); },
 
   // ----- Site settings -----
   async getSettings() { return must(await sb.from('site_settings').select('*').eq('id', 1).single()); },

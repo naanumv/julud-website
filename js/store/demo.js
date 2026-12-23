@@ -4,7 +4,7 @@
 import { sampleData } from './demo-data.js';
 import { local } from '../ui.js';
 
-const KEY = 'demo-db-v1';
+const KEY = 'demo-db-v2';
 let db = local.get(KEY) || sampleData();
 let session = null;
 const listeners = new Set();
@@ -17,9 +17,18 @@ const me = () => session && db.people.find(u => u.id === session.user.id);
 const role = () => me()?.role;
 const staff = () => ['owner', 'editor'].includes(role());
 const canPublish = () => staff() || !!me()?.can_publish;
+// Same rule as the authors view in schema.sql: only switched-on details are public.
+const publicCard = a => ({
+  id: a.id, display_name: a.display_name,
+  bio: a.show_bio !== false ? a.bio : '', avatar_url: a.show_photo !== false ? a.avatar_url : null,
+  title: a.show_title !== false ? a.title || '' : '', location: a.show_location ? a.location || '' : '',
+  website: a.show_website !== false ? a.website || '' : '', is_owner: a.role === 'owner',
+});
+const PROFILE_KEYS = ['display_name', 'bio', 'avatar_url', 'title', 'location', 'website', 'show_photo', 'show_bio', 'show_title', 'show_location', 'show_website'];
+const profileFields = p => Object.fromEntries(PROFILE_KEYS.filter(k => k in p).map(k => [k, p[k]]));
 const authorOf = p => {
   const a = db.people.find(u => u.id === p.author_id);
-  return a ? { id: a.id, display_name: a.display_name, bio: a.bio, avatar_url: a.avatar_url } : null;
+  return a ? publicCard(a) : null;
 };
 const visible = p => isLive(p) || (session && (p.author_id === session.user.id || staff()));
 const fail = code => { throw new Error(code); };
@@ -54,10 +63,14 @@ export const store = {
   async signOut() { setSession(null); },
   async changePassword() {},
   async updateMyProfile(fields) {
-    Object.assign(me(), fields); save(); setSession(me());
+    Object.assign(me(), profileFields(fields)); save(); setSession(me());
     return copy(me());
   },
 
+  async getOwner() {
+    const o = db.people.find(u => u.role === 'owner');
+    return o ? publicCard(o) : null;
+  },
   async getSettings() { return copy(db.settings); },
   async saveSettings(fields) {
     if (role() !== 'owner') fail('not_allowed');
@@ -209,10 +222,10 @@ export const store = {
     if (role() !== 'owner') fail('not_allowed');
     if (action === 'create') {
       if (db.people.some(u => u.email.toLowerCase() === p.email.toLowerCase())) fail('email_taken');
-      db.people.push({ id: 'u-' + uid(), email: p.email, display_name: p.display_name, role: p.role, can_publish: !!p.can_publish, bio: '', avatar_url: null, created_at: new Date().toISOString() });
+      db.people.push({ avatar_url: null, bio: '', ...profileFields(p), id: 'u-' + uid(), email: p.email, role: p.role, can_publish: !!p.can_publish, created_at: new Date().toISOString() });
     } else if (action === 'update') {
       if (p.id === session.user.id) fail('not_self');
-      Object.assign(db.people.find(u => u.id === p.id), { role: p.role, can_publish: !!p.can_publish, display_name: p.display_name });
+      Object.assign(db.people.find(u => u.id === p.id), profileFields(p), { role: p.role, can_publish: !!p.can_publish });
     } else if (action === 'remove') {
       if (p.id === session.user.id) fail('not_self');
       db.people = db.people.filter(u => u.id !== p.id);

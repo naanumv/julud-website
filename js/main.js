@@ -1,7 +1,7 @@
 // Starts the site: picks the data store, draws the header, news ticker and
 // footer, wires the routes, search, shortcuts and language switch.
 import { SUPABASE_URL } from './config.js';
-import { app, reloadStructure, session, profile, sectionName, pageTitle, pick, siteName, isStaff } from './app.js';
+import { app, reloadStructure, session, profile, avatar, sectionName, pageTitle, pick, siteName, isStaff } from './app.js';
 import { t, lang, setLang } from './i18n.js';
 import { route, setRouting, current, url, go, interceptLinks } from './router.js';
 import { esc, icon, $, $$, announce, modal, debounce, fmtDate, local, toast } from './ui.js';
@@ -43,6 +43,9 @@ async function render(r) {
   }
   main.removeAttribute('aria-busy');
   markCurrentNav(r.path);
+  // The sign-in page and the Studio are private: keep them out of search engines.
+  $('meta[name="robots"]')?.remove();
+  if (/^\/(login|studio)/.test(r.path)) document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="noindex, nofollow">');
   if (!firstRender) {
     scrollTo({ top: 0 });
     const h1 = main.querySelector('h1');
@@ -53,7 +56,10 @@ async function render(r) {
 }
 
 // ---------- Header, ticker, footer ----------
-const logo = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="19" r="9" fill="var(--sun)"/><path d="M3 30c5-4 9-4 14 0s9 4 14 0 9-4 14 0v15H3z" fill="currentColor" opacity=".9"/><path d="M3 37c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--sun)" stroke-width="2.5"/></svg>`;
+const builtInLogo = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="19" r="9" fill="var(--sun)"/><path d="M3 30c5-4 9-4 14 0s9 4 14 0 9-4 14 0v15H3z" fill="currentColor" opacity=".9"/><path d="M3 37c5-4 9-4 14 0s9 4 14 0 9-4 14 0" fill="none" stroke="var(--sun)" stroke-width="2.5"/></svg>`;
+
+// The owner's own logo when one is uploaded, otherwise the built-in sun and waves.
+const logo = () => (app.settings.logo_url ? `<img class="logo" src="${esc(app.settings.logo_url)}" alt="">` : builtInLogo);
 
 function renderHeader() {
   const s = session();
@@ -63,9 +69,10 @@ function renderHeader() {
   $('#site-header').innerHTML = `
   <div class="brand-band">
     <div class="brand-in">
-      <a class="brand" href="${url('/')}" aria-label="${esc(siteName())}, ${esc(t('home'))}">${logo}<span class="brand-name">${esc(siteName())}</span></a>
-      <p class="tagline">${esc(pick(app.settings, 'tagline'))}</p>
-      <p class="today"><time datetime="${new Date().toISOString().slice(0, 10)}">${esc(fmtDate(new Date()))}</time></p>
+      <a class="brand" href="${url('/')}" aria-label="${esc(siteName())}, ${esc(t('home'))}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
+      ${pick(app.settings, 'tagline') ? `<p class="tagline">${esc(pick(app.settings, 'tagline'))}</p>` : ''}
+      <p class="today"><time datetime="${new Date().toISOString().slice(0, 10)}">${esc(fmtDate(new Date(), false, true))}</time></p>
+      ${app.owner ? `<p class="owner-badge">${avatar(app.owner, 'ring', app.owner.avatar_url ? t('photo_of', { name: app.owner.display_name }) : '')}<span>${esc(app.owner.display_name)}</span></p>` : ''}
     </div>
     <svg class="waves" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
       <path class="w1" d="M0 40c120-30 240-30 360 0s240 30 360 0 240-30 360 0 240 30 360 0v40H0z"/>
@@ -85,8 +92,7 @@ function renderHeader() {
       <button type="button" class="tool" data-tool="search" aria-label="${esc(t('search'))}" aria-keyshortcuts="/">${icon('search')}</button>
       <button type="button" class="tool lang-btn" data-tool="lang" lang="${other}" aria-keyshortcuts="L">${icon('globe')}<span>${other === 'dv' ? 'ދިވެހި' : 'English'}</span></button>
       <button type="button" class="tool" data-tool="reading" aria-label="${esc(t('reading_settings'))}" aria-keyshortcuts="R">${icon('type')}</button>
-      ${s ? `<a class="tool account" href="${url('/studio')}" data-path="/studio"><span class="avatar sm" aria-hidden="true">${esc((profile()?.display_name || '?').slice(0, 1))}</span><span>${esc(t('studio'))}</span></a>`
-        : `<a class="tool account" href="${url('/login')}" data-path="/login">${icon('user')}<span>${esc(t('sign_in'))}</span></a>`}
+      ${s ? `<a class="tool account" href="${url('/studio')}" data-path="/studio">${avatar(profile(), 'sm')}<span>${esc(t('studio'))}</span></a>` : ''}
     </div>
   </div>`;
 }
@@ -121,8 +127,8 @@ function renderFooter() {
   <svg class="foot-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30c180-36 360-36 540 0s360 36 540 0 270-30 360-14V60H0z"/></svg>
   <div class="foot-in">
     <div class="foot-brand">
-      <a class="brand" href="${url('/')}">${logo}<span class="brand-name">${esc(siteName())}</span></a>
-      <p>${esc(pick(app.settings, 'about'))}</p>
+      <a class="brand" href="${url('/')}">${logo()}<span class="brand-name">${esc(siteName())}</span></a>
+      ${pick(app.settings, 'about') ? `<p>${esc(pick(app.settings, 'about'))}</p>` : ''}
       ${socials.length ? `<ul class="socials" aria-label="${esc(t('follow'))}">${socials.map(([k, label]) => `<li><a href="${esc(soc[k])}" target="_blank" rel="noopener noreferrer" aria-label="${label}">${icon(k === 'x' ? 'xsocial' : k)}</a></li>`).join('')}</ul>` : ''}
     </div>
     <nav aria-labelledby="f-sec"><h2 id="f-sec">${esc(t('sections'))}</h2><ul>
@@ -158,7 +164,7 @@ function renderChrome() {
     const bar = document.createElement('div');
     bar.id = 'demo-bar';
     bar.className = 'demo-bar';
-    bar.innerHTML = `<p>${icon('eye')}<span>${esc(t('preview_banner'))}</span></p><button type="button" class="linkish" data-tool="reset">${esc(t('reset_preview'))}</button>`;
+    bar.innerHTML = `<p>${icon('eye')}<span>${esc(t('preview_banner'))}</span></p><a class="linkish" href="${url('/login')}">${esc(t('try_studio'))}</a><button type="button" class="linkish" data-tool="reset">${esc(t('reset_preview'))}</button>`;
     document.body.prepend(bar);
   }
 }

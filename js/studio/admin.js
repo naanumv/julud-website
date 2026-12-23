@@ -1,10 +1,11 @@
 // Owner tools: people and permissions, sections and pages, site settings.
-import { app, session, setMeta, reloadStructure, sectionName, pageTitle } from '../app.js';
-import { esc, icon, toast, modal, confirmDialog, slugify, fmtDate, copyText, announce, $ } from '../ui.js';
+import { app, avatar, session, setMeta, reloadStructure, sectionName, pageTitle } from '../app.js';
+import { esc, icon, toast, modal, confirmDialog, slugify, fmtDate, copyText, announce, squarePhoto, $ } from '../ui.js';
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
 import { createEditor, attachThaana } from './editor.js';
+import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
 
 const COLORS = ['#d8342c', '#2c8a57', '#3b46a8', '#8b3a78', '#1a6fa8', '#c46a12', '#0e7c7b', '#b8326f', '#5b4bc4', '#7a6a12', '#2f5d8a', '#a14a2a'];
 
@@ -28,14 +29,14 @@ export async function peopleView(box) {
     </dl>
     <ul class="people">${people.map(p => `
       <li class="person">
-        <span class="avatar big" aria-hidden="true">${esc((p.display_name || '?').slice(0, 1))}</span>
+        ${avatar(p, 'big')}
         <div class="person-info">
           <h2>${esc(p.display_name)}${p.id === session().user.id ? ` <small>(${esc(t('you'))})</small>` : ''}</h2>
-          <p class="meta"><span dir="ltr">${esc(p.email)}</span></p>
+          <p class="meta">${p.title ? `<span dir="auto">${esc(p.title)}</span><span class="dot" aria-hidden="true">·</span>` : ''}<span dir="ltr">${esc(p.email)}</span></p>
           <p><span class="status role-${esc(p.role)}">${esc(t('role_' + p.role))}</span>
             ${p.role === 'writer' ? `<span class="hint">${esc(t(p.can_publish ? 'can_publish_yes' : 'can_publish_no'))}</span>` : ''}</p>
         </div>
-        ${p.id === session().user.id || p.role === 'owner' ? '' : `
+        ${p.id === session().user.id ? `<a class="btn small" href="${url('/studio/profile')}">${icon('edit')}<span>${esc(t('edit_my_profile'))}</span></a>` : p.role === 'owner' ? '' : `
         <div class="row-btns">
           <button type="button" class="btn small" data-act="edit" data-id="${esc(p.id)}">${icon('edit')}<span>${esc(t('change'))}</span></button>
           ${app.store.mode === 'live' ? `<button type="button" class="btn small ghost" data-act="password" data-id="${esc(p.id)}">${icon('keyboard')}<span>${esc(t('new_password'))}</span></button>` : ''}
@@ -61,27 +62,30 @@ export async function peopleView(box) {
     try {
       if (b.dataset.act === 'add') {
         const pw = newPassword();
+        let photo;
         const data = await modal({
-          title: t('add_person'),
+          title: t('add_person'), wide: true,
           body: `
-            <label class="field"><span>${esc(t('display_name'))}</span><input id="np-name" required dir="auto"></label>
             <label class="field"><span>${esc(t('email'))}</span><input id="np-email" type="email" required dir="ltr"></label>
             ${app.store.mode === 'live' ? `<label class="field"><span>${esc(t('first_password'))}</span><input id="np-pass" value="${pw}" required minlength="8" dir="ltr"><small>${esc(t('first_password_hint'))}</small></label>` : ''}
-            ${roleFields()}`,
+            ${roleFields()}
+            <h3>${esc(t('public_profile'))}</h3>
+            <p class="hint">${esc(t('public_profile_hint'))}</p>
+            ${profileFieldsHtml({}, 'np')}`,
           actions: [{ label: t('cancel'), value: null }, {
             label: t('add_person'), kind: 'primary',
             validate: d => {
-              const ok = d.querySelector('#np-name').value.trim() && /\S+@\S+\.\S+/.test(d.querySelector('#np-email').value) && (!d.querySelector('#np-pass') || d.querySelector('#np-pass').value.length >= 8);
-              if (!ok) toast(t('fill_person'), 'error');
-              return ok;
+              const ok = /\S+@\S+\.\S+/.test(d.querySelector('#np-email').value) && (!d.querySelector('#np-pass') || d.querySelector('#np-pass').value.length >= 8);
+              if (!ok) { toast(t('fill_person'), 'error'); return false; }
+              d.profile = readProfileFields(d, photo);
+              return !!d.profile;
             },
             value: d => ({
-              display_name: d.querySelector('#np-name').value.trim(), email: d.querySelector('#np-email').value.trim(),
-              password: d.querySelector('#np-pass')?.value, role: d.querySelector('[name=role]:checked').value,
-              can_publish: d.querySelector('[name=can_publish]').checked,
+              ...d.profile, email: d.querySelector('#np-email').value.trim(), password: d.querySelector('#np-pass')?.value,
+              role: d.querySelector('[name=role]:checked').value, can_publish: d.querySelector('[name=can_publish]').checked,
             }),
           }],
-          onOpen: d => attachThaana(d.querySelector('#np-name')),
+          onOpen: d => { photo = wireProfileFields(d, blob => app.store.uploadImage(blob)); },
         });
         if (!data) return;
         await app.store.people('create', data);
@@ -97,13 +101,16 @@ export async function peopleView(box) {
         } else toast(t('person_added'));
       }
       if (b.dataset.act === 'edit') {
+        let photo;
         const data = await modal({
-          title: t('change_person', { name: person.display_name }),
-          body: `<label class="field"><span>${esc(t('display_name'))}</span><input id="ep-name" value="${esc(person.display_name)}" dir="auto"></label>${roleFields(person)}`,
+          title: t('change_person', { name: person.display_name }), wide: true,
+          body: `${roleFields(person)}<h3>${esc(t('public_profile'))}</h3>${profileFieldsHtml(person, 'ep')}`,
           actions: [{ label: t('cancel'), value: null }, {
             label: t('save'), kind: 'primary',
-            value: d => ({ id: person.id, display_name: d.querySelector('#ep-name').value.trim() || person.display_name, role: d.querySelector('[name=role]:checked').value, can_publish: d.querySelector('[name=can_publish]').checked }),
+            validate: d => { d.profile = readProfileFields(d, photo); return !!d.profile; },
+            value: d => ({ ...d.profile, id: person.id, role: d.querySelector('[name=role]:checked').value, can_publish: d.querySelector('[name=can_publish]').checked }),
           }],
+          onOpen: d => { photo = wireProfileFields(d, blob => app.store.uploadImage(blob)); },
         });
         if (!data) return;
         await app.store.people('update', data);
@@ -318,6 +325,17 @@ export async function siteView(box) {
   <header class="studio-head"><h1 tabindex="-1">${esc(t('site_settings'))}</h1><p class="hint">${esc(t('site_intro'))}</p></header>
   <form class="panel stack-form" novalidate>
     <label class="field"><span>${esc(t('site_name'))}</span><input name="site_name" value="${esc(s.site_name)}" required maxlength="40" dir="auto"></label>
+    <fieldset class="opts"><legend>${esc(t('site_logo'))}</legend>
+      <div class="photo-row">
+        <div class="logo-preview" data-logo>${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="${esc(t('current_logo'))}">` : `<span class="hint">${esc(t('built_in_logo'))}</span>`}</div>
+        <div><p class="hint">${esc(t('logo_hint'))}</p>
+          <div class="row-btns">
+            <button type="button" class="btn" data-act="logo">${icon('image')}<span>${esc(t(s.logo_url ? 'change_logo' : 'upload_logo'))}</span></button>
+            ${s.logo_url ? `<button type="button" class="btn ghost danger" data-act="unlogo">${icon('trash')}<span>${esc(t('remove_logo'))}</span></button>` : ''}
+          </div></div>
+      </div>
+      <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-logo-input>
+    </fieldset>
     <div class="two">
       <label class="field"><span>${esc(t('tagline_english'))}</span><input name="tagline_en" value="${esc(s.tagline_en)}" maxlength="120" dir="ltr"></label>
       <label class="field"><span>${esc(t('tagline_dhivehi'))}</span><input name="tagline_dv" value="${esc(s.tagline_dv)}" maxlength="120" dir="rtl" lang="dv"></label>
@@ -339,6 +357,24 @@ export async function siteView(box) {
   </form>`;
   const form = $('form', box);
   form.querySelectorAll('[lang="dv"]').forEach(attachThaana);
+  const logoInput = $('[data-logo-input]', box);
+  const saveLogo = async logo_url => {
+    await app.store.saveSettings({ logo_url });
+    await refresh();
+    await siteView(box);
+    $('[data-act="logo"]', box).focus();
+  };
+  $('[data-act="logo"]', box).addEventListener('click', () => logoInput.click());
+  logoInput.addEventListener('change', async () => {
+    const file = logoInput.files[0];
+    logoInput.value = '';
+    if (!file || !/^image\/(png|jpe?g|webp)$/.test(file.type)) { if (file) toast(t('image_type_error'), 'error'); return; }
+    announce(t('uploading_image'));
+    try { await saveLogo(await app.store.uploadImage(await squarePhoto(file, 256))); toast(t('logo_saved')); } catch { toast(t('upload_failed'), 'error'); }
+  });
+  $('[data-act="unlogo"]', box)?.addEventListener('click', async () => {
+    try { await saveLogo(null); toast(t('logo_removed')); } catch { toast(t('something_wrong'), 'error'); }
+  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }
