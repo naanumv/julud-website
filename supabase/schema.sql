@@ -30,6 +30,12 @@ alter table public.profiles add column if not exists show_bio      boolean not n
 alter table public.profiles add column if not exists show_title    boolean not null default true;
 alter table public.profiles add column if not exists show_location boolean not null default false;
 alter table public.profiles add column if not exists show_website  boolean not null default true;
+-- Telegram writing bot: the writer's linked Telegram account, the language the
+-- bot speaks to them, and a short one-time code used to link it.
+alter table public.profiles add column if not exists telegram_user_id      bigint unique;
+alter table public.profiles add column if not exists telegram_lang         text not null default 'en' check (telegram_lang in ('en', 'dv'));
+alter table public.profiles add column if not exists telegram_code         text;
+alter table public.profiles add column if not exists telegram_code_expires timestamptz;
 
 -- Site-wide settings. Exactly one row (id = 1).
 create table if not exists public.site_settings (
@@ -110,6 +116,19 @@ alter table public.posts add column if not exists telegram_sent_at timestamptz;
 create index if not exists posts_public_idx on public.posts (status, published_at desc);
 create index if not exists posts_section_idx on public.posts (section_id);
 create index if not exists posts_author_idx on public.posts (author_id);
+
+-- Telegram writing bot: an article being sent in parts. Everything the writer
+-- sends between "New article" and "Done" is collected here, in order, so long
+-- texts that Telegram splits into several messages become one article.
+-- Only the site's server (secret key) reads or writes this table.
+create table if not exists public.telegram_sessions (
+  telegram_user_id  bigint primary key,
+  profile_id        uuid not null references public.profiles (id) on delete cascade,
+  chat_id           bigint not null,
+  prompt_message_id bigint,
+  parts             jsonb not null default '[]'::jsonb,
+  expires_at        timestamptz not null default now() + interval '1 hour'
+);
 
 -- Reader comments. New comments wait for approval.
 create table if not exists public.comments (
@@ -251,6 +270,43 @@ begin
 end;
 $$;
 
+-- Telegram writing bot. A signed-in writer asks for a one-time code (valid
+-- 15 minutes) and sends it to the bot to link their Telegram account, or
+-- unlinks it again.
+create or replace function public.telegram_new_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare c text := upper(substr(md5(gen_random_uuid()::text), 1, 6));
+begin
+  update public.profiles set telegram_code = c, telegram_code_expires = now() + interval '15 minutes'
+   where id = auth.uid();
+  if not found then raise exception 'not signed in'; end if;
+  return c;
+end;
+$$;
+create or replace function public.telegram_unlink() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.profiles set telegram_user_id = null, telegram_code = null, telegram_code_expires = null
+   where id = auth.uid();
+  delete from public.telegram_sessions where profile_id = auth.uid();
+end;
+$$;
+-- Adds one part to an article being sent, in a single step, so parts that
+-- arrive together are never lost. Only the server may call it.
+create or replace function public.telegram_add_part(p_user bigint, p_part jsonb) returns int
+language sql security definer set search_path = public as $$
+  update public.telegram_sessions set parts = parts || jsonb_build_array(p_part),
+         expires_at = now() + interval '1 hour'
+   where telegram_user_id = p_user and expires_at > now()
+  returning jsonb_array_length(parts)
+$$;
+revoke execute on function public.telegram_new_code() from public, anon;
+revoke execute on function public.telegram_unlink() from public, anon;
+revoke execute on function public.telegram_add_part(bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.telegram_new_code() to authenticated;
+grant execute on function public.telegram_unlink() to authenticated;
+grant execute on function public.telegram_add_part(bigint, jsonb) to service_role;
+
 grant execute on function public.track_view(uuid) to anon, authenticated;
 grant execute on function public.react_post(uuid, int) to anon, authenticated;
 
@@ -265,6 +321,7 @@ alter table public.pages            enable row level security;
 alter table public.posts            enable row level security;
 alter table public.comments         enable row level security;
 alter table public.post_views_daily enable row level security;
+alter table public.telegram_sessions enable row level security;
 
 -- Profiles: you see yourself; the owner sees everyone. You may change only
 -- your own details, photo and "show publicly" switches. Roles, and the owner's

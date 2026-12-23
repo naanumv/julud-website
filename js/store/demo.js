@@ -171,6 +171,15 @@ export const store = {
   },
 
   async announce() { /* Telegram posting runs only on the live site. */ },
+  // The Telegram bot runs only on the live site; the preview pretends to link.
+  async telegramBot() { return 'JuloodhBot'; },
+  async telegramCode() { me().telegram_pending = true; save(); return 'A7K2Q9'; },
+  async telegramUnlink() { Object.assign(me(), { telegram_user_id: null, telegram_pending: false }); save(); setSession(me()); },
+  async refreshMe() {
+    if (me().telegram_pending) Object.assign(me(), { telegram_user_id: 1, telegram_pending: false });
+    save(); setSession(me()); return copy(me());
+  },
+  async connectBot() { return 'JuloodhBot'; },
 
   async trackView(id) {
     const p = db.posts.find(x => x.id === id && isLive(x));

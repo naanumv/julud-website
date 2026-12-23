@@ -108,50 +108,15 @@ export async function copyText(text) {
   }
 }
 
-// ----- Language detection, transliteration and slugs -----
-const THAANA = /[\u0780-\u07BF]/g;
-const LATIN = /[A-Za-z]/g;
-
-export function langOf(text) {
-  const th = (String(text).match(THAANA) || []).length;
-  const la = (String(text).match(LATIN) || []).length;
-  return th > 0 && th >= la ? 'dv' : 'en';
-}
-
-const CONS = ['h', 'sh', 'n', 'r', 'b', 'lh', 'k', '', 'v', 'm', 'f', 'dh', 'th', 'l', 'g', 'gn', 's', 'd', 'z', 't', 'y', 'p', 'j', 'ch',
-  'th', 'h', 'kh', 'dh', 'z', 'sh', 's', 'dh', 't', 'z', '', 'gh', 'q', 'w'];
-const VOWELS = ['a', 'aa', 'i', 'ee', 'u', 'oo', 'e', 'ey', 'o', 'oa', '', ''];
-
-export function romanize(text) {
-  return [...String(text)].map(ch => {
-    const c = ch.codePointAt(0);
-    if (c >= 0x0780 && c <= 0x07A5) return CONS[c - 0x0780];
-    if (c >= 0x07A6 && c <= 0x07B1) return VOWELS[c - 0x07A6];
-    return ch;
-  }).join('');
-}
-
-export function slugify(text) {
-  return romanize(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '') || 'post';
-}
+// Language detection, slugs, reading time and summaries live in text.js,
+// so the server (the Telegram bot) uses exactly the same rules.
+export { langOf, slugify, readingMinutes, makeExcerpt } from './text.js';
 
 // ----- Text helpers -----
 export function htmlToText(html) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   doc.querySelectorAll('p,h2,h3,h4,li,blockquote,figcaption,br').forEach(el => el.after('\n'));
   return doc.body.textContent.replace(/\n{3,}/g, '\n\n').trim();
-}
-
-export function readingMinutes(text) {
-  const words = String(text).trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 200));
-}
-
-export function makeExcerpt(text, max = 180) {
-  const clean = String(text).replace(/\s+/g, ' ').trim();
-  if (clean.length <= max) return clean;
-  return clean.slice(0, max).replace(/\s+\S*$/, '') + '…';
 }
 
 // ----- Dates -----

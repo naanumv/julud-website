@@ -1,0 +1,62 @@
+// Every message of the Telegram writing bot, in English and Dhivehi. Each
+// writer picks the language with the language button. Words in {curly
+// brackets} are filled in by the bot.
+export const B = {
+  welcome_stranger: [
+    'Hello! This bot is for writers of the Juloodh website. To link your account, open the Studio on the website, go to My profile and tap Link Telegram.',
+    'އައްސަލާމު ޢަލައިކުމް! މި ބޮޓަކީ ޖުލޫދު ވެބްސައިޓުގެ ލިޔުންތެރިންނަށް ހަދާފައިވާ ބޮޓެކެވެ. އެކައުންޓް ގުޅުއްވުމަށް ވެބްސައިޓުގެ ސްޓޫޑިއޯ ހުޅުއްވާ، އަހަރެންގެ ޕްރޮފައިލަށް ގޮސް، ޓެލެގްރާމް ގުޅުވާ އަށް ފިއްތަވާ.',
+  ],
+  bad_code: [
+    'That link code is not valid or has expired. Make a new one in My profile on the website.',
+    'މި ކޯޑު ރަނގަޅެއް ނޫން، ނުވަތަ މުއްދަތު ހަމަވެއްޖެ. ވެބްސައިޓުގައި އަހަރެންގެ ޕްރޮފައިލުން އާ ކޯޑެއް ހައްދަވާ.',
+  ],
+  linked: [
+    'Linked! You are {name} on the Juloodh website. Tap New article to write, or just send your article.',
+    'ގުޅިއްޖެ! ޖުލޫދު ވެބްސައިޓުގައި ތިބޭފުޅާއަކީ {name}. ލިޔުމަށް އާ ލިޔުމެއް އަށް ފިއްތަވާ، ނުވަތަ ލިޔުން ފޮނުއްވާ.',
+  ],
+  hello: [
+    'Hello {name}. Tap New article, or just send your article. The first line becomes the title.',
+    'އައްސަލާމު ޢަލައިކުމް {name}. އާ ލިޔުމެއް އަށް ފިއްތަވާ، ނުވަތަ ލިޔުން ފޮނުއްވާ. ފުރަތަމަ ލައިނަކީ ސުރުޚީ.',
+  ],
+  new_prompt: [
+    'Send your article now.\n\n• The first line is the title, the rest is the article.\n• Long texts can come in several messages; I join them in order.\n• To pick a section, start the first line with its name and a colon, like: Breaking news: Your title\n• For a cover, send one photo, and a line starting with Photo: that describes it.\n\nTap Done when you have sent everything.',
+    'ލިޔުން މިހާރު ފޮނުއްވާ.\n\n• ފުރަތަމަ ލައިނަކީ ސުރުޚީ، ބާކީ އޮތީ ލިޔުން.\n• ދިގު ލިޔުމެއް ތަފާތު މެސެޖުތަކުގައި އަތުވެދާނެ؛ އަހަރެން އެ ތަރުތީބުން ގުޅުވާނަން.\n• ބައެއް ހޮވުމަށް، ފުރަތަމަ ލައިން ފައްޓަވާ ބައިގެ ނަމާއި ކޯލަނަކުން، މިސާލަކަށް: އަވަސް ޚަބަރު: ސުރުޚީ\n• ކަވަރަށް އެއް ފޮޓޯ ފޮނުއްވާ، އަދި ފޮޓޯ ސިފަކުރާ ލައިނެއް ފޮޓޯ: އިން ފައްޓަވާ.\n\nހުރިހާ އެއްޗެއް ފޮނުއްވުމުން ނިމުނީ އަށް ފިއްތަވާ.',
+  ],
+  received: [
+    'Received {n} part(s), {w} words. Send more, or tap Done.',
+    '{n} ބައި ލިބިއްޖެ، {w} ބަސް. އިތުރަށް ފޮނުއްވާ، ނުވަތަ ނިމުނީ އަށް ފިއްތަވާ.',
+  ],
+  btn_new: ['New article', 'އާ ލިޔުމެއް'],
+  btn_lang: ['ދިވެހި', 'English'],
+  btn_done: ['Done', 'ނިމުނީ'],
+  btn_cancel: ['Cancel', 'ކެންސަލް'],
+  btn_open: ['Open draft', 'ޑްރާފްޓު ބަލާ'],
+  btn_edit: ['Edit on the website', 'ވެބްސައިޓުގައި ބަދަލުކުރޭ'],
+  btn_publish: ['Publish', 'ޝާއިޢުކުރޭ'],
+  btn_review: ['Send for review', 'ރިވިއުއަށް ފޮނުވާ'],
+  btn_view: ['View article', 'ލިޔުން ބަލާ'],
+  lang_set: ['I will write to you in English from now on.', 'މިހާހިސާބުން ދިވެހިން ލިޔާނަން.'],
+  cancelled: ['Cancelled. Nothing was saved.', 'ކެންސަލްކުރެވިއްޖެ. އެއްވެސް އެއްޗެއް ރައްކާނުކުރެވޭ.'],
+  nothing_yet: ['Nothing to save yet. Send your article first.', 'ރައްކާކުރާނެ އެއްޗެއް ނެތް. ފުރަތަމަ ލިޔުން ފޮނުއްވާ.'],
+  need_text: ['Please send a title on the first line and the article below it.', 'ފުރަތަމަ ލައިނުގައި ސުރުޚީ، އަދި އޭގެ ދަށުން ލިޔުން ފޮނުއްވާ.'],
+  saved: [
+    'Saved as a draft:\n{title}\n\nSection: {section}\n{w} words, {m} min read{cover}\n\nOnly you and the editors can see it until it is published.',
+    'ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާކުރެވިއްޖެ:\n{title}\n\nބައި: {section}\n{w} ބަސް، ކިޔުމަށް {m} މިނެޓު{cover}\n\nޝާއިޢުކުރެވެންދެން ފެންނާނީ ތިބޭފުޅާއާއި އެޑިޓަރުންނަށް.',
+  ],
+  cover_ok: ['\nCover photo added.', '\nކަވަރު ފޮޓޯ އިތުރުކުރެވިއްޖެ.'],
+  cover_no_alt: [
+    '\nCover photo added, but it has no description yet. Add one on the website before publishing.',
+    '\nކަވަރު ފޮޓޯ އިތުރުކުރެވިއްޖެ، ނަމަވެސް ސިފައެއް ނެތް. ޝާއިޢުކުރުމުގެ ކުރިން ވެބްސައިޓުގައި ސިފަ ލިޔުއްވާ.',
+  ],
+  published: ['Published!\n{title}', 'ޝާއިޢުކުރެވިއްޖެ!\n{title}'],
+  sent_review: ['Sent for review. An editor or the owner will check it and publish it.\n{title}', 'ރިވިއުއަށް ފޮނުވައިފި. އެޑިޓަރަކު ނުވަތަ ވެރިފަރާތުން ބަލައި ޝާއިޢުކުރާނެ.\n{title}'],
+  no_alt_alert: ['Add a description of the cover photo on the website first.', 'ފުރަތަމަ ވެބްސައިޓުގައި ކަވަރު ފޮޓޯގެ ސިފަ ލިޔުއްވާ.'],
+  not_allowed: ['You cannot do this for this article.', 'މި ލިޔުމަށް މިކަން ކުރެއްވުމުގެ ހުއްދައެއް ނެތް.'],
+  already_live: ['This article is already published.', 'މި ލިޔުން ވަނީ ޝާއިޢުކުރެވިފައި.'],
+  gone: ['This article no longer exists.', 'މި ލިޔުމެއް މިހާރު ނެތް.'],
+  only_text: ['I can take text and photos only.', 'ބަލައިގަނެވޭނީ ލިޔުމާއި ފޮޓޯ އެކަނި.'],
+  one_photo: ['I already have a cover photo for this article, so I left this one out.', 'މި ލިޔުމަށް ކަވަރު ފޮޓޯއެއް ލިބިފައިވާތީ މި ފޮޓޯ ނުގަނެވުނު.'],
+  error: ['Something went wrong. Please try again.', 'މައްސަލައެއް ދިމާވެއްޖެ. އަލުން މަސައްކަތްކޮށްލައްވާ.'],
+};
+
+export const bt = (lang, key, vars = {}) => (B[key][lang === 'dv' ? 1 : 0] || B[key][0]).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));

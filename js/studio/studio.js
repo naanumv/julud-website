@@ -8,6 +8,7 @@ import { url, go } from '../router.js';
 import { writeView } from './write.js';
 import { peopleView, structureView, siteView, pageEditView } from './admin.js';
 import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
+import { telegramPanel } from './telegram-link.js';
 
 const TABS = [
   ['', 'home', 'studio_overview', () => true],
@@ -263,11 +264,13 @@ async function profileView(box) {
     <label class="field"><span>${esc(t('new_password'))}</span><input name="password" type="password" minlength="8" autocomplete="new-password" required dir="ltr"><small>${esc(t('password_rule'))}</small></label>
     <button class="btn">${esc(t('change_password'))}</button>
   </form>` : ''}
+  <div class="panel" data-telegram></div>
   <div class="panel">
     <h2>${esc(t('sign_out'))}</h2>
     <p class="hint">${esc(t('sign_out_hint'))}</p>
     <button type="button" class="btn danger" data-act="signout">${icon('logout')}<span>${esc(t('sign_out'))}</span></button>
   </div>`;
+  telegramPanel(box.querySelector('[data-telegram]'));
   const profileForm = box.querySelector('[data-form="profile"]');
   const photo = wireProfileFields(profileForm, blob => app.store.uploadImage(blob));
   box.addEventListener('submit', async e => {

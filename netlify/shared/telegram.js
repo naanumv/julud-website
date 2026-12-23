@@ -6,7 +6,7 @@ import { keyHeaders } from './db.js';
 const env = name => process.env[name] || '';
 const DAY = 864e5;
 
-async function db(path, { method = 'GET', body } = {}) {
+export async function db(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/${path}`, {
     method,
     headers: { ...keyHeaders(env('SUPABASE_SERVICE_ROLE_KEY')), 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -17,13 +17,15 @@ async function db(path, { method = 'GET', body } = {}) {
 
 const html = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-async function telegram(method, payload) {
+// Calls the Telegram Bot API. Returns the result, or null if it failed.
+export async function tg(method, payload) {
   const res = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-  });
-  const out = await res.json().catch(() => ({}));
-  return !!out.ok;
+  }).catch(() => null);
+  const out = res ? await res.json().catch(() => ({})) : {};
+  return out.ok ? (out.result ?? true) : null;
 }
+const telegram = async (method, payload) => !!(await tg(method, payload));
 
 export const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 

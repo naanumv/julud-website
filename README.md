@@ -36,6 +36,8 @@ It is built to be inclusive: every page works fully with screen readers and keyb
 
 **Telegram channel**: when an article goes live, the site posts its picture, title, summary and link to the owner's Telegram channel, once. Scheduled articles are posted within 15 minutes of their time. The owner can switch this off in Site settings.
 
+**Telegram writing bot**: writers can send articles from Telegram. Each writer links their Telegram once in Studio > My profile (a one-time code). In a private chat with the bot they tap **New article** (or just start sending), send the text (the first line is the title; a long text that Telegram splits into several messages is joined back in order), optionally one photo with a line starting `Photo:` that describes it, then tap **Done**. The bot saves a draft and answers with a link to it and a **Publish** button (writers without publish rights get **Send for review**). Start the first line with a section name and a colon, like `Breaking news: Title`, to pick the section; otherwise the article goes to General knowledge. The bot speaks English or Dhivehi (language button). Anyone who is not a linked writer only gets a short note.
+
 **For Google and sharing**: clean article links, page titles and descriptions, share previews (Open Graph), article details for Google (structured data), a sitemap, an RSS feed and robots.txt, all kept up to date automatically.
 
 **Staying signed in**: after signing in, a person stays signed in on that device until they press Sign out.
@@ -66,6 +68,8 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
    - `SUPABASE_ANON_KEY`: the publishable key
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only on the server, by the owner's People tool and the Telegram poster)
    - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID` (optional): the bot's token from @BotFather and the channel's @name or number. Add the bot to the channel as an admin that can post. Without these two, nothing is sent to Telegram.
+
+   For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and presses **Connect the writing bot** in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Press it again if the bot token ever changes.
 3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.
 4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
 
@@ -87,7 +91,9 @@ js/studio/               Studio (overview, writer, editor, owner tools)
 js/store/supabase.js     live data
 js/store/demo.js         preview data (with demo-data.js)
 netlify/edge-functions/  share previews and Google details, sitemap, RSS, robots.txt
-netlify/functions/       owner-only account tool (/api/users), Telegram posting (/api/telegram and a 15-minute check for scheduled articles)
+netlify/functions/       owner-only account tool (/api/users), Telegram posting (/api/telegram and a 15-minute check for scheduled articles), Telegram writing bot (/api/telegram-bot)
+netlify/shared/          helpers for those functions, including the bot's English and Dhivehi texts
+js/text.js               language, slug and summary rules shared by the site and the bot
 supabase/schema.sql      tables, security rules, storage and starter sections
 ```
 

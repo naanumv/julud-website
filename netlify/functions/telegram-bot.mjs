@@ -1,0 +1,264 @@
+// The Telegram writing bot. Writers link their Telegram account in the Studio
+// (My profile), then send articles to the bot in a private chat:
+//   1. "New article" (or just start sending): the bot collects every text and
+//      photo in order, so long texts that Telegram splits are joined again.
+//   2. "Done": the article is saved as a draft. The bot answers with a link
+//      to it and, for writers allowed to publish, a Publish button (others get
+//      Send for review). Publishing posts it to the channel as usual.
+// Telegram proves each call with a secret made from the bot token, so only
+// Telegram can talk to this address. People who are not linked writers only
+// get a polite note. The owner connects the bot once from Site settings.
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { keyHeaders } from '../shared/db.js';
+import { db, tg, announce } from '../shared/telegram.js';
+import { buildArticle, joinParts } from '../shared/bot-article.js';
+import { B, bt } from '../shared/bot-text.js';
+
+const env = name => process.env[name] || '';
+const ok = () => new Response('ok');
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const site = req => (env('URL') || new URL(req.url).origin).replace(/\/$/, '');
+const secret = () => createHash('sha256').update('juloodh-telegram-bot:' + env('TELEGRAM_BOT_TOKEN')).digest('hex').slice(0, 48);
+const ready = () => !!(env('TELEGRAM_BOT_TOKEN') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
+const isLabel = (text, key) => B[key].includes(text);
+const PROFILE = 'id,display_name,role,can_publish,telegram_lang';
+
+function sameSecret(given) {
+  const a = Buffer.from(given || ''), b = Buffer.from(secret());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const keyboard = lang => ({ keyboard: [[{ text: bt(lang, 'btn_new') }, { text: bt(lang, 'btn_lang') }]], resize_keyboard: true, is_persistent: true });
+const say = (chat_id, text, reply_markup) => tg('sendMessage', { chat_id, text, ...(reply_markup ? { reply_markup } : {}), link_preview_options: { is_disabled: true } });
+
+async function writerFor(telegramId) {
+  const rows = await db(`profiles?telegram_user_id=eq.${telegramId}&select=${PROFILE}`);
+  return rows?.[0] || null;
+}
+
+async function sessionFor(telegramId) {
+  const rows = await db(`telegram_sessions?telegram_user_id=eq.${telegramId}&expires_at=gt.${new Date().toISOString()}&select=*`);
+  return rows?.[0] || null;
+}
+
+// ----- Linking: the writer sends the one-time code from My profile -----
+async function link(msg, code) {
+  const rows = await db(`profiles?telegram_code=eq.${encodeURIComponent(code.toUpperCase())}&telegram_code_expires=gt.${new Date().toISOString()}&select=${PROFILE}`);
+  const writer = rows?.[0];
+  const lang = writer?.telegram_lang || (msg.from.language_code === 'dv' ? 'dv' : 'en');
+  if (!writer) return say(msg.chat.id, bt(lang, 'bad_code'));
+  await db(`profiles?telegram_user_id=eq.${msg.from.id}`, { method: 'PATCH', body: { telegram_user_id: null } });
+  await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_user_id: msg.from.id, telegram_code: null, telegram_code_expires: null } });
+  return say(msg.chat.id, bt(lang, 'linked', { name: writer.display_name }), keyboard(lang));
+}
+
+// ----- Collecting an article -----
+const promptText = (lang, session) => {
+  const parts = session?.parts || [];
+  if (!parts.length) return bt(lang, 'new_prompt');
+  const words = joinParts(parts).split(/\s+/).filter(Boolean).length;
+  return `${bt(lang, 'new_prompt')}\n\n${bt(lang, 'received', { n: parts.length, w: words })}`;
+};
+const promptButtons = lang => ({ inline_keyboard: [[{ text: bt(lang, 'btn_done'), callback_data: 'done' }, { text: bt(lang, 'btn_cancel'), callback_data: 'cancel' }]] });
+
+async function startSession(msg, writer) {
+  await closePrompt(await sessionFor(msg.from.id));
+  await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
+  const sent = await say(msg.chat.id, bt(writer.telegram_lang, 'new_prompt'), promptButtons(writer.telegram_lang));
+  const rows = await db('telegram_sessions', { method: 'POST', body: { telegram_user_id: msg.from.id, profile_id: writer.id, chat_id: msg.chat.id, prompt_message_id: sent?.message_id ?? null } });
+  return rows?.[0] || null;
+}
+
+// Takes the Done and Cancel buttons off the old instructions.
+async function closePrompt(session) {
+  if (session?.prompt_message_id) await tg('editMessageReplyMarkup', { chat_id: session.chat_id, message_id: session.prompt_message_id, reply_markup: { inline_keyboard: [] } });
+}
+
+async function addPart(msg, writer) {
+  const lang = writer.telegram_lang;
+  let session = await sessionFor(msg.from.id);
+  if (!session) session = await startSession(msg, writer);
+  if (!session) return say(msg.chat.id, bt(lang, 'error'));
+  let photo = null;
+  if (msg.photo?.length) {
+    if (session.parts.some(p => p.photo)) await say(msg.chat.id, bt(lang, 'one_photo'));
+    else photo = [...msg.photo].filter(p => !p.file_size || p.file_size <= 5e6).pop()?.file_id || null;
+  }
+  const count = await db('rpc/telegram_add_part', { method: 'POST', body: { p_user: msg.from.id, p_part: { id: msg.message_id, text: msg.text ?? msg.caption ?? '', photo } } });
+  if (!count) return say(msg.chat.id, bt(lang, 'error'));
+  await tg('setMessageReaction', { chat_id: msg.chat.id, message_id: msg.message_id, reaction: [{ type: 'emoji', emoji: '👍' }] });
+  const fresh = await sessionFor(msg.from.id);
+  if (fresh?.prompt_message_id) await tg('editMessageText', { chat_id: fresh.chat_id, message_id: fresh.prompt_message_id, text: promptText(lang, fresh), reply_markup: promptButtons(lang) });
+}
+
+// Copies the cover photo from Telegram into the site's image storage.
+async function storePhoto(fileId) {
+  const file = await tg('getFile', { file_id: fileId });
+  if (!file?.file_path) return null;
+  const res = await fetch(`https://api.telegram.org/file/bot${env('TELEGRAM_BOT_TOKEN')}/${file.file_path}`).catch(() => null);
+  if (!res?.ok) return null;
+  const path = `telegram/${randomUUID()}.jpg`;
+  const up = await fetch(`${env('SUPABASE_URL')}/storage/v1/object/media/${path}`, {
+    method: 'POST', headers: { ...keyHeaders(env('SUPABASE_SERVICE_ROLE_KEY')), 'Content-Type': 'image/jpeg' }, body: await res.arrayBuffer(),
+  }).catch(() => null);
+  return up?.ok ? `${env('SUPABASE_URL')}/storage/v1/object/public/media/${path}` : null;
+}
+
+const canPublish = w => w.role === 'owner' || w.role === 'editor' || w.can_publish;
+
+function draftButtons(lang, base, post, writer) {
+  return { inline_keyboard: [
+    [{ text: bt(lang, 'btn_open'), url: `${base}/article/${post.slug}` }, { text: bt(lang, 'btn_edit'), url: `${base}/studio/write/${post.id}` }],
+    [canPublish(writer) ? { text: bt(lang, 'btn_publish'), callback_data: 'pub:' + post.id } : { text: bt(lang, 'btn_review'), callback_data: 'rev:' + post.id }],
+  ] };
+}
+
+async function finish(from, chatId, writer, base) {
+  const lang = writer.telegram_lang;
+  const session = await sessionFor(from.id);
+  if (!session?.parts?.length) return bt(lang, 'nothing_yet');
+  const sections = await db('sections?select=id,slug,name_en,name_dv,position') || [];
+  const a = buildArticle(session.parts, sections);
+  if (!a.title || !a.body_text) return bt(lang, 'need_text');
+  const cover_url = a.photo ? await storePhoto(a.photo) : null;
+  const fields = {
+    title: a.title, body: a.body, body_text: a.body_text, excerpt: a.excerpt, lang: a.lang,
+    reading_minutes: a.reading_minutes, section_id: a.section?.id || null, is_breaking: a.is_breaking,
+    cover_url, cover_alt: cover_url ? a.cover_alt : '', author_id: writer.id, status: 'draft',
+  };
+  let post = null;
+  for (let i = 0; i < 5 && !post; i++) {
+    const rows = await db('posts?select=id,slug', { method: 'POST', body: { ...fields, slug: i ? `${a.slug}-${Math.random().toString(36).slice(2, 6)}` : a.slug } });
+    post = rows?.[0];
+  }
+  if (!post) return bt(lang, 'error');
+  await closePrompt(session);
+  await db(`telegram_sessions?telegram_user_id=eq.${from.id}`, { method: 'DELETE' });
+  const sectionName = a.section ? (lang === 'dv' && a.section.name_dv) || a.section.name_en : '';
+  const cover = cover_url ? bt(lang, a.cover_alt ? 'cover_ok' : 'cover_no_alt') : '';
+  await say(chatId, bt(lang, 'saved', { title: a.title, section: sectionName, w: a.words, m: a.reading_minutes, cover }), draftButtons(lang, base, post, writer));
+  return null;
+}
+
+// ----- Publish or send for review from the bot -----
+async function decide(cb, writer, base, action, postId) {
+  const lang = writer.telegram_lang;
+  if (!/^[0-9a-f-]{36}$/i.test(postId)) return bt(lang, 'gone');
+  const [post] = await db(`posts?id=eq.${postId}&select=id,slug,title,body_text,section_id,cover_url,cover_alt,status,author_id,published_at`) || [];
+  if (!post) return bt(lang, 'gone');
+  const staff = writer.role === 'owner' || writer.role === 'editor';
+  if (post.author_id !== writer.id && !staff) return bt(lang, 'not_allowed');
+  const where = { chat_id: cb.message.chat.id, message_id: cb.message.message_id, link_preview_options: { is_disabled: true } };
+  const viewButton = { inline_keyboard: [[{ text: bt(lang, 'btn_view'), url: `${base}/article/${post.slug}` }]] };
+  if (post.status === 'published') {
+    await tg('editMessageReplyMarkup', { ...where, reply_markup: viewButton });
+    return bt(lang, 'already_live');
+  }
+  if (action === 'rev') {
+    await db(`posts?id=eq.${post.id}&status=eq.draft`, { method: 'PATCH', body: { status: 'review' } });
+    await tg('editMessageText', { ...where, text: bt(lang, 'sent_review', { title: post.title }), reply_markup: { inline_keyboard: [cb.message.reply_markup.inline_keyboard[0]] } });
+    return null;
+  }
+  if (!canPublish(writer)) return bt(lang, 'not_allowed');
+  if (!post.title || (post.body_text || '').length < 20 || !post.section_id) return bt(lang, 'need_text');
+  if (post.cover_url && !post.cover_alt.trim()) return bt(lang, 'no_alt_alert');
+  const live = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { status: 'published', published_at: new Date().toISOString() } });
+  if (!live?.length) return bt(lang, 'error');
+  await announce(post.id, base);
+  await tg('editMessageText', { ...where, text: bt(lang, 'published', { title: post.title }), reply_markup: viewButton });
+  return null;
+}
+
+// ----- Telegram updates -----
+async function onMessage(msg, base) {
+  if (msg.chat?.type !== 'private' || !msg.from || msg.from.is_bot) return;
+  const text = (msg.text || '').trim();
+  // The code from My profile, sent by the Start button or typed (spaces allowed).
+  const code = text.match(/^\/start\s+([A-Za-z0-9]{6})$/) || text.replace(/\s+/g, '').match(/^([A-Za-z0-9]{6})$/);
+  const writer = await writerFor(msg.from.id);
+  if (code && (!writer || text.startsWith('/start'))) return link(msg, code[1]);
+  if (!writer) return say(msg.chat.id, `${B.welcome_stranger[0]}\n\n${B.welcome_stranger[1]}`, { remove_keyboard: true });
+  const lang = writer.telegram_lang;
+  if (text === '/start' || text === '/help') return say(msg.chat.id, bt(lang, 'hello', { name: writer.display_name }), keyboard(lang));
+  if (text === '/new' || isLabel(text, 'btn_new')) return startSession(msg, writer);
+  if (text === '/language' || isLabel(text, 'btn_lang')) {
+    const next = lang === 'dv' ? 'en' : 'dv';
+    await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_lang: next } });
+    return say(msg.chat.id, bt(next, 'lang_set'), keyboard(next));
+  }
+  if (text === '/cancel') {
+    const session = await sessionFor(msg.from.id);
+    await closePrompt(session);
+    await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
+    return say(msg.chat.id, bt(lang, 'cancelled'), keyboard(lang));
+  }
+  if (text === '/done') {
+    const note = await finish(msg.from, msg.chat.id, writer, base);
+    return note && say(msg.chat.id, note);
+  }
+  if (!msg.text && !msg.photo) return say(msg.chat.id, bt(lang, 'only_text'));
+  return addPart(msg, writer);
+}
+
+async function onCallback(cb, base) {
+  const writer = await writerFor(cb.from.id);
+  let note = null;
+  if (!writer) note = B.not_allowed[0];
+  else if (cb.data === 'done') note = await finish(cb.from, cb.message.chat.id, writer, base);
+  else if (cb.data === 'cancel') {
+    const session = await sessionFor(cb.from.id);
+    await closePrompt(session);
+    await db(`telegram_sessions?telegram_user_id=eq.${cb.from.id}`, { method: 'DELETE' });
+    await say(cb.message.chat.id, bt(writer.telegram_lang, 'cancelled'), keyboard(writer.telegram_lang));
+  } else {
+    const [action, id] = String(cb.data || '').split(':');
+    if (action === 'pub' || action === 'rev') note = await decide(cb, writer, base, action, id || '');
+  }
+  await tg('answerCallbackQuery', { callback_query_id: cb.id, ...(note ? { text: note, show_alert: true } : {}) });
+}
+
+// ----- The owner connects the bot once, from Site settings -----
+async function setup(req) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const who = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers: { apikey: env('SUPABASE_SERVICE_ROLE_KEY'), Authorization: `Bearer ${token}` } });
+  if (!who.ok) return json({ error: 'not_allowed' }, 403);
+  const user = await who.json();
+  const [me] = await db(`profiles?id=eq.${user.id}&select=role`) || [];
+  if (me?.role !== 'owner') return json({ error: 'not_allowed' }, 403);
+  const hooked = await tg('setWebhook', { url: `${site(req)}/api/telegram-bot`, secret_token: secret(), max_connections: 1, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  if (!hooked) return json({ error: 'telegram' }, 502);
+  for (const [lang, code] of [['en', undefined], ['dv', 'dv']]) {
+    const i = lang === 'dv' ? 1 : 0;
+    await tg('setMyCommands', { commands: [
+      { command: 'new', description: B.btn_new[i] }, { command: 'done', description: B.btn_done[i] },
+      { command: 'cancel', description: B.btn_cancel[i] }, { command: 'language', description: B.btn_lang[i] },
+    ], ...(code ? { language_code: code } : {}) });
+  }
+  const bot = await tg('getMe', {});
+  return json({ ok: true, username: bot?.username || '' });
+}
+
+export default async req => {
+  if (!ready()) return req.method === 'GET' ? json({}) : json({ error: 'not_set_up' }, 503);
+  if (req.method === 'GET') {
+    const bot = await tg('getMe', {});
+    return json({ username: bot?.username || '' });
+  }
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  const given = req.headers.get('x-telegram-bot-api-secret-token');
+  if (given === null) return setup(req);
+  if (!sameSecret(given)) return new Response('forbidden', { status: 403 });
+  const update = await req.json().catch(() => ({}));
+  try {
+    if (update.message) await onMessage(update.message, site(req));
+    else if (update.callback_query) await onCallback(update.callback_query, site(req));
+  } catch (err) {
+    console.error('telegram-bot', err);
+    const chat = update.message?.chat?.id || update.callback_query?.message?.chat?.id;
+    if (chat) await say(chat, `${B.error[0]}\n${B.error[1]}`);
+  }
+  return ok();
+};
+
+export const config = { path: '/api/telegram-bot' };

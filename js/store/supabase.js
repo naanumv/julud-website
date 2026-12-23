@@ -156,6 +156,22 @@ export const store = {
     }).catch(() => {});
   },
 
+  // ----- Telegram writing bot -----
+  async telegramBot() {
+    const res = await fetch('/api/telegram-bot').catch(() => null);
+    return res?.ok ? (await res.json().catch(() => ({}))).username || '' : '';
+  },
+  async telegramCode() { return must(await sb.rpc('telegram_new_code')); },
+  async telegramUnlink() { must(await sb.rpc('telegram_unlink')); },
+  async refreshMe() { session.profile = await loadProfile(session.user); return session.profile; },
+  async connectBot() {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/telegram-bot', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}` } });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) throw new Error(out.error || 'bot');
+    return out.username;
+  },
+
   // ----- Reading activity -----
   async trackView(id) { await sb.rpc('track_view', { p_id: id }); },
   async react(id, delta) { return must(await sb.rpc('react_post', { p_id: id, p_delta: delta })); },

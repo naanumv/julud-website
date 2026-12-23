@@ -697,3 +697,9 @@ h1, h2, h3, .brand-name, .card-title, .tagline, .dek, .about-card p, .foot-brand
 .post-row:hover, .person:hover, .comment-admin li:hover { box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
 .stat-tiles li { border: 1px solid var(--line); background: linear-gradient(160deg, var(--surface), var(--bg)); }
 .studio-head h1 { overflow-wrap: break-word; }
+
+/* Telegram writing bot panel */
+.tg-state { display: flex; align-items: center; gap: .5rem; color: var(--ok); }
+.tg-state svg { width: 1.4em; height: 1.4em; }
+.tg-code { font-size: 1.1rem; padding: .9rem 1rem; border-radius: 12px; background: var(--surface-2); letter-spacing: .02em; }
+.opts h3 { margin: 1rem 0 .25rem; font-size: 1rem; }

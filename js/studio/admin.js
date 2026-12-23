@@ -352,6 +352,9 @@ export async function siteView(box) {
     <fieldset class="opts"><legend>${esc(t('telegram_channel'))}</legend>
       <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
       <p class="hint">${esc(t('telegram_hint'))}</p>
+      <h3>${esc(t('tg_bot'))}</h3>
+      <p class="hint">${esc(t('connect_bot_hint'))}</p>
+      <button type="button" class="btn" data-act="connect-bot">${esc(t('connect_bot'))}</button>
     </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
@@ -378,6 +381,9 @@ export async function siteView(box) {
   });
   $('[data-act="unlogo"]', box)?.addEventListener('click', async () => {
     try { await saveLogo(null); toast(t('logo_removed')); } catch { toast(t('something_wrong'), 'error'); }
+  });
+  form.querySelector('[data-act="connect-bot"]').addEventListener('click', async () => {
+    try { toast(t('bot_connected', { bot: await app.store.connectBot() })); } catch { toast(t('bot_connect_failed'), 'error'); }
   });
   form.addEventListener('submit', async e => {
     e.preventDefault();
