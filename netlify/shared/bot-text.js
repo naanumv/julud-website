@@ -12,7 +12,7 @@ export const B = {
   ],
   too_many: [
     'This writer already has {n} Telegram accounts linked. Unlink one in My profile on the website first.',
-    'މި ލިޔުންތެރިޔާގެ {n} ޓެލެގްރާމް އެކައުންޓް ކުރިން ގުޅިފައިވޭ. ފުރަތަމަ ވެބްސައިޓުގައި އަހަރެންގެ ޕްރޮފައިލުން އެއް އެކައުންޓެއްގެ ގުޅުން ކަނޑާލައްވާ.',
+    'މި ލިޔުންތެރިޔާގެ {n} ޓެލެގްރާމް އެކައުންޓް މިހާރުވެސް ގުޅިފައި އެބައޮތް. ފުރަތަމަ ވެބްސައިޓުގައި "އަހަރެންގެ ޕްރޮފައިލް" އިން އެއް އެކައުންޓުގެ ގުޅުން ކަނޑާލައްވާ.',
   ],
   linked: [
     'Linked! You are {name} on the Juloodh website. Tap New article to write, or just send your article.',
