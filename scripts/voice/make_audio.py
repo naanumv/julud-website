@@ -17,10 +17,12 @@ Articles of writers who removed their voice lose their audio.
 When the article has a post in the Telegram channel, the audio is sent there
 too, as a reply to that post (changed when the audio is made again, removed
 with it), and the post gets a Listen button next to Read that opens it.
+The writing bot also tells the writer's linked Telegram accounts that the
+article can now be heard in their voice.
 
-Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for the channel
+Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for Telegram
 TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID and SITE_URL (the site's address,
-for the Read button). With TEST=1 it only
+for links). With TEST=1 it only
 times one sample paragraph in the model's own voice, and saves nothing.
 """
 
@@ -89,6 +91,8 @@ SITE = os.environ.get("SITE_URL", "").rstrip("/")  # sent by the site when it st
 # The same labels and links as netlify/shared/telegram.js.
 READ_BUTTON = ("Read the article", "ލިޔުން ކިޔާ")
 LISTEN_BUTTON = ("Listen", "އަޑުއަހާ")
+READY_NOTE = ('Your article "{title}" can now be heard in your own voice.',
+              'ތިބޭފުޅާގެ ލިޔުން "{title}" މިހާރު ތިބޭފުޅާގެ އަމިއްލަ އަޑުން އަޑުއެހޭނެ.')
 
 
 def tg(method, payload):
@@ -132,6 +136,29 @@ def channel_buttons(post, audio_id):
     out = tg("editMessageReplyMarkup", {"chat_id": CHANNEL, "message_id": post["telegram_message_id"], "reply_markup": {"inline_keyboard": [row]}})
     if not out.get("ok") and "not modified" not in (out.get("description") or ""):
         log(f"  channel buttons not changed: {out.get('description')}")
+
+
+def tell_writer(post, accounts):
+    """A note from the writing bot to each of the writer's linked Telegram accounts."""
+    for chat_id, lang in accounts:
+        text = READY_NOTE[1 if lang == "dv" else 0].format(title=post["title"])
+        if SITE:
+            text += f"\n\n{SITE}/article/{post['slug']}"
+        out = tg("sendMessage", {"chat_id": chat_id, "text": text, "link_preview_options": {"is_disabled": True}})
+        if not out.get("ok"):
+            log(f"  writer not told: {out.get('description')}")
+
+
+def writer_accounts(profile_id):
+    """The writer's linked Telegram accounts, with the bot language they chose."""
+    if not TG:
+        return []
+    try:
+        rows = rest(f"telegram_accounts?profile_id=eq.{profile_id}&select=telegram_user_id,profile:profiles(telegram_lang)")
+    except Exception as e:
+        log(f"  linked accounts not read: {e}")
+        return []
+    return [(r["telegram_user_id"], (r.get("profile") or {}).get("telegram_lang")) for r in rows or []]
 
 
 def channel_audio(post, url, voice_name):
@@ -313,6 +340,7 @@ def main():
     model = load_model()
     send_to_channel = channel_on()
     prompts = {}
+    accounts = {}
     done = 0
     with tempfile.TemporaryDirectory() as tmp:
         for post, v, texts, digest in todo:
@@ -341,6 +369,9 @@ def main():
                 fields["telegram_audio_id"] = channel_audio(post, public + path, v["name"])
                 channel_buttons(post, fields["telegram_audio_id"])
             rest(f"posts?id=eq.{post['id']}", "PATCH", fields)
+            if post["author_id"] not in accounts:
+                accounts[post["author_id"]] = writer_accounts(post["author_id"])
+            tell_writer(post, accounts[post["author_id"]])
             words = sum(len(x.split()) for x in texts)
             summary(f"- {html.escape(post['title'][:60])}: {words} words, {len(samples) / rate / 60:.1f} min of audio, made in {(time.time() - t) / 60:.1f} min")
             done += 1

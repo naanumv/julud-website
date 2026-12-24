@@ -12,9 +12,9 @@ on:
         type: boolean
         default: false
       site:
-        description: The site's address, for the channel post's buttons (filled in by the site)
+        description: The site's address, for links (the site fills it in)
         type: string
-        default: ''
+        default: https://juloodh.netlify.app
 
 # One run at a time; a new start waits for the current run, then catches up.
 concurrency:
