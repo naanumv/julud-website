@@ -44,9 +44,14 @@ export const B = {
   nothing_yet: ['Nothing to save yet. Send your article first.', 'ރައްކާކުރާނެ އެއްޗެއް ނެތް. ފުރަތަމަ ލިޔުން ފޮނުއްވާ.'],
   need_text: ['Please send a title on the first line and the article below it.', 'ފުރަތަމަ ލައިނުގައި ސުރުޚީ، އަދި އޭގެ ދަށުން ލިޔުން ފޮނުއްވާ.'],
   saved: [
-    'Saved as a draft:\n{title}\n\nSection: {section}\n{w} words, {m} min read{cover}\n\nOnly you and the editors can see it until it is published.',
-    'ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާކުރެވިއްޖެ:\n{title}\n\nބައި: {section}\n{w} ބަސް، ކިޔުމަށް {m} މިނެޓު{cover}\n\nޝާއިޢުކުރެވެންދެން ފެންނާނީ ތިބޭފުޅާއާއި އެޑިޓަރުންނަށް.',
+    'Saved as a draft:\n{title}\n\nSection: {section}\n{w} words, {m} min read{cover}\n\nTo change the section, tap another one below, then tap Publish or Send for review. Only you and the editors can see it until it is published.',
+    'ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާކުރެވިއްޖެ:\n{title}\n\nބައި: {section}\n{w} ބަސް، ކިޔުމަށް {m} މިނެޓު{cover}\n\nބައި ބަދަލުކުރައްވަން ތިރީގައިވާ އެހެން ބައެއްގެ މައްޗަށް ފިއްތަވާ. ދެން "ޝާއިޢުކުރޭ" ނުވަތަ "ރިވިއުއަށް ފޮނުވާ" އަށް ފިއްތަވާ. ޝާއިޢުކުރެވެންދެން ފެންނާނީ ތިބޭފުޅާއާއި އެޑިޓަރުންނަށް.',
   ],
+  title_made: [
+    '\n\nYour first line was too long for a title, so all of it stays in the article and its first sentence became the title. To change the title, tap "Edit on the website".',
+    '\n\nފުރަތަމަ ލައިން ސުރުޚީއަކަށް ވުރެ ދިގުވީމާ، އެ ލައިން މުޅިން ލިޔުމުގައި ބެހެއްޓީމު. ސުރުޚީއަކަށް ހެދީ އޭގެ ފުރަތަމަ ޖުމްލަ. ސުރުޚީ ބަދަލުކުރައްވަން "ވެބްސައިޓުގައި ބަދަލުކުރޭ" އަށް ފިއްތަވާ.',
+  ],
+  section_set: ['Section: {section}', 'ބައި: {section}'],
   cover_ok: ['\nCover photo added.', '\nކަވަރު ފޮޓޯ އިތުރުކުރެވިއްޖެ.'],
   cover_no_alt: [
     '\nCover photo added, but it has no description yet. Add one on the website before publishing.',

@@ -609,7 +609,7 @@ html[lang=dv] #site-footer h2 { font-family: var(--thaana); }
 .ranked li::before { background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 45%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Article: drop cap on English articles, softer cover, clearer rhythm */
-.article:lang(en) .prose > p:first-child::first-letter { float: inline-start; font: 700 4.2em/.82 var(--sans); margin-block-start: .06em; margin-inline-end: .12em; color: var(--c, var(--brand)); }
+.prose:lang(en) > p:first-child::first-letter { float: inline-start; font: 700 4.2em/.82 var(--sans); margin-block-start: .06em; margin-inline-end: .12em; color: var(--c, var(--brand)); }
 .art-cover img { box-shadow: 0 40px 80px -50px color-mix(in srgb, var(--c, var(--brand)) 80%, transparent); }
 .art-tools { border-radius: 18px; border: 1px solid var(--line); padding: 6px; background: var(--surface); }
 .prose h2 { padding-top: .2em; }
@@ -883,3 +883,14 @@ body:has(#listen-bar) #install-bar { display: none; }
 /* How many times an article was read, at its end. */
 .read-count { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 28px auto 0; max-width: 760px; color: var(--muted); font-weight: 600; font-size: .95rem; }
 .read-count .ico { width: 18px; height: 18px; color: var(--brand); }
+
+/* Netlify puts its own "Powered by Netlify" badge in a bottom corner of every
+   page (free plan, can't be turned off). Keep the end of the page and the
+   site's own bottom bars clear of it, so nothing stays hidden under it. */
+:root { --badge-room: 68px; }
+#site-footer { padding-bottom: var(--badge-room); }
+.install-bar, .listen-bar { bottom: calc(var(--badge-room) + env(safe-area-inset-bottom, 0px)); }
+
+/* Warning under a title that reads like article text. */
+.title-hint:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sun) 22%, var(--bg)); border: 1px solid color-mix(in srgb, var(--sun) 55%, var(--line)); }
+.title-hint p { display: flex; align-items: center; gap: 8px; margin: 0; flex: 1 1 220px; font-size: .95rem; }

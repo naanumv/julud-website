@@ -24,8 +24,8 @@ export function sanitizeHtml(dirty) {
 }
 
 // Screen readers move paragraph by paragraph, so every paragraph must be its
-// own <p>: loose text is wrapped, and blank lines inside a block (<br><br>)
-// start a new paragraph.
+// own <p>: loose text is wrapped, and every line break inside a paragraph
+// (<br>, as some phone keyboards type for Enter) starts a new paragraph.
 function paragraphs(body, doc) {
   let run = [];
   const flush = before => {
@@ -41,8 +41,8 @@ function paragraphs(body, doc) {
   });
   flush(null);
   body.querySelectorAll('p').forEach(p => {
-    if (!/<br>\s*(<br>\s*)+/.test(p.innerHTML)) return;
-    p.innerHTML.split(/<br>\s*(?:<br>\s*)+/).forEach(part => {
+    if (!p.querySelector(':scope > br')) return;
+    p.innerHTML.split(/<br>/).forEach(part => {
       const q = doc.createElement('p');
       q.innerHTML = part;
       for (const attr of p.attributes) q.setAttribute(attr.name, attr.value);

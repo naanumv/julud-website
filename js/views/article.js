@@ -30,6 +30,9 @@ export async function articleView(main, { slug }) {
   linkifyContacts(body);
   const canEdit = session() && (isStaff() || post.author_id === session().user.id);
 
+  // The site's own words (date, reading time, buttons) follow the site's
+  // language; only the title and the text take the article's language and
+  // direction, so an English page never shows "min ago 36" for a Dhivehi article.
   // Read in this order: the title, the date and time with the reading time,
   // the writer's name (a link to their profile) and their position.
   // Then the Listen, Save, Share and Edit buttons (and, for long articles,
@@ -39,13 +42,13 @@ export async function articleView(main, { slug }) {
   main.innerHTML = `
   <div class="article-wrap" style="--c:${esc(s?.color || 'var(--brand)')}">
     ${live ? '' : `<p class="notice">${icon('eyeoff')}<span>${esc(post.status === 'published' ? t('scheduled_notice', { date: fmtDate(post.published_at, true) }) : t('not_public_notice'))}</span></p>`}
-    <article class="article" lang="${post.lang}" dir="${dir}" aria-labelledby="art-title">
+    <article class="article" aria-labelledby="art-title">
       <nav class="crumbs" aria-label="${esc(t('breadcrumb'))}"><a href="${url('/')}">${esc(t('home'))}</a>${icon('chevron', 'flip')}${s ? sectionChip(s) : ''}</nav>
       <figure class="art-cover">
         <img src="${esc(coverOf(post))}" alt="${esc(post.cover_url ? post.cover_alt : '')}">
       </figure>
       <header class="art-head">
-        <h1 id="art-title" tabindex="-1">${esc(post.title)}</h1>
+        <h1 id="art-title" tabindex="-1" lang="${post.lang}" dir="${dir}">${esc(post.title)}</h1>
         <p class="meta art-date">${post.published_at ? postedHtml(post.published_at) : ''}${(post.published_at ? metaBit : x => x)(`<span>${esc(t('min_read', { n: post.reading_minutes }))}</span>`)}${post.updated_at && post.published_at && new Date(post.updated_at) - new Date(post.published_at) > 36e5 ? metaBit(`<span>${esc(t('updated_on', { date: fmtDate(post.updated_at) }))}</span>`) : ''}${post.is_breaking ? metaBit(`<span class="badge-live">${esc(t('breaking'))}</span>`) : ''}</p>
         <div class="byline">
           ${avatar(post.author)}
@@ -65,10 +68,10 @@ export async function articleView(main, { slug }) {
       ${heads.length >= 3 ? `
       <details class="toc">
         <summary>${icon('list')}<span>${esc(t('in_this_article'))}</span></summary>
-        <ol>${heads.map(h => `<li class="${h.tagName === 'H3' ? 'sub' : ''}"><button type="button" class="linkish" data-goto="${h.id}">${esc(h.textContent)}</button></li>`).join('')}</ol>
+        <ol>${heads.map(h => `<li class="${h.tagName === 'H3' ? 'sub' : ''}"><button type="button" class="linkish" data-goto="${h.id}" dir="auto">${esc(h.textContent)}</button></li>`).join('')}</ol>
       </details>` : ''}
-      <div class="prose">${body.innerHTML}</div>
-      ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
+      <div class="prose" lang="${post.lang}" dir="${dir}">${body.innerHTML}</div>
+      ${post.tags?.length ? `<ul class="tags" aria-label="${esc(t('tags'))}">${post.tags.map(tag => `<li><a href="${url('/search?q=' + encodeURIComponent(tag))}" dir="auto">#${esc(tag)}</a></li>`).join('')}</ul>` : ''}
       <p class="read-count" data-reads hidden></p>
       <footer class="art-foot">
         <button type="button" class="like" data-act="like" aria-pressed="false"></button>

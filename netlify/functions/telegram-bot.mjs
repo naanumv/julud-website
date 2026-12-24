@@ -127,18 +127,31 @@ async function storePhoto(fileId) {
 
 const canPublish = w => w.role === 'owner' || w.role === 'editor' || w.can_publish;
 
-function draftButtons(lang, base, post, writer) {
+const SECTIONS = 'sections?select=id,slug,name_en,name_dv,position&order=position';
+const sectionLabel = (lang, sec) => (lang === 'dv' && sec.name_dv) || sec.name_en;
+const openRow = (lang, base, post) => [{ text: bt(lang, 'btn_open'), url: `${base}/article/${post.slug}` }, { text: bt(lang, 'btn_edit'), url: `${base}/studio/write/${post.id}` }];
+
+// Under a saved draft: one button per section, the chosen one ticked (it
+// starts on the section the article was saved in, General knowledge unless
+// the first line named another), then Publish, then Open and Edit.
+function draftButtons(lang, base, post, writer, sections, sectionId) {
   return { inline_keyboard: [
-    [{ text: bt(lang, 'btn_open'), url: `${base}/article/${post.slug}` }, { text: bt(lang, 'btn_edit'), url: `${base}/studio/write/${post.id}` }],
+    ...sections.map((sec, i) => [{ text: `${sec.id === sectionId ? '✅' : '⬜'} ${sectionLabel(lang, sec)}`, callback_data: `sec:${post.id}:${i}` }]),
     [canPublish(writer) ? { text: bt(lang, 'btn_publish'), callback_data: 'pub:' + post.id } : { text: bt(lang, 'btn_review'), callback_data: 'rev:' + post.id }],
+    openRow(lang, base, post),
   ] };
 }
+
+const savedText = (lang, a, sectionName) => bt(lang, 'saved', {
+  title: a.title, section: sectionName, w: a.words, m: a.reading_minutes,
+  cover: a.cover_url ? bt(lang, a.cover_alt ? 'cover_ok' : 'cover_no_alt') : '',
+});
 
 async function finish(from, chatId, writer, base) {
   const lang = writer.telegram_lang;
   const session = await sessionFor(from.id);
   if (!session?.parts?.length) return bt(lang, 'nothing_yet');
-  const sections = await db('sections?select=id,slug,name_en,name_dv,position') || [];
+  const sections = await db(SECTIONS) || [];
   const a = buildArticle(session.parts, sections);
   if (!a.title || !a.body_text) return bt(lang, 'need_text');
   const cover_url = a.photo ? await storePhoto(a.photo) : null;
@@ -155,10 +168,31 @@ async function finish(from, chatId, writer, base) {
   if (!post) return bt(lang, 'error');
   await closePrompt(session);
   await db(`telegram_sessions?telegram_user_id=eq.${from.id}`, { method: 'DELETE' });
-  const sectionName = a.section ? (lang === 'dv' && a.section.name_dv) || a.section.name_en : '';
-  const cover = cover_url ? bt(lang, a.cover_alt ? 'cover_ok' : 'cover_no_alt') : '';
-  await say(chatId, bt(lang, 'saved', { title: a.title, section: sectionName, w: a.words, m: a.reading_minutes, cover }), draftButtons(lang, base, post, writer));
+  const sectionName = a.section ? sectionLabel(lang, a.section) : '';
+  await say(chatId, savedText(lang, { ...a, cover_url, cover_alt: a.cover_alt }, sectionName) + (a.title_made ? bt(lang, 'title_made') : ''), draftButtons(lang, base, post, writer, sections, a.section?.id));
   return null;
+}
+
+// ----- Choosing the section under a draft -----
+async function chooseSection(cb, writer, base, postId, index) {
+  const lang = writer.telegram_lang;
+  if (!/^[0-9a-f-]{36}$/i.test(postId)) return bt(lang, 'gone');
+  const sections = await db(SECTIONS) || [];
+  const sec = sections[Number(index)];
+  const [post] = await db(`posts?id=eq.${postId}&select=id,slug,title,body_text,reading_minutes,cover_url,cover_alt,status,author_id`) || [];
+  if (!post || !sec) return bt(lang, 'gone');
+  const staff = writer.role === 'owner' || writer.role === 'editor';
+  if (post.author_id !== writer.id && !staff) return bt(lang, 'not_allowed');
+  if (post.status === 'published') return bt(lang, 'already_live');
+  const done = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { section_id: sec.id, is_breaking: sec.slug === 'breaking-news' } });
+  if (!done?.length) return bt(lang, 'error');
+  const words = (post.body_text || '').split(/\s+/).filter(Boolean).length;
+  await tg('editMessageText', {
+    chat_id: cb.message.chat.id, message_id: cb.message.message_id, link_preview_options: { is_disabled: true },
+    text: savedText(lang, { ...post, words }, sectionLabel(lang, sec)),
+    reply_markup: draftButtons(lang, base, post, writer, sections, sec.id),
+  });
+  return { toast: bt(lang, 'section_set', { section: sectionLabel(lang, sec) }) };
 }
 
 // ----- Publish or send for review from the bot -----
@@ -177,7 +211,7 @@ async function decide(cb, writer, base, action, postId) {
   }
   if (action === 'rev') {
     await db(`posts?id=eq.${post.id}&status=eq.draft`, { method: 'PATCH', body: { status: 'review' } });
-    await tg('editMessageText', { ...where, text: bt(lang, 'sent_review', { title: post.title }), reply_markup: { inline_keyboard: [cb.message.reply_markup.inline_keyboard[0]] } });
+    await tg('editMessageText', { ...where, text: bt(lang, 'sent_review', { title: post.title }), reply_markup: { inline_keyboard: [openRow(lang, base, post)] } });
     return null;
   }
   if (!canPublish(writer)) return bt(lang, 'not_allowed');
@@ -232,10 +266,12 @@ async function onCallback(cb, base) {
     await db(`telegram_sessions?telegram_user_id=eq.${cb.from.id}`, { method: 'DELETE' });
     await say(cb.message.chat.id, bt(writer.telegram_lang, 'cancelled'), keyboard(writer.telegram_lang));
   } else {
-    const [action, id] = String(cb.data || '').split(':');
+    const [action, id, extra] = String(cb.data || '').split(':');
     if (action === 'pub' || action === 'rev') note = await decide(cb, writer, base, action, id || '');
+    if (action === 'sec') note = await chooseSection(cb, writer, base, id || '', extra);
   }
-  await tg('answerCallbackQuery', { callback_query_id: cb.id, ...(note ? { text: note, show_alert: true } : {}) });
+  const answer = note?.toast ? { text: note.toast } : note ? { text: note, show_alert: true } : {};
+  await tg('answerCallbackQuery', { callback_query_id: cb.id, ...answer });
 }
 
 // ----- The owner connects the bot once, from Site settings -----

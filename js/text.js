@@ -34,6 +34,21 @@ export function readingMinutes(text) {
   return Math.max(1, Math.round(words / 200));
 }
 
+// A title is one short line. When a writer puts a whole paragraph where the
+// title goes, nothing is cut away: the caller keeps the full line in the
+// article, and the title becomes its first sentence, or its first words.
+export const TITLE_MAX = 120;
+
+export function titleFrom(line) {
+  const text = String(line).replace(/\s+/g, ' ').trim();
+  if (text.length <= TITLE_MAX) return { title: text, long: false };
+  const sentence = text.match(/^.{10,}?[.!?؟](?=\s|$)/)?.[0];
+  const title = sentence && sentence.length <= TITLE_MAX
+    ? sentence.replace(/\.$/, '')
+    : text.slice(0, 100).replace(/\s+\S*$/, '') + '…';
+  return { title, long: true };
+}
+
 export function makeExcerpt(text, max = 180) {
   const clean = String(text).replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;

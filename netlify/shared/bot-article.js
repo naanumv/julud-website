@@ -1,7 +1,8 @@
 // Turns what a writer sent to the Telegram bot into an article: the first
-// line is the title, every other line its own paragraph. Parts that Telegram
+// line is the title, every other line its own paragraph. A first line that
+// is too long to be a title stays in the text, and the title is made from it. Parts that Telegram
 // split from one long text are joined back in order. Same rules as the site.
-import { langOf, slugify, readingMinutes, makeExcerpt } from '../../js/text.js';
+import { langOf, slugify, readingMinutes, makeExcerpt, titleFrom } from '../../js/text.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PHOTO_LINE = /^(photo|ފޮޓޯ)\s*[:：]\s*(.+)$/i;
@@ -39,11 +40,16 @@ export function buildArticle(parts, sections) {
     if (section) title = prefix[2].trim();
   }
   section ||= sorted.find(s => s.slug === 'general-knowledge') || sorted[0] || null;
-  title = title.slice(0, 200);
+  // A first line too long for a title is the article's opening: it stays in
+  // the text, whole, and the title is made from its first sentence.
+  const made = titleFrom(title);
+  if (made.long) lines.unshift(title);
+  title = made.title;
   const bodyText = lines.join('\n\n');
   const photo = ordered.find(p => p.photo);
   return {
     title,
+    title_made: made.long,
     section,
     slug: slugify(title || 'draft'),
     body: lines.map(l => `<p>${esc(l)}</p>`).join(''),

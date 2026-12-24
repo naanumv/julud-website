@@ -5,6 +5,7 @@ import { esc, icon, toast, showToast, modal, confirmDialog, announce, local, fmt
 import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
+import { titleFrom, TITLE_MAX } from '../text.js';
 import { sanitizeHtml, markBlockLanguage } from '../sanitize.js';
 import { createEditor, attachThaana, askImageDetails, uploadPicked } from './editor.js';
 import { statusBadge, syncChannel } from './studio.js';
@@ -53,7 +54,8 @@ export async function writeView(box, id) {
     <div class="writer-grid">
       <div class="writer-main">
         <label class="writer-label" for="w-title">${esc(t('title'))}</label>
-        <textarea id="w-title" class="title-input" rows="1" placeholder="${esc(t('title_placeholder'))}" maxlength="180" dir="auto">${esc(state.title)}</textarea>
+        <textarea id="w-title" class="title-input" rows="1" placeholder="${esc(t('title_placeholder'))}" dir="auto" aria-describedby="w-title-hint">${esc(state.title)}</textarea>
+        <div class="title-hint" id="w-title-hint" role="status"></div>
         <div class="cover-box" data-cover></div>
         <p class="writer-label" aria-hidden="true">${esc(t('article_text'))}</p>
         <div class="editor-wrap" data-editor></div>
@@ -231,6 +233,7 @@ export async function writeView(box, id) {
   function problems(d) {
     const list = [];
     if (!d.title) list.push(['title_needed', titleEl]);
+    else if (titleFrom(d.title).long) list.push(['title_too_long', titleEl]);
     if (d.body_text.length < 20) list.push(['text_needed', editor.el]);
     if (!d.section_id) list.push(['section_needed', form.querySelector('[name="section"]')]);
     if (d.cover_url && d.cover_alt.length < 3) list.push(['cover_alt_needed', $('#w-alt', coverBox)]);
@@ -316,7 +319,32 @@ export async function writeView(box, id) {
   }
 
   // ----- Events -----
-  titleEl.addEventListener('input', () => { grow(); changed(); if (!state.cover_url) paintCover(); });
+  // A title that reads like article text (very long, or more than one
+  // sentence) gets a spoken warning and a button that moves it into the text.
+  const hintEl = $('#w-title-hint', box);
+  const looksLikeText = v => titleFrom(v).long || /[.!?؟]\s+\S/.test(v.trim());
+  function checkTitle() {
+    const show = looksLikeText(titleEl.value);
+    if (show === !!hintEl.firstChild) return;
+    hintEl.innerHTML = show ? `<p>${icon('alert')}<span>${esc(t('title_looks_long'))}</span></p>
+      <button type="button" class="btn small" data-act="title-to-text">${icon('arrow', 'flip')}<span>${esc(t('move_to_text'))}</span></button>` : '';
+  }
+  titleEl.addEventListener('input', () => { grow(); changed(); checkTitle(); if (!state.cover_url) paintCover(); });
+  checkTitle();
+  // A paragraph pasted into the title is never cut short: the whole text goes
+  // to the top of the article, and the title becomes its first sentence.
+  titleEl.addEventListener('paste', e => {
+    const lines = (e.clipboardData?.getData('text/plain') || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length || (lines.length === 1 && titleEl.value.length + lines[0].length <= TITLE_MAX)) return;
+    e.preventDefault();
+    const made = titleFrom(lines[0]);
+    const rest = made.long ? lines : lines.slice(1);
+    titleEl.setRangeText(made.title, titleEl.selectionStart, titleEl.selectionEnd, 'end');
+    const moved = rest.map(l => `<p>${esc(l)}</p>`).join('');
+    editor.setHTML(moved + (editor.el.textContent.trim() ? editor.getHTML() : ''));
+    titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+    if (rest.length) announce(t('title_moved'));
+  });
   requestAnimationFrame(grow);
   form.addEventListener('input', e => { if (e.target.name && e.target.name !== 'at') changed(); });
   form.addEventListener('change', e => {
@@ -332,6 +360,15 @@ export async function writeView(box, id) {
   form.addEventListener('submit', e => { e.preventDefault(); publish(); });
   box.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'title-to-text') {
+      const text = titleEl.value.trim();
+      editor.setHTML(`<p>${esc(text)}</p>` + (editor.el.textContent.trim() ? editor.getHTML() : ''));
+      titleEl.value = '';
+      titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+      titleEl.focus();
+      announce(t('title_moved_back'));
+      return;
+    }
     if (act === 'cover') coverInput.click();
     if (act === 'uncover') { state.cover_url = null; state.cover_alt = ''; paintCover(); changed(); }
     if (act === 'preview') preview();

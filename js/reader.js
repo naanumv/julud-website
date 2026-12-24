@@ -175,9 +175,11 @@ export function stopListening() {
   playerBar('idle');
 }
 
+const chosenVoice = () => synth.getVoices().find(v => v.voiceURI === voiceSet().voice) || null;
+
 function voiceFor(lang) {
   const voices = synth.getVoices();
-  const chosen = voices.find(v => v.voiceURI === voiceSet().voice);
+  const chosen = chosenVoice();
   if (chosen && chosen.lang.toLowerCase().startsWith(lang)) return chosen;
   return voices.find(v => v.lang.toLowerCase().startsWith(lang)) || (lang === 'en' ? voices.find(v => /^en/i.test(v.lang)) : null);
 }
@@ -247,18 +249,39 @@ export function setupListen(box, el) {
     const voice = voiceFor(l);
     listen.blocks.forEach(b => b.classList.toggle('speaking', b === block));
     if (!reducedMotion()) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (!voice && l === 'dv') {
-      if (!listen.warned) { announce(t('no_dv_voice'), true); listen.warned = true; }
-      listen.index++; speak(); return;
-    }
+    // No voice says it reads Dhivehi: still try the phone's own voice, since
+    // a Thaana engine such as MNS TTS reads it without listing a Dhivehi
+    // voice. First the reader's chosen voice (or Dhivehi as the language),
+    // then the phone's default as it is. Only if neither speaks are the
+    // Dhivehi parts skipped, with a word on why.
+    const tries = l === 'dv' && !voice ? [{ voice: chosenVoice(), lang: chosenVoice()?.lang || 'dv-MV' }, { voice: null, lang: '' }] : [{ voice, lang: voice?.lang || l }];
+    if (listen.dvSkip && tries.length > 1) { listen.index++; speak(); return; }
+    const pick = tries[Math.min(listen.dvTry || 0, tries.length - 1)];
     const u = new SpeechSynthesisUtterance(block.textContent.trim());
-    if (voice) u.voice = voice;
-    u.lang = voice?.lang || l;
+    if (pick.voice) u.voice = pick.voice;
+    if (pick.lang) u.lang = pick.lang;
     const { speed, pitch } = voiceSet();
     u.rate = speed;
     u.pitch = pitch;
     const token = listen.token;
-    u.onend = () => { if (listen && !listen.stopped && token === listen.token) { listen.index++; speak(); } };
+    const current = () => listen && !listen.stopped && token === listen.token;
+    let started = false, settled = false;
+    const failed = () => {
+      if (settled || started || !current() || tries.length === 1) return;
+      settled = true;
+      synth.cancel();
+      listen.dvTry = (listen.dvTry || 0) + 1;
+      if (listen.dvTry >= tries.length) {
+        listen.dvSkip = true;
+        if (!listen.warned) { announce(t('no_dv_voice'), true); listen.warned = true; }
+        listen.index++;
+      }
+      speak();
+    };
+    u.onstart = () => { started = true; if (tries.length > 1) listen.dvOk = true; };
+    u.onerror = e => { if (!['interrupted', 'canceled'].includes(e.error)) failed(); };
+    u.onend = () => { if (!settled && current()) { settled = true; listen.index++; speak(); } };
+    if (tries.length > 1 && !listen.dvOk) setTimeout(() => { if (!synth.paused) failed(); }, 4000);
     synth.speak(u);
   }
   function toggle() {
