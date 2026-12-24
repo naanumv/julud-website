@@ -381,7 +381,7 @@ export async function siteView(box) {
   form.querySelectorAll('[lang="dv"]').forEach(attachThaana);
   const logoInput = $('[data-logo-input]', box);
   const saveLogo = async logo_url => {
-    await app.store.saveSettings({ logo_url, logo_alt: '' });
+    await app.store.saveSettings(app.settings.logo_alt ? { logo_url, logo_alt: '' } : { logo_url });
     await refresh();
     await siteView(box);
     $('[data-act="logo"]', box).focus();
@@ -435,7 +435,7 @@ export async function siteView(box) {
     }
     try {
       await app.store.saveSettings({
-        ...(form.elements.logo_alt ? { logo_alt: form.elements.logo_alt.value.trim() } : {}),
+        ...(form.elements.logo_alt && (form.elements.logo_alt.value.trim() || form.elements.logo_alt.defaultValue) ? { logo_alt: form.elements.logo_alt.value.trim() } : {}),
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
         about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(), contact_phone: phone,
         default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, push_on: form.elements.push_on.checked,

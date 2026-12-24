@@ -127,7 +127,10 @@ export const store = {
     return { items: await withAuthors(data), total: count };
   },
   async getPost(slug) {
-    const row = must(await sb.from('posts').select(POST_FIELDS + ',audio_url,audio_marks,audio_voice').eq('slug', slug).maybeSingle());
+    // With the article read aloud in its writer's voice, where the database has it.
+    let res = await sb.from('posts').select(POST_FIELDS + ',audio_url,audio_marks,audio_voice').eq('slug', slug).maybeSingle();
+    if (res.error) res = await sb.from('posts').select(POST_FIELDS).eq('slug', slug).maybeSingle();
+    const row = must(res);
     return row ? (await withAuthors([row]))[0] : null;
   },
   async getPostById(id) { return must(await sb.from('posts').select(POST_FIELDS).eq('id', id).maybeSingle()); },

@@ -35,7 +35,7 @@ async function tgCall(method, payload) {
 }
 
 const READ_BUTTON = ['Read the article', 'ލިޔުން ކިޔާ'];
-const POST_FIELDS = 'id,slug,title,section_id,cover_url,lang,status,published_at,telegram_sent_at,telegram_message_id,telegram_photo,telegram_hash,telegram_audio_id';
+const POST_FIELDS = 'id,slug,title,section_id,cover_url,lang,status,published_at,telegram_sent_at,telegram_message_id,telegram_photo,telegram_hash';
 
 const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 const channelOn = async () => !!((await db('site_settings?id=eq.1&select=telegram_on')) || [])[0]?.telegram_on;
@@ -78,7 +78,7 @@ async function sendPost(post, siteUrl) {
 }
 
 const loadPost = async postId => ((await db(`posts?id=eq.${encodeURIComponent(postId)}&select=${POST_FIELDS}`)) || [])[0] || null;
-const forget = { telegram_sent_at: null, telegram_message_id: null, telegram_photo: null, telegram_hash: null, telegram_audio_id: null };
+const forget = { telegram_sent_at: null, telegram_message_id: null, telegram_photo: null, telegram_hash: null };
 
 // Sends one article. Returns 'sent', 'skipped' or 'failed'.
 export async function announce(postId, siteUrl) {
@@ -139,7 +139,11 @@ export async function removePost(postId) {
   if (!post?.telegram_message_id) return 'skipped';
   const out = await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: post.telegram_message_id });
   // The article read aloud, sent under the post, goes with it.
-  if (post.telegram_audio_id) await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: post.telegram_audio_id });
+  const [audio] = (await db(`posts?id=eq.${encodeURIComponent(postId)}&select=telegram_audio_id`)) || [];
+  if (audio?.telegram_audio_id) {
+    await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: audio.telegram_audio_id });
+    await db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body: { telegram_audio_id: null } });
+  }
   // Already gone from the channel counts as removed.
   if (!out.ok && !/not found|can't be deleted/i.test(out.description || '')) return 'failed';
   await db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body: forget });

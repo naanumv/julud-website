@@ -118,6 +118,8 @@ export function readProfileFields(root, state) {
   if (out.website && !/^https:\/\/\S+$/.test(out.website)) { fieldError(get('website'), t('website_invalid')); return null; }
   for (const key of ['photo', 'bio', ...TEXT.map(x => x[0])]) out['vis_' + key] = get('vis_' + key).value;
   if (state.avatar_url !== undefined) out.avatar_url = state.avatar_url;
-  out.avatar_alt = get('avatar_alt').value.trim();
+  // Sent when there is one (or there was), so older databases keep saving.
+  const alt = get('avatar_alt').value.trim();
+  if (alt || get('avatar_alt').defaultValue) out.avatar_alt = alt;
   return out;
 }
