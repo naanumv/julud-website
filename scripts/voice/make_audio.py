@@ -22,7 +22,8 @@ article can now be heard in their voice.
 
 Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for Telegram
 TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID and SITE_URL (the site's address,
-for links). With MODAL_TOKEN_ID and MODAL_TOKEN_SECRET it reads on a Modal
+for links). With MODAL_TOKEN_COMMAND (the "modal token set --token-id ak-...
+--token-secret as-..." line that Modal's token page copies) it reads on a Modal
 graphics card (scripts/voice/modal_reader.py), which is many times faster;
 without them, on this machine. With TEST=1 it only times one sample paragraph
 in the model's own voice, and saves nothing.
@@ -296,12 +297,26 @@ class ModalVoice:
         return np.frombuffer(data, dtype="float32")
 
 
+def modal_keys(command):
+    """The token ID and secret from Modal's "modal token set" line, kept out of the log."""
+    token_id = re.search(r"\b(ak-[A-Za-z0-9]+)", command)
+    secret = re.search(r"\b(as-[A-Za-z0-9]+)", command)
+    if not (token_id and secret):
+        sys.exit("MODAL_TOKEN_COMMAND should be the whole line from Modal's token page, "
+                 "with the token ID (ak-...) and the token secret (as-...).")
+    for value in (token_id[1], secret[1]):
+        print(f"::add-mask::{value}", flush=True)  # GitHub hides these in the log
+    return token_id[1], secret[1]
+
+
 @contextlib.contextmanager
 def voice():
-    """The voice model: on Modal when its keys are set, else on this machine."""
-    if not os.environ.get("MODAL_TOKEN_ID"):
+    """The voice model: on Modal when its token is set, else on this machine."""
+    command = os.environ.get("MODAL_TOKEN_COMMAND", "").strip()
+    if not command:
         yield LocalVoice()
         return
+    os.environ["MODAL_TOKEN_ID"], os.environ["MODAL_TOKEN_SECRET"] = modal_keys(command)
     import modal
     from modal_reader import RATE, Reader, app
 

@@ -1,6 +1,6 @@
 """OmniVoice on a Modal graphics card, for make_audio.py.
 
-Used when the GitHub secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are set.
+Used when the GitHub secret MODAL_TOKEN_COMMAND is set.
 make_audio.py starts this app for the length of its run (nothing stays
 running), and Modal charges by the second only while a part is being read.
 The voice model is put into the image when it is built, so a card starts in
