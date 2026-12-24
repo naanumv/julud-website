@@ -104,11 +104,16 @@ export async function voicePanel(el) {
               : !$('[name="voice_consent"]').checked ? ['voice_consent_needed', $('[name="voice_consent"]')] : null;
       if (problem) { note.textContent = t(problem[0], { min: MIN_S, max: MAX_S }); problem[1]?.focus(); return; }
       btn.disabled = true;
+      announce(t('saving'));
       try {
         await app.store.saveMyVoice({ blob: clip, ref_text: text, name });
-        toast(t('voice_saved'));
+        // The panel is drawn again; focus its "Your voice is set up" line, so a
+        // screen reader reads the result rather than losing it to the redraw.
+        toast(t('voice_saved'), 'ok', false);
         await voicePanel(el);
-        el.querySelector('h2')?.focus();
+        const done = el.querySelector('.voice-now');
+        done.tabIndex = -1;
+        done.focus();
       } catch { note.textContent = t('voice_not_saved'); btn.disabled = false; }
     } else if (act === 'remove') {
       if (!(await confirmDialog(t('voice_remove_confirm'), t('voice_remove'), true))) return;
