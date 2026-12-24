@@ -28,7 +28,7 @@ permissions:
 jobs:
   read-aloud:
     runs-on: ubuntu-latest
-    timeout-minutes: 150   # it stops itself after 100 minutes and starts the next run
+    timeout-minutes: 350   # GitHub allows 360; it stops itself after 300 minutes and starts the next run
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

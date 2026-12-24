@@ -44,7 +44,7 @@ from html.parser import HTMLParser
 MODEL = "k2-fsa/OmniVoice"
 STEPS = 16  # the model's "faster" setting; 32 is its default
 VERSION = f"omnivoice-1-{STEPS}"  # change to make every article again
-BUDGET_MIN = float(os.environ.get("BUDGET_MIN", "100"))  # then stop and let the next run carry on
+BUDGET_MIN = float(os.environ.get("BUDGET_MIN", "300"))  # then stop and let the next run carry on
 # Pieces already read are kept here (the workflow carries the folder from run
 # to run), so a long article that needs more than one run is never started over.
 WORK = os.path.expanduser(os.environ.get("VOICE_WORK", "~/voice-work"))
