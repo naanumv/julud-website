@@ -7,6 +7,7 @@ import { langOf, slugify, readingMinutes, makeExcerpt, titleFrom } from '../../j
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PHOTO_LINE = /^(photo|ފޮޓޯ)\s*[:：]\s*(.+)$/i;
 const SECTION_PREFIX = /^([^:：]{2,40})[:：]\s*(.+)$/;
+const HAS_WORDS = /[\p{L}\p{N}]/u;
 const ENDS_BLOCK = /[.!?؟:;"”'’»)\]…]$/;
 
 // Joins the text parts in the order they were sent. Telegram cuts a long
@@ -31,6 +32,9 @@ export function buildArticle(parts, sections) {
     if (m && !coverAlt) { coverAlt = m[2].trim().slice(0, 300); return false; }
     return l !== '';
   });
+  // Lines with no letters or numbers at the start (". .", "…", "***") are not
+  // a title: the first line with words is.
+  while (lines.length && !HAS_WORDS.test(lines[0])) lines.shift();
   let title = lines.shift() || '';
   const sorted = [...sections].sort((a, b) => a.position - b.position);
   let section = null;
