@@ -22,10 +22,13 @@ article can now be heard in their voice.
 
 Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for Telegram
 TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID and SITE_URL (the site's address,
-for links). With TEST=1 it only
-times one sample paragraph in the model's own voice, and saves nothing.
+for links). With MODAL_TOKEN_ID and MODAL_TOKEN_SECRET it reads on a Modal
+graphics card (scripts/voice/modal_reader.py), which is many times faster;
+without them, on this machine. With TEST=1 it only times one sample paragraph
+in the model's own voice, and saves nothing.
 """
 
+import contextlib
 import hashlib
 import html
 import json
@@ -247,28 +250,76 @@ def to_mp3(samples, rate, dst):
     os.remove(wav)
 
 
-def load_model():
-    import torch
-    from omnivoice import OmniVoice
+class LocalVoice:
+    """OmniVoice on this machine's processor."""
 
-    torch.set_num_threads(os.cpu_count() or 2)
-    t = time.time()
-    model = OmniVoice.from_pretrained(MODEL, device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
-    log(f"Model ready in {time.time() - t:.0f} s")
-    return model
+    def __init__(self):
+        import torch
+        from omnivoice import OmniVoice
+
+        torch.set_num_threads(os.cpu_count() or 2)
+        t = time.time()
+        self.model = OmniVoice.from_pretrained(MODEL, device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
+        self.sampling_rate = self.model.sampling_rate
+        log(f"Model ready in {time.time() - t:.0f} s")
+        self.where = f"this machine ({os.cpu_count()} processors)"
+
+    def prompt(self, wav_path, ref_text):
+        return self.model.create_voice_clone_prompt(ref_audio=wav_path, ref_text=ref_text)
+
+    def say(self, text, prompt=None):
+        import numpy as np
+
+        kw = {"voice_clone_prompt": prompt} if prompt is not None else {}
+        audio = self.model.generate(text=text, language=lang_of(text), num_step=STEPS, **kw)[0]
+        return np.asarray(audio, dtype="float32").reshape(-1)
+
+
+class ModalVoice:
+    """OmniVoice on a Modal graphics card (scripts/voice/modal_reader.py)."""
+
+    def __init__(self, reader, rate):
+        self.reader = reader
+        self.sampling_rate = rate
+        self.where = "a Modal graphics card"
+
+    def prompt(self, wav_path, ref_text):
+        with open(wav_path, "rb") as f:
+            return f.read(), ref_text
+
+    def say(self, text, prompt=None):
+        import numpy as np
+
+        data, rate = self.reader.say.remote(text, lang_of(text), STEPS, *(prompt or (None, None)))
+        if rate != self.sampling_rate:
+            sys.exit(f"Modal read at {rate} Hz, expected {self.sampling_rate}")
+        return np.frombuffer(data, dtype="float32")
+
+
+@contextlib.contextmanager
+def voice():
+    """The voice model: on Modal when its keys are set, else on this machine."""
+    if not os.environ.get("MODAL_TOKEN_ID"):
+        yield LocalVoice()
+        return
+    import modal
+    from modal_reader import RATE, Reader, app
+
+    with modal.enable_output(), app.run():
+        yield ModalVoice(Reader(), RATE)
 
 
 class OutOfTime(Exception):
     pass
 
 
-def speak(model, texts, prompt=None, keep=None):
+def speak(engine, texts, prompt=None, keep=None):
     """Returns the samples and when each piece starts, in seconds. With keep (a
     folder), each piece is saved there as it is made and taken from there when
     already made; it stops with OutOfTime when the run's time is used up."""
     import numpy as np
 
-    rate = model.sampling_rate
+    rate = engine.sampling_rate
     gap = np.zeros(int(GAP_S * rate), dtype="float32")
     out, marks, at = [], [], 0.0
     for i, text in enumerate(texts):
@@ -279,9 +330,7 @@ def speak(model, texts, prompt=None, keep=None):
             if keep and (time.time() - START) / 60 > BUDGET_MIN:
                 raise OutOfTime()
             t = time.time()
-            kw = {"voice_clone_prompt": prompt} if prompt is not None else {}
-            audio = model.generate(text=text, language=lang_of(text), num_step=STEPS, **kw)[0]
-            audio = np.asarray(audio, dtype="float32").reshape(-1)
+            audio = engine.say(text, prompt)
             if saved:
                 np.save(saved, audio)
             log(f"  {len(text.split())} words -> {len(audio) / rate:.1f} s of audio in {time.time() - t:.1f} s")
@@ -301,14 +350,15 @@ SAMPLE = (
 
 
 def test():
-    model = load_model()
-    t = time.time()
-    samples, rate, _ = speak(model, [SAMPLE])
-    took = time.time() - t
+    with voice() as engine:
+        speak(engine, ["ހެލޯ"])  # the first piece also starts the model
+        t = time.time()
+        samples, rate, _ = speak(engine, [SAMPLE])
+        took = time.time() - t
     words = len(SAMPLE.split())
     secs = len(samples) / rate
     summary(f"**Timing test:** {words} Dhivehi words made {secs:.0f} s of audio in {took / 60:.1f} min "
-            f"on {os.cpu_count()} processors (about {took / 60 * 300 / words:.0f} min for a 300-word article).")
+            f"on {engine.where} (about {took / 60 * 300 / words:.0f} min for a 300-word article).")
 
 
 # ----- The work -----
@@ -363,25 +413,24 @@ def main():
     # Shortest first, so most articles are ready soonest.
     todo.sort(key=lambda item: sum(len(x.split()) for x in item[2]))
 
-    model = load_model()
     send_to_channel = channel_on()
     prompts = {}
     accounts = {}
     done = 0
-    with tempfile.TemporaryDirectory() as tmp:
+    with voice() as engine, tempfile.TemporaryDirectory() as tmp:
         for post, v, texts, digest in todo:
             if v["profile_id"] not in prompts:
                 clip = os.path.join(tmp, "clip")
                 with open(clip, "wb") as f:
                     f.write(call("GET", f"/storage/v1/object/voices/{v['clip_path']}"))
                 to_wav(clip, clip + ".wav")
-                prompts[v["profile_id"]] = model.create_voice_clone_prompt(ref_audio=clip + ".wav", ref_text=v["ref_text"])
+                prompts[v["profile_id"]] = engine.prompt(clip + ".wav", v["ref_text"])
             t = time.time()
             log(f"Article {post['id']}: {len(texts)} pieces")
             keep = os.path.join(WORK, f"{post['id']}-{digest}")
             os.makedirs(keep, exist_ok=True)
             try:
-                samples, rate, marks = speak(model, texts, prompts[v["profile_id"]], keep)
+                samples, rate, marks = speak(engine, texts, prompts[v["profile_id"]], keep)
             except OutOfTime:
                 summary(f"Stopped for time; {len(todo) - done} article(s) left for the next run, which carries on where this one stopped.")
                 with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:

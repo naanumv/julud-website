@@ -2,6 +2,9 @@
 # an article is published or changed, or a writer saves or removes their voice.
 # The site starts it (netlify/shared/voice.js); it can also be started by hand
 # from the Actions tab, with "test" ticked to time one sample paragraph.
+# With the MODAL_TOKEN_ID and MODAL_TOKEN_SECRET secrets set, the reading is
+# done on a Modal graphics card (scripts/voice/modal_reader.py); without them,
+# on this machine.
 name: Read articles aloud
 
 on:
@@ -29,6 +32,8 @@ jobs:
   read-aloud:
     runs-on: ubuntu-latest
     timeout-minutes: 350   # GitHub allows 360; it stops itself after 300 minutes and starts the next run
+    env:
+      ON_MODAL: ${{ secrets.MODAL_TOKEN_ID != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,6 +42,7 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/voice/requirements.txt
       - name: Keep the voice model between runs
+        if: env.ON_MODAL != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -50,8 +56,12 @@ jobs:
       - name: Install
         run: |
           sudo apt-get -qq install -y ffmpeg > /dev/null
-          pip install -q --index-url https://download.pytorch.org/whl/cpu torch torchaudio
-          pip install -q -r scripts/voice/requirements.txt
+          if [ "$ON_MODAL" = true ]; then
+            pip install -q modal==1.7.1 numpy soundfile
+          else
+            pip install -q --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+            pip install -q -r scripts/voice/requirements.txt
+          fi
       - name: Read aloud
         id: read
         env:
@@ -61,6 +71,8 @@ jobs:
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           TEST: ${{ inputs.test && '1' || '0' }}
           SITE_URL: ${{ inputs.site }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: python scripts/voice/make_audio.py
       - name: Carry on with what's left
         if: steps.read.outputs.more == 'true'
