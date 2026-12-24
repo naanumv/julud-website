@@ -44,6 +44,8 @@ It is built to be inclusive: every page works fully with screen readers and keyb
 
 **For Google and sharing**: clean article links, page titles and descriptions, share previews (Open Graph), article details for Google (structured data), a sitemap, an RSS feed and robots.txt, all kept up to date automatically.
 
+**Read in the writer's own voice**: in Studio > My profile > My voice, a writer records (or chooses) 10 to 15 seconds of their own voice, types the exact words, names the voice and agrees to its use; they can replace or remove it any time. After each article of theirs goes live or changes, a free GitHub workflow (`.github/workflows/voice.yml`, `scripts/voice/make_audio.py`) reads it aloud with OmniVoice in that voice and saves the MP3; it is also sent to the Telegram channel under the article's post. Next to Listen, readers choose the writer's voice or the System voice (the phone's own); until the audio is ready, System reads. Optional: without the GitHub settings below, Listen simply uses the System voice.
+
 **Staying signed in**: after signing in, a person stays signed in on that device until they press Sign out.
 
 ## Try it first (preview mode)
@@ -74,6 +76,9 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
    - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID` (optional): the bot's token from @BotFather and the channel's @name or number. Add the bot to the channel as an admin that can post. Without these two, nothing is sent to Telegram.
 
    For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and turns on the **Writing bot on** switch in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Turn it off and on again if the bot token ever changes; turning it off makes the bot stop answering.
+   - `GITHUB_TOKEN` (optional, for the writer's own voice): a fine-grained GitHub token for this repository only, with **Actions: Read and write**. It lets the site start the read-aloud workflow.
+
+   For the writer's own voice, also add these **repository secrets** in GitHub (Settings > Secrets and variables > Actions): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and, to send the audio to the channel, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHANNEL_ID`. To time it once, run **Read articles aloud** from the Actions tab with "test" ticked.
 3. Deploy. In **Domain management** you can rename the address, for example `juloodh.netlify.app`.
 4. Back in Supabase, **Authentication > URL Configuration**, set **Site URL** to the Netlify address.
 

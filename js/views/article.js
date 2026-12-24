@@ -111,7 +111,7 @@ export async function articleView(main, { slug }) {
   main.querySelectorAll('[data-contacts]').forEach(linkifyContacts);
   mountPushCard($('[data-push-card]', main));
   trackProgress(post, articleEl);
-  const toggleListen = setupListen($('[data-listen]', main), articleEl);
+  const toggleListen = setupListen($('[data-listen]', main), articleEl, post);
 
   // Save button
   const saveBtns = main.querySelectorAll('[data-act="save"]');

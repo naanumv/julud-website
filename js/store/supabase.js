@@ -127,7 +127,7 @@ export const store = {
     return { items: await withAuthors(data), total: count };
   },
   async getPost(slug) {
-    const row = must(await sb.from('posts').select(POST_FIELDS).eq('slug', slug).maybeSingle());
+    const row = must(await sb.from('posts').select(POST_FIELDS + ',audio_url,audio_marks,audio_voice').eq('slug', slug).maybeSingle());
     return row ? (await withAuthors([row]))[0] : null;
   },
   async getPostById(id) { return must(await sb.from('posts').select(POST_FIELDS).eq('id', id).maybeSingle()); },
@@ -214,6 +214,40 @@ export const store = {
     const path = `${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     must(await sb.storage.from('media').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' }));
     return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+  },
+
+  // ----- My voice: the writer's own recording, to read their articles aloud -----
+  async getMyVoice() {
+    return must(await sb.from('voices').select('*').eq('profile_id', session.user.id).maybeSingle());
+  },
+  // A short-lived address to play back one's own recording (it is private).
+  async myVoiceUrl(path) {
+    return must(await sb.storage.from('voices').createSignedUrl(path, 600))?.signedUrl || '';
+  },
+  async saveMyVoice({ blob, ref_text, name }) {
+    const old = await this.getMyVoice();
+    const now = new Date().toISOString();
+    const fields = { profile_id: session.user.id, ref_text, name, consent_at: now, updated_at: now, clip_path: old?.clip_path };
+    if (blob) {
+      const type = blob.type.split(';')[0] || 'audio/webm';
+      const ext = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/aac': 'aac' }[type] || 'webm';
+      fields.clip_path = `${session.user.id}/voice-${Date.now()}.${ext}`;
+      must(await sb.storage.from('voices').upload(fields.clip_path, blob, { contentType: type }));
+    }
+    must(await sb.from('voices').upsert(fields));
+    if (blob && old?.clip_path) await sb.storage.from('voices').remove([old.clip_path]);
+    await this.voiceChanged();
+  },
+  async deleteMyVoice() {
+    const old = await this.getMyVoice();
+    must(await sb.from('voices').delete().eq('profile_id', session.user.id));
+    if (old?.clip_path) await sb.storage.from('voices').remove([old.clip_path]);
+    await this.voiceChanged();
+  },
+  // Tells the server, so articles are read again in the new voice (or lose the old one).
+  async voiceChanged() {
+    const { data } = await sb.auth.getSession();
+    await fetch('/api/voice', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
   },
 
   // ----- People (owner only) -----

@@ -9,6 +9,7 @@
 import { keyHeaders } from '../shared/db.js';
 import { announceAll } from '../shared/announce.js';
 import { db, syncPost, removePost } from '../shared/telegram.js';
+import { readAloud } from '../shared/voice.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -32,7 +33,9 @@ export default async req => {
   const site = process.env.URL || new URL(req.url).origin;
   if (action === 'update' || action === 'remove') {
     if (!(await mayEdit((await who.json()).id, id))) return json({ error: 'not_allowed' }, 403);
-    return json({ telegram: action === 'remove' ? await removePost(id) : await syncPost(id, site) });
+    if (action === 'remove') return json({ telegram: await removePost(id) });
+    const [telegram, voice] = await Promise.all([syncPost(id, site), readAloud(id)]);
+    return json({ telegram, voice });
   }
   return json(await announceAll(id, site));
 };

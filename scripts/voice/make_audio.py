@@ -1,0 +1,317 @@
+"""Reads Juloodh's articles aloud in each writer's own voice.
+
+Runs on GitHub Actions (.github/workflows/voice.yml) after an article is
+published or changed, or a writer's voice is saved or removed. For every live
+article whose writer has set up "My voice" on the site, it makes an MP3 with
+OmniVoice (k2-fsa/OmniVoice) from the writer's own recording and its words,
+puts it in the site's public "audio" storage, and saves its address on the
+article. The site plays it in Listen; until it exists, the phone's voice reads.
+
+It reads the article in the same pieces as the site's Listen button (title,
+then each paragraph, heading, list item and caption), and saves when each
+piece starts, so Back and Forward in the player move one paragraph.
+
+An article is made again only when its text or its writer's voice changed.
+Articles of writers who removed their voice lose their audio.
+
+When the article has a post in the Telegram channel, the audio is sent there
+too, as a reply to that post (changed when the audio is made again, removed
+with it).
+
+Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for the channel
+TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID. With TEST=1 it only
+times one sample paragraph in the model's own voice, and saves nothing.
+"""
+
+import hashlib
+import html
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.error
+import urllib.request
+from html.parser import HTMLParser
+
+MODEL = "k2-fsa/OmniVoice"
+STEPS = 16  # the model's "faster" setting; 32 is its default
+VERSION = f"omnivoice-1-{STEPS}"  # change to make every article again
+BUDGET_MIN = float(os.environ.get("BUDGET_MIN", "90"))
+GAP_S = 0.45  # quiet between pieces
+
+URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+START = time.time()
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def summary(line):
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    log(line)
+
+
+# ----- Supabase -----
+def headers(extra=None):
+    h = {"apikey": KEY}
+    if KEY.startswith("eyJ"):
+        h["Authorization"] = f"Bearer {KEY}"
+    return {**h, **(extra or {})}
+
+
+def call(method, path, body=None, raw=None, content_type=None):
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    h = headers({"Content-Type": content_type or "application/json", "Prefer": "return=representation"})
+    req = urllib.request.Request(f"{URL}{path}", data=data, method=method, headers=h)
+    with urllib.request.urlopen(req, timeout=120) as res:
+        out = res.read()
+    return json.loads(out) if out and (res.headers.get("content-type") or "").startswith("application/json") else out
+
+
+def rest(path, method="GET", body=None):
+    return call(method, f"/rest/v1/{path}", body)
+
+
+# ----- Telegram channel -----
+TG = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+CHANNEL = os.environ.get("TELEGRAM_CHANNEL_ID", "")
+
+
+def tg(method, payload):
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TG}/{method}", data=json.dumps(payload).encode(),
+                                 method="POST", headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as res:
+            return json.loads(res.read())
+    except urllib.error.HTTPError as e:
+        return json.loads(e.read() or b"{}")
+    except Exception as e:
+        return {"ok": False, "description": str(e)}
+
+
+def channel_on():
+    if not (TG and CHANNEL):
+        return False
+    rows = rest("site_settings?id=eq.1&select=telegram_on")
+    return bool(rows and rows[0].get("telegram_on"))
+
+
+def channel_audio(post, url, voice_name):
+    """Sends (or changes) the article's audio under its channel post. Returns the message id."""
+    caption = post["title"][:1000]
+    performer = voice_name or ""
+    old = post.get("telegram_audio_id")
+    if old:
+        out = tg("editMessageMedia", {"chat_id": CHANNEL, "message_id": old,
+                                      "media": {"type": "audio", "media": url, "caption": caption, "title": post["title"][:64], "performer": performer}})
+        if out.get("ok") or "not modified" in (out.get("description") or ""):
+            return old
+        tg("deleteMessage", {"chat_id": CHANNEL, "message_id": old})
+    out = tg("sendAudio", {"chat_id": CHANNEL, "audio": url, "caption": caption, "title": post["title"][:64], "performer": performer,
+                           "reply_parameters": {"message_id": post["telegram_message_id"], "allow_sending_without_reply": True}})
+    if not out.get("ok"):
+        log(f"  channel audio not sent: {out.get('description')}")
+        return None
+    return out["result"]["message_id"]
+
+
+# ----- The pieces Listen reads, in order -----
+class Pieces(HTMLParser):
+    """Text of each p, h2, h3, h4, li and figcaption; a line break starts a new piece."""
+
+    BLOCKS = {"p", "h2", "h3", "h4", "li", "figcaption"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.buf, self.depth = [], [], 0
+
+    def flush(self):
+        text = " ".join("".join(self.buf).split())
+        if text:
+            self.out.append(text)
+        self.buf = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.BLOCKS:
+            if self.depth == 0:
+                self.flush()
+            self.depth += 1
+        elif tag == "br" and self.depth:
+            self.flush()
+
+    def handle_endtag(self, tag):
+        if tag in self.BLOCKS and self.depth:
+            self.depth -= 1
+            if self.depth == 0:
+                self.flush()
+
+    def handle_data(self, data):
+        if self.depth:
+            self.buf.append(data)
+
+
+def pieces(post):
+    p = Pieces()
+    p.feed(post.get("body") or "")
+    p.close()
+    return [post["title"].strip()] + p.out
+
+
+def lang_of(text):
+    thaana = sum(1 for c in text if "\u0780" <= c <= "\u07bf")
+    latin = sum(1 for c in text if c.isascii() and c.isalpha())
+    return "dv" if thaana and thaana >= latin else "en"
+
+
+# ----- Sound -----
+def to_wav(src, dst):
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-ac", "1", "-ar", "24000", dst], check=True)
+
+
+def to_mp3(samples, rate, dst):
+    import numpy as np
+    import soundfile as sf
+
+    wav = dst + ".wav"
+    sf.write(wav, np.asarray(samples, dtype="float32"), rate)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-b:a", "48k", dst], check=True)
+    os.remove(wav)
+
+
+def load_model():
+    import torch
+    from omnivoice import OmniVoice
+
+    torch.set_num_threads(os.cpu_count() or 2)
+    t = time.time()
+    model = OmniVoice.from_pretrained(MODEL, device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
+    log(f"Model ready in {time.time() - t:.0f} s")
+    return model
+
+
+def speak(model, texts, prompt=None):
+    """Returns the samples and when each piece starts, in seconds."""
+    import numpy as np
+
+    rate = model.sampling_rate
+    gap = np.zeros(int(GAP_S * rate), dtype="float32")
+    out, marks, at = [], [], 0.0
+    for text in texts:
+        t = time.time()
+        kw = {"voice_clone_prompt": prompt} if prompt is not None else {}
+        audio = model.generate(text=text, language=lang_of(text), num_step=STEPS, **kw)[0]
+        audio = np.asarray(audio, dtype="float32").reshape(-1)
+        marks.append(round(at, 2))
+        out += [audio, gap]
+        at += (len(audio) + len(gap)) / rate
+        log(f"  {len(text.split())} words -> {len(audio) / rate:.1f} s of audio in {time.time() - t:.1f} s")
+    return np.concatenate(out) if out else np.zeros(0, dtype="float32"), rate, marks
+
+
+SAMPLE = (
+    "އެކުވެރިކަމަކީ އެއްވެސް ބާރަކަށް ފަސޭހައިން ބުރިކޮށްނުލެވޭނެ ފަދަ ވަރުގަދަ ވާފަށެކެވެ. "
+    "އެހެންނަމަވެސް، އެއްބައިވަންތަކަމުގެ ރޫޙު ގެއްލި، ބައިބައިވެ ވަކިވެގަތުމަކީ ނިކަމެތިކަމާއި ބަލިކަށިކަމުގެ ފެށުމެވެ. "
+    "އެކަކު އަނެކަކާ ވަކިވެ، ވަކިވަކި ފަރުދުންގެ ގޮތުގައި ތިބޭއިރު، އެންމެ އާދައިގެ ކުޑަ ރޯޅިއަކުން ވެސް ފަސޭހައިން ގުޑުވާލެވިދާނެއެވެ. "
+    "ބައިބައިވުމުގެ ސަބަބުން ގެއްލިގެން ދަނީ ހަމައެކަނި ބާރެއް ނޫނެވެ؛ އެއާއެކު ޢިއްޒަތާއި، ޝަރަފާއި، މުޖުތަމަޢުގެ ރައްކާތެރިކަން ވެސް ފުނޑުފުނޑުވެގެން ދެއެވެ. "
+    "އެހެންކަމުން، ބާރާއި ކާމިޔާބު ވަނީ އެކުވެރިކަމުގެ ވަރުގަދަ ގުޅުމުގައެވެ."
+)
+
+
+def test():
+    model = load_model()
+    t = time.time()
+    samples, rate, _ = speak(model, [SAMPLE])
+    took = time.time() - t
+    words = len(SAMPLE.split())
+    secs = len(samples) / rate
+    summary(f"**Timing test:** {words} Dhivehi words made {secs:.0f} s of audio in {took / 60:.1f} min "
+            f"on {os.cpu_count()} processors (about {took / 60 * 300 / words:.0f} min for a 300-word article).")
+
+
+# ----- The work -----
+def main():
+    if os.environ.get("TEST") == "1":
+        return test()
+    if not URL or not KEY:
+        sys.exit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed")
+    voices = {v["profile_id"]: v for v in rest("voices?select=profile_id,clip_path,ref_text,name,updated_at")}
+    now = urllib.parse.quote(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    posts = rest(f"posts?status=eq.published&published_at=lte.{now}&select=id,title,body,author_id,audio_url,audio_hash,audio_voice,telegram_message_id,telegram_audio_id&order=published_at.desc")
+    public = f"{URL}/storage/v1/object/public/audio/"
+
+    def drop_audio(post):
+        if (post.get("audio_url") or "").startswith(public):
+            try:
+                call("DELETE", f"/storage/v1/object/audio/{post['audio_url'][len(public):]}")
+            except Exception as e:  # already gone
+                log(f"  old audio not removed: {e}")
+
+    # Writers who removed their voice: their articles lose the audio.
+    for post in posts:
+        if post.get("audio_url") and post["author_id"] not in voices:
+            drop_audio(post)
+            if post.get("telegram_audio_id") and TG and CHANNEL:
+                tg("deleteMessage", {"chat_id": CHANNEL, "message_id": post["telegram_audio_id"]})
+            rest(f"posts?id=eq.{post['id']}", "PATCH", {"audio_url": None, "audio_hash": None, "audio_marks": None, "audio_voice": None, "telegram_audio_id": None})
+            log(f"Removed audio of {post['id']} (no voice)")
+
+    todo = []
+    for post in posts:
+        v = voices.get(post["author_id"])
+        if not v:
+            continue
+        texts = pieces(post)
+        digest = hashlib.sha256(json.dumps([VERSION, texts, v["clip_path"], v["ref_text"], v["updated_at"]], ensure_ascii=False).encode()).hexdigest()[:16]
+        if digest != post.get("audio_hash"):
+            todo.append((post, v, texts, digest))
+        elif (post.get("audio_voice") or "") != v["name"]:
+            rest(f"posts?id=eq.{post['id']}", "PATCH", {"audio_voice": v["name"] or None})
+    log(f"{len(todo)} article(s) to read aloud")
+    if not todo:
+        return
+
+    model = load_model()
+    send_to_channel = channel_on()
+    prompts = {}
+    done = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for post, v, texts, digest in todo:
+            if (time.time() - START) / 60 > BUDGET_MIN:
+                summary(f"Stopped for time; {len(todo) - done} article(s) left for the next run.")
+                with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
+                    f.write("more=true\n")
+                break
+            if v["profile_id"] not in prompts:
+                clip = os.path.join(tmp, "clip")
+                with open(clip, "wb") as f:
+                    f.write(call("GET", f"/storage/v1/object/voices/{v['clip_path']}"))
+                to_wav(clip, clip + ".wav")
+                prompts[v["profile_id"]] = model.create_voice_clone_prompt(ref_audio=clip + ".wav", ref_text=v["ref_text"])
+            t = time.time()
+            log(f"Article {post['id']}: {len(texts)} pieces")
+            samples, rate, marks = speak(model, texts, prompts[v["profile_id"]])
+            mp3 = os.path.join(tmp, f"{post['id']}.mp3")
+            to_mp3(samples, rate, mp3)
+            path = f"{post['id']}-{digest}.mp3"
+            with open(mp3, "rb") as f:
+                call("POST", f"/storage/v1/object/audio/{path}", raw=f.read(), content_type="audio/mpeg")
+            drop_audio(post)
+            fields = {"audio_url": public + path, "audio_hash": digest, "audio_marks": marks, "audio_voice": v["name"] or None}
+            if post.get("telegram_message_id") and send_to_channel:
+                fields["telegram_audio_id"] = channel_audio(post, public + path, v["name"])
+            rest(f"posts?id=eq.{post['id']}", "PATCH", fields)
+            words = sum(len(x.split()) for x in texts)
+            summary(f"- {html.escape(post['title'][:60])}: {words} words, {len(samples) / rate / 60:.1f} min of audio, made in {(time.time() - t) / 60:.1f} min")
+            done += 1
+
+
+if __name__ == "__main__":
+    main()

@@ -898,3 +898,10 @@ body:has(#listen-bar) #install-bar { display: none; }
 /* A picture in the editor that still needs its description. */
 [contenteditable] img:not([alt]), [contenteditable] img[alt=""] { outline: 3px dashed var(--sun); outline-offset: 3px; cursor: pointer; }
 [contenteditable] img { cursor: pointer; }
+
+/* My voice */
+.voice-now { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--ok, var(--brand)); font-weight: 600; }
+.voice-timer:not(:empty) { margin: 8px 0 0; font-variant-numeric: tabular-nums; color: var(--muted); }
+[data-voice] audio { width: 100%; margin-top: 10px; }
+.listen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.listen-voice select { min-height: 44px; padding: 8px 34px 8px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: .95rem; max-width: 15rem; }

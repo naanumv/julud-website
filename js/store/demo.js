@@ -250,6 +250,18 @@ export const store = {
     });
   },
 
+  // ----- My voice (kept only in this browser in the demo) -----
+  async getMyVoice() { return copy((db.voices || {})[me()?.id] || null); },
+  async myVoiceUrl(path) { return path; },
+  async saveMyVoice({ blob, ref_text, name }) {
+    if (!me()) fail('not_allowed');
+    const old = (db.voices || {})[me().id];
+    const clip_path = blob ? await this.uploadImage(blob) : old?.clip_path;
+    db.voices = { ...(db.voices || {}), [me().id]: { profile_id: me().id, clip_path, ref_text, name, consent_at: new Date().toISOString(), updated_at: new Date().toISOString() } };
+    save();
+  },
+  async deleteMyVoice() { if (db.voices) delete db.voices[me()?.id]; save(); },
+
   async listPeople() {
     if (role() !== 'owner') fail('not_allowed');
     return copy(db.people);

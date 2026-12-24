@@ -160,6 +160,7 @@ function wireListenFields(box) {
 // A new speed, pitch or voice starts again from the current part.
 let restartTimer;
 function restartSpeech() {
+  if (listen?.mode === 'audio') { listen.audio.playbackRate = voiceSet().speed; return; }
   if (!listen || synth.paused) return;
   clearTimeout(restartTimer);
   restartTimer = setTimeout(() => { if (listen) { listen.token++; synth.cancel(); listen.speak(); } }, 250);
@@ -168,7 +169,7 @@ function restartSpeech() {
 export function stopListening() {
   if (!listen) return;
   listen.stopped = true;
-  synth.cancel();
+  if (listen.mode === 'audio') { listen.audio.pause(); listen.audio.removeAttribute('src'); } else synth.cancel();
   listen.blocks.forEach(b => b.classList.remove('speaking'));
   listen.render('idle');
   listen = null;
@@ -228,20 +229,42 @@ function playerBar(state) {
 }
 
 // Wires up the listen controls inside `box` for the article element `el`.
-export function setupListen(box, el) {
-  if (!synth) { box.hidden = true; return; }
-  // The Listen button by the article; while it reads, the small player at
-  // the bottom has pause, stop, and speed and pitch.
+// `post` may carry the article read aloud in its writer's own voice
+// (audio_url, audio_marks: when each part starts, audio_voice: its name).
+export function setupListen(box, el, post = {}) {
+  const audioUrl = /^https:\/\/[^/]+\/storage\/v1\/object\/public\/audio\//.test(post.audio_url || '') ? post.audio_url : '';
+  const marks = Array.isArray(post.audio_marks) ? post.audio_marks.map(Number).filter(Number.isFinite) : [];
+  const voiceName = post.audio_voice || t('listen_voice_writer');
+  if (!synth && !audioUrl) { box.hidden = true; return; }
+  // The reader's choice, kept on this device: the writer's voice when the
+  // article has it, otherwise the phone's (system) voice.
+  const withWriter = () => !!audioUrl && (local.get('listen_with', 'writer') !== 'system' || !synth);
+  // The Listen button and the voice menu by the article; while it reads, the
+  // small player at the bottom has back, pause, forward, stop, and speed.
   const render = state => {
     box.innerHTML = `
       <button type="button" class="btn ghost" data-act="toggle" aria-pressed="${state === 'playing'}">
         ${icon(state === 'playing' ? 'pause' : 'play')}<span>${esc(t(state === 'playing' ? 'pause' : state === 'paused' ? 'resume' : 'listen'))}</span>
-      </button>`;
+      </button>
+      <label class="listen-voice"><span class="sr-only">${esc(t('listen_voice_menu'))}</span>
+        <select data-voice-pick>
+          <option value="writer" ${audioUrl ? '' : 'disabled'} ${withWriter() ? 'selected' : ''}>${esc(audioUrl ? voiceName : t('listen_voice_not_ready', { name: voiceName }))}</option>
+          <option value="system" ${synth ? '' : 'disabled'} ${withWriter() ? '' : 'selected'}>${esc(t('listen_voice_system'))}</option>
+        </select></label>`;
     playerBar(state);
   };
   render('idle');
   box.onclick = e => {
     if (e.target.closest('[data-act]')?.dataset.act === 'toggle') toggle();
+  };
+  // A new voice carries on from the same part.
+  box.onchange = e => {
+    if (!e.target.matches('[data-voice-pick]')) return;
+    local.set('listen_with', e.target.value);
+    const at = listen && !listen.stopped ? listen.index : null;
+    if (listen) stopListening();
+    announce(t('settings_changed'));
+    if (at !== null) start(at);
   };
   const blocks = () => [$('h1', el), ...el.querySelectorAll('.prose p, .prose h2, .prose h3, .prose h4, .prose li, .prose blockquote > p, .prose figcaption')].filter(b => b && b.textContent.trim());
   function speak() {
@@ -291,6 +314,14 @@ export function setupListen(box, el) {
   // Back or forward one paragraph, from wherever it is reading.
   function skip(step) {
     if (!listen) return;
+    if (listen.mode === 'audio') {
+      const { audio } = listen;
+      const to = Math.max(0, Math.min(marks.length - 1, markAt(audio.currentTime) + step));
+      audio.currentTime = marks[to] || 0;
+      if (audio.paused) audio.play().catch(() => {});
+      render('playing');
+      return;
+    }
     listen.index = Math.max(0, Math.min(listen.blocks.length - 1, listen.index + step));
     listen.token++;
     synth.cancel();
@@ -298,10 +329,46 @@ export function setupListen(box, el) {
     render('playing');
     speak();
   }
+  // ----- The writer's own voice: one recording, with where each part starts -----
+  const markAt = time => { let i = 0; while (i + 1 < marks.length && marks[i + 1] <= time + 0.05) i++; return i; };
+  function startAudio(index) {
+    const audio = new Audio(audioUrl);
+    audio.preload = 'auto';
+    audio.preservesPitch = true;
+    audio.playbackRate = voiceSet().speed;
+    listen = { mode: 'audio', audio, blocks: blocks(), index, token: 0, render, speak: () => {}, toggle, skip, stopped: false };
+    const aligned = listen.blocks.length === marks.length;
+    audio.addEventListener('loadedmetadata', () => { if (index && marks[index]) audio.currentTime = marks[index]; }, { once: true });
+    audio.ontimeupdate = () => {
+      if (!listen || listen.audio !== audio) return;
+      listen.index = markAt(audio.currentTime);
+      if (aligned) listen.blocks.forEach((b, k) => b.classList.toggle('speaking', k === listen.index));
+    };
+    audio.onended = () => { if (listen?.audio === audio) { stopListening(); announce(t('listen_finished')); } };
+    // If the recording can't load, the phone's voice carries on.
+    const failed = () => {
+      if (!listen || listen.audio !== audio) return;
+      const at = listen.index;
+      listen.blocks.forEach(b => b.classList.remove('speaking'));
+      listen = null;
+      announce(t('listen_audio_failed'), true);
+      if (synth) startSpeech(at); else { render('idle'); playerBar('idle'); }
+    };
+    audio.onerror = failed;
+    audio.play().catch(failed);
+    render('playing');
+  }
+  function startSpeech(index) {
+    listen = { mode: 'speech', blocks: blocks(), index, token: 0, render, speak, toggle, skip, stopped: false };
+    render('playing'); speak();
+  }
+  const start = index => (withWriter() ? startAudio(index) : startSpeech(index));
   function toggle() {
-    if (!listen) {
-      listen = { blocks: blocks(), index: 0, token: 0, render, speak, toggle, skip, stopped: false };
-      render('playing'); speak(); return;
+    if (!listen) return start(0);
+    if (listen.mode === 'audio') {
+      const { audio } = listen;
+      if (audio.paused) { audio.play().catch(() => {}); render('playing'); announce(t('resume')); } else { audio.pause(); render('paused'); announce(t('listen_paused_now')); }
+      return;
     }
     if (synth.paused) { synth.resume(); render('playing'); announce(t('resume')); } else { synth.pause(); render('paused'); announce(t('listen_paused_now')); }
   }

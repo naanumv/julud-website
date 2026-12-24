@@ -167,6 +167,26 @@ alter table public.posts add column if not exists telegram_photo      text;
 alter table public.posts add column if not exists telegram_hash       text;
 -- When readers were notified (web push), also set only by the site's server.
 alter table public.posts add column if not exists push_sent_at timestamptz;
+-- The article read aloud in its writer's own voice (made by the "Read
+-- articles aloud" GitHub workflow): the MP3, what it was made from, when
+-- each paragraph starts, in seconds, and the voice's name for readers.
+alter table public.posts add column if not exists audio_url   text;
+alter table public.posts add column if not exists audio_hash  text;
+alter table public.posts add column if not exists audio_marks jsonb;
+alter table public.posts add column if not exists audio_voice text;
+alter table public.posts add column if not exists telegram_audio_id bigint;
+
+-- "My voice": a writer's own short recording and the words in it, given with
+-- their agreement, to read their articles aloud. Only the writer sees and
+-- changes theirs; the recording itself is kept in the private "voices" store.
+create table if not exists public.voices (
+  profile_id  uuid primary key references public.profiles (id) on delete cascade,
+  clip_path   text not null,
+  ref_text    text not null check (length(ref_text) between 2 and 600),
+  name        text not null default '' check (length(name) <= 60),
+  consent_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
 create index if not exists posts_public_idx on public.posts (status, published_at desc);
 create index if not exists posts_section_idx on public.posts (section_id);
 create index if not exists posts_author_idx on public.posts (author_id);
@@ -433,6 +453,7 @@ alter table public.telegram_sessions enable row level security;
 alter table public.telegram_accounts enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.push_keys enable row level security;
+alter table public.voices enable row level security;
 revoke all on public.push_keys from anon, authenticated;
 -- Linked Telegram accounts: each writer may see their own (to tell them apart
 -- and unlink one). Linking and refreshing happen only on the site's server.
@@ -539,6 +560,26 @@ create policy media_change on storage.objects for update to authenticated
 drop policy if exists media_remove on storage.objects;
 create policy media_remove on storage.objects for delete to authenticated
   using (bucket_id = 'media' and (owner = auth.uid() or public.is_staff()));
+
+-- Voices: each writer reads, adds, changes and removes only their own.
+drop policy if exists voices_own on public.voices;
+create policy voices_own on public.voices for all to authenticated
+  using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+grant select, insert, update, delete on public.voices to authenticated;
+
+-- The recordings: private, each writer in their own folder (their user id).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('voices', 'voices', false, 10485760, array['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/x-m4a'])
+on conflict (id) do nothing;
+drop policy if exists voices_files on storage.objects;
+create policy voices_files on storage.objects for all to authenticated
+  using (bucket_id = 'voices' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'voices' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- The finished MP3s: public, written only by the workflow (secret key).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('audio', 'audio', true, 52428800, array['audio/mpeg'])
+on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
 -- 5. Starter sections (only added if there are none yet)
