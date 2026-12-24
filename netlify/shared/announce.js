@@ -7,7 +7,7 @@ import { notifyReaders, duePushArticles } from './push.js';
 import { readAloud } from './voice.js';
 
 export async function announceAll(postId, siteUrl) {
-  const [telegram, push, voice] = await Promise.all([toTelegram(postId, siteUrl), notifyReaders(postId, siteUrl), readAloud(postId)]);
+  const [telegram, push, voice] = await Promise.all([toTelegram(postId, siteUrl), notifyReaders(postId, siteUrl), readAloud(postId, siteUrl)]);
   return { telegram, push, voice };
 }
 

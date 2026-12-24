@@ -13,7 +13,7 @@ export default async req => {
   if (!url || !token) return json({ result: 'skipped' });
   const who = await fetch(`${url}/auth/v1/user`, { headers: { ...keyHeaders(process.env.SUPABASE_ANON_KEY || ''), Authorization: `Bearer ${token}` } });
   if (!who.ok) return json({ error: 'not_allowed' }, 403);
-  return json({ result: await startReadAloud() });
+  return json({ result: await startReadAloud(process.env.URL || new URL(req.url).origin) });
 };
 
 export const config = { path: '/api/voice' };

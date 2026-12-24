@@ -16,10 +16,11 @@ Articles of writers who removed their voice lose their audio.
 
 When the article has a post in the Telegram channel, the audio is sent there
 too, as a reply to that post (changed when the audio is made again, removed
-with it).
+with it), and the post gets a Listen button next to Read that opens it.
 
 Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and for the channel
-TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID. With TEST=1 it only
+TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID and SITE_URL (the site's address,
+for the Read button). With TEST=1 it only
 times one sample paragraph in the model's own voice, and saves nothing.
 """
 
@@ -27,6 +28,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -83,6 +85,10 @@ def rest(path, method="GET", body=None):
 # ----- Telegram channel -----
 TG = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHANNEL = os.environ.get("TELEGRAM_CHANNEL_ID", "")
+SITE = os.environ.get("SITE_URL", "").rstrip("/")  # sent by the site when it starts this
+# The same labels and links as netlify/shared/telegram.js.
+READ_BUTTON = ("Read the article", "ލިޔުން ކިޔާ")
+LISTEN_BUTTON = ("Listen", "އަޑުއަހާ")
 
 
 def tg(method, payload):
@@ -102,6 +108,30 @@ def channel_on():
         return False
     rows = rest("site_settings?id=eq.1&select=telegram_on")
     return bool(rows and rows[0].get("telegram_on"))
+
+
+def message_link(message_id):
+    """The address of a message in the channel (@name, or a -100… id)."""
+    if CHANNEL.startswith("@"):
+        return f"https://t.me/{CHANNEL[1:]}/{message_id}"
+    if re.fullmatch(r"-100\d+", CHANNEL):
+        return f"https://t.me/c/{CHANNEL[4:]}/{message_id}"
+    return None
+
+
+def channel_buttons(post, audio_id):
+    """The article's channel post gets Read and Listen (to its audio), or Read alone."""
+    if not SITE:
+        log("  no site address given, channel buttons left as they are")
+        return
+    i = 1 if post.get("lang") == "dv" else 0
+    row = [{"text": READ_BUTTON[i], "url": f"{SITE}/article/{post['slug']}"}]
+    listen = audio_id and message_link(audio_id)
+    if listen:
+        row.append({"text": LISTEN_BUTTON[i], "url": listen})
+    out = tg("editMessageReplyMarkup", {"chat_id": CHANNEL, "message_id": post["telegram_message_id"], "reply_markup": {"inline_keyboard": [row]}})
+    if not out.get("ok") and "not modified" not in (out.get("description") or ""):
+        log(f"  channel buttons not changed: {out.get('description')}")
 
 
 def channel_audio(post, url, voice_name):
@@ -244,7 +274,7 @@ def main():
         sys.exit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed")
     voices = {v["profile_id"]: v for v in rest("voices?select=profile_id,clip_path,ref_text,name,updated_at")}
     now = urllib.parse.quote(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    posts = rest(f"posts?status=eq.published&published_at=lte.{now}&select=id,title,body,author_id,audio_url,audio_hash,audio_voice,telegram_message_id,telegram_audio_id&order=published_at.desc")
+    posts = rest(f"posts?status=eq.published&published_at=lte.{now}&select=id,slug,lang,title,body,author_id,audio_url,audio_hash,audio_voice,telegram_message_id,telegram_audio_id&order=published_at.desc")
     public = f"{URL}/storage/v1/object/public/audio/"
 
     def drop_audio(post):
@@ -260,6 +290,8 @@ def main():
             drop_audio(post)
             if post.get("telegram_audio_id") and TG and CHANNEL:
                 tg("deleteMessage", {"chat_id": CHANNEL, "message_id": post["telegram_audio_id"]})
+                if post.get("telegram_message_id"):
+                    channel_buttons(post, None)
             rest(f"posts?id=eq.{post['id']}", "PATCH", {"audio_url": None, "audio_hash": None, "audio_marks": None, "audio_voice": None, "telegram_audio_id": None})
             log(f"Removed audio of {post['id']} (no voice)")
 
@@ -307,6 +339,7 @@ def main():
             fields = {"audio_url": public + path, "audio_hash": digest, "audio_marks": marks, "audio_voice": v["name"] or None}
             if post.get("telegram_message_id") and send_to_channel:
                 fields["telegram_audio_id"] = channel_audio(post, public + path, v["name"])
+                channel_buttons(post, fields["telegram_audio_id"])
             rest(f"posts?id=eq.{post['id']}", "PATCH", fields)
             words = sum(len(x.split()) for x in texts)
             summary(f"- {html.escape(post['title'][:60])}: {words} words, {len(samples) / rate / 60:.1f} min of audio, made in {(time.time() - t) / 60:.1f} min")

@@ -1,7 +1,8 @@
 // The owner's Telegram channel. A newly published article is posted once:
-// the cover photo first (when there is one), the title, summary and link,
-// and a "Read the article" button. Later edits change that post to match,
-// and an article that is deleted or taken off the site has its post removed.
+// the cover photo first (when there is one), the title and link, and a
+// "Read the article" button; a Listen button is added once the article is read
+// aloud in its writer's voice (scripts/voice/make_audio.py). Later edits change
+// that post to match, and an article that is deleted or taken off the site has its post removed.
 // Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID on Netlify; without them,
 // or with the switch off in Site settings, it does nothing.
 import { keyHeaders } from './db.js';
@@ -34,7 +35,21 @@ async function tgCall(method, payload) {
   return res ? await res.json().catch(() => ({})) : {};
 }
 
+// The same labels and links are in scripts/voice/make_audio.py.
 const READ_BUTTON = ['Read the article', 'ލިޔުން ކިޔާ'];
+const LISTEN_BUTTON = ['Listen', 'އަޑުއަހާ'];
+
+// The address of a message in the channel (@name, or a -100… id).
+function messageLink(messageId) {
+  const channel = env('TELEGRAM_CHANNEL_ID');
+  if (channel.startsWith('@')) return `https://t.me/${channel.slice(1)}/${messageId}`;
+  if (/^-100\d+$/.test(channel)) return `https://t.me/c/${channel.slice(4)}/${messageId}`;
+  return null;
+}
+
+// The article's audio message under its channel post, if any. Read on its own,
+// so the rest still works before the database setup that adds it.
+const audioOf = async postId => ((await db(`posts?id=eq.${encodeURIComponent(postId)}&select=telegram_audio_id`)) || [])[0]?.telegram_audio_id || null;
 const POST_FIELDS = 'id,slug,title,section_id,cover_url,lang,status,published_at,telegram_sent_at,telegram_message_id,telegram_photo,telegram_hash';
 
 const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
@@ -53,11 +68,15 @@ async function photoFor(post, siteUrl) {
 }
 
 // The channel post for an article: the title and link as the photo's
-// caption, and its Read button. No summary.
-function channelPost(post, siteUrl, photo) {
+// caption, its Read button, and Listen when its audio is in the channel. No summary.
+function channelPost(post, siteUrl, photo, audioId) {
   const link = `${siteUrl.replace(/\/$/, '')}/article/${post.slug}`;
   const text = `<b>${html(post.title)}</b>\n\n${html(link)}`;
-  const reply_markup = { inline_keyboard: [[{ text: READ_BUTTON[post.lang === 'dv' ? 1 : 0], url: link }]] };
+  const i = post.lang === 'dv' ? 1 : 0;
+  const row = [{ text: READ_BUTTON[i], url: link }];
+  const listen = audioId && messageLink(audioId);
+  if (listen) row.push({ text: LISTEN_BUTTON[i], url: listen });
+  const reply_markup = { inline_keyboard: [row] };
   // What the channel post depends on: the title, the photo and the link. Edits
   // to the article text alone leave the channel post as it is.
   const hash = ['v2', post.title, photo || '', post.slug].join('\u0001');
@@ -65,10 +84,10 @@ function channelPost(post, siteUrl, photo) {
 }
 
 // Sends the channel post. Returns its message id, or null.
-async function sendPost(post, siteUrl) {
+async function sendPost(post, siteUrl, audioId = null) {
   const chat_id = env('TELEGRAM_CHANNEL_ID');
   const wanted = await photoFor(post, siteUrl);
-  const { link, text, reply_markup, hash } = channelPost(post, siteUrl, wanted);
+  const { link, text, reply_markup, hash } = channelPost(post, siteUrl, wanted, audioId);
   let photo = null;
   let sent = await tg('sendPhoto', { chat_id, photo: wanted, caption: text, parse_mode: 'HTML', reply_markup });
   if (sent) photo = wanted;
@@ -111,13 +130,14 @@ export async function syncPost(postId, siteUrl) {
   const chat_id = env('TELEGRAM_CHANNEL_ID');
   const message_id = post.telegram_message_id;
   const photo = await photoFor(post, siteUrl);
-  const { text, reply_markup, hash } = channelPost(post, siteUrl, photo);
+  const audioId = await audioOf(postId);
+  const { text, reply_markup, hash } = channelPost(post, siteUrl, photo, audioId);
   if (hash === post.telegram_hash) return 'unchanged';
   const save = body => db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body });
   const unchanged = out => out.ok || /not modified/i.test(out.description || '');
   // Telegram cannot turn a text post into a photo post: replace it.
   if (!post.telegram_photo) {
-    const sent = await sendPost(post, siteUrl);
+    const sent = await sendPost(post, siteUrl, audioId);
     if (!sent) return 'failed';
     await tgCall('deleteMessage', { chat_id, message_id });
     await save(sent);
@@ -139,9 +159,9 @@ export async function removePost(postId) {
   if (!post?.telegram_message_id) return 'skipped';
   const out = await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: post.telegram_message_id });
   // The article read aloud, sent under the post, goes with it.
-  const [audio] = (await db(`posts?id=eq.${encodeURIComponent(postId)}&select=telegram_audio_id`)) || [];
-  if (audio?.telegram_audio_id) {
-    await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: audio.telegram_audio_id });
+  const audioId = await audioOf(postId);
+  if (audioId) {
+    await tgCall('deleteMessage', { chat_id: env('TELEGRAM_CHANNEL_ID'), message_id: audioId });
     await db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body: { telegram_audio_id: null } });
   }
   // Already gone from the channel counts as removed.

@@ -34,7 +34,7 @@ export default async req => {
   if (action === 'update' || action === 'remove') {
     if (!(await mayEdit((await who.json()).id, id))) return json({ error: 'not_allowed' }, 403);
     if (action === 'remove') return json({ telegram: await removePost(id) });
-    const [telegram, voice] = await Promise.all([syncPost(id, site), readAloud(id)]);
+    const [telegram, voice] = await Promise.all([syncPost(id, site), readAloud(id, site)]);
     return json({ telegram, voice });
   }
   return json(await announceAll(id, site));

@@ -11,6 +11,10 @@ on:
         description: Only time one sample paragraph (saves nothing)
         type: boolean
         default: false
+      site:
+        description: The site's address, for the channel post's buttons (filled in by the site)
+        type: string
+        default: ''
 
 # One run at a time; a new start waits for the current run, then catches up.
 concurrency:
@@ -50,9 +54,11 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           TEST: ${{ inputs.test && '1' || '0' }}
+          SITE_URL: ${{ inputs.site }}
         run: python scripts/voice/make_audio.py
       - name: Carry on with what's left
         if: steps.read.outputs.more == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run voice.yml --repo "$GITHUB_REPOSITORY"
+          SITE: ${{ inputs.site }}
+        run: gh workflow run voice.yml --repo "$GITHUB_REPOSITORY" -f site="$SITE"
