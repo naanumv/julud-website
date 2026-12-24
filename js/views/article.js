@@ -37,8 +37,8 @@ export async function articleView(main, { slug }) {
   // the writer's name (a link to their profile) and their position.
   // Then the Listen, Save, Share and Edit buttons (and, for long articles,
   // a folded list of its parts), and the text. The photo
-  // sits above the title, and the summary is kept for cards, sharing and the
-  // channel, so the opening is never read twice.
+  // sits above the title, and the summary is kept for cards and link previews,
+  // so the opening is never read twice.
   main.innerHTML = `
   <div class="article-wrap" style="--c:${esc(s?.color || 'var(--brand)')}">
     ${live ? '' : `<p class="notice">${icon('eyeoff')}<span>${esc(post.status === 'published' ? t('scheduled_notice', { date: fmtDate(post.published_at, true) }) : t('not_public_notice'))}</span></p>`}
@@ -136,11 +136,10 @@ export async function articleView(main, { slug }) {
   likeBtn.disabled = !live;
 
   async function share() {
-    // Shared the same way as the Telegram channel post: the title, the
-    // summary and the link, with the photo where the app can take one.
+    // Shared the same way as the Telegram channel post: the title and the
+    // link, with the photo where the app can take one.
     const link = shareUrl('/article/' + post.slug);
-    const summary = (post.excerpt || '').length > 600 ? post.excerpt.slice(0, 600).replace(/\s+\S*$/, '') + '…' : post.excerpt || '';
-    const text = [post.title, summary].filter(Boolean).join('\n\n');
+    const text = post.title;
     const message = text + '\n\n' + link;
     if (navigator.share) {
       const data = { title: post.title, text, url: link };
@@ -154,7 +153,7 @@ export async function articleView(main, { slug }) {
       ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${enc(link)}`],
       ['xsocial', 'X', `https://x.com/intent/post?text=${enc(post.title)}&url=${enc(link)}`],
       ['telegram', 'Telegram', `https://t.me/share/url?url=${enc(link)}&text=${enc(text)}`],
-      ['mail', t('email'), `mailto:?subject=${enc(post.title)}&body=${enc(summary ? summary + '\n\n' + link : link)}`],
+      ['mail', t('email'), `mailto:?subject=${enc(post.title)}&body=${enc(link)}`],
     ];
     modal({
       title: t('share_this'),

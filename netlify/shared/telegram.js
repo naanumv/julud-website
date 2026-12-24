@@ -35,35 +35,46 @@ async function tgCall(method, payload) {
 }
 
 const READ_BUTTON = ['Read the article', 'ލިޔުން ކިޔާ'];
-const POST_FIELDS = 'id,slug,title,excerpt,cover_url,lang,status,published_at,telegram_sent_at,telegram_message_id,telegram_photo,telegram_hash';
+const POST_FIELDS = 'id,slug,title,section_id,cover_url,lang,status,published_at,telegram_sent_at,telegram_message_id,telegram_photo,telegram_hash';
 
 const telegramReady = () => !!(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHANNEL_ID') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 const channelOn = async () => !!((await db('site_settings?id=eq.1&select=telegram_on')) || [])[0]?.telegram_on;
 const isLive = post => post.status === 'published' && new Date(post.published_at) <= new Date();
 
-// The channel post for an article: text (or photo caption) and its button.
-function channelPost(post, siteUrl) {
+// The photo for the channel post: the article's own, or else its generated
+// cover picture as a PNG (netlify/functions/cover.mjs). `v` changes with the
+// title and section colour, so a new title gets a new picture.
+async function photoFor(post, siteUrl) {
+  if (post.cover_url) return post.cover_url;
+  const [section] = post.section_id ? (await db(`sections?id=eq.${encodeURIComponent(post.section_id)}&select=color`)) || [] : [];
+  let v = 2166136261;
+  for (const ch of `${post.title}|${section?.color || ''}`) { v ^= ch.codePointAt(0); v = Math.imul(v, 16777619); }
+  return `${siteUrl.replace(/\/$/, '')}/api/cover?p=${post.id}&v=${(v >>> 0).toString(36)}`;
+}
+
+// The channel post for an article: the title and link as the photo's
+// caption, and its Read button. No summary.
+function channelPost(post, siteUrl, photo) {
   const link = `${siteUrl.replace(/\/$/, '')}/article/${post.slug}`;
-  const excerpt = (post.excerpt || '').length > 600 ? post.excerpt.slice(0, 600).replace(/\s+\S*$/, '') + '…' : post.excerpt || '';
-  const text = [`<b>${html(post.title)}</b>`, html(excerpt), html(link)].filter(Boolean).join('\n\n');
+  const text = `<b>${html(post.title)}</b>\n\n${html(link)}`;
   const reply_markup = { inline_keyboard: [[{ text: READ_BUTTON[post.lang === 'dv' ? 1 : 0], url: link }]] };
   // What the channel post depends on: the title, the photo and the link. Edits
   // to the article text alone leave the channel post as it is.
-  const hash = [post.title, post.cover_url || '', post.slug].join('\u0001');
+  const hash = ['v2', post.title, photo || '', post.slug].join('\u0001');
   return { link, text, reply_markup, hash };
 }
 
 // Sends the channel post. Returns its message id, or null.
 async function sendPost(post, siteUrl) {
   const chat_id = env('TELEGRAM_CHANNEL_ID');
-  const { link, text, reply_markup, hash } = channelPost(post, siteUrl);
-  let sent = null, photo = null;
-  if (post.cover_url) {
-    sent = await tg('sendPhoto', { chat_id, photo: post.cover_url, caption: text, parse_mode: 'HTML', reply_markup });
-    if (sent) photo = post.cover_url;
-  }
-  if (!sent) sent = await tg('sendMessage', { chat_id, text, parse_mode: 'HTML', link_preview_options: { url: link, prefer_large_media: true }, reply_markup });
-  return sent?.message_id ? { telegram_message_id: sent.message_id, telegram_photo: photo, telegram_hash: hash } : null;
+  const wanted = await photoFor(post, siteUrl);
+  const { link, text, reply_markup, hash } = channelPost(post, siteUrl, wanted);
+  let photo = null;
+  let sent = await tg('sendPhoto', { chat_id, photo: wanted, caption: text, parse_mode: 'HTML', reply_markup });
+  if (sent) photo = wanted;
+  // If Telegram can't take the photo, the post still goes out as text.
+  else sent = await tg('sendMessage', { chat_id, text, parse_mode: 'HTML', link_preview_options: { url: link, prefer_large_media: true }, reply_markup });
+  return sent?.message_id ? { telegram_message_id: sent.message_id, telegram_photo: photo, telegram_hash: photo ? hash : null } : null;
 }
 
 const loadPost = async postId => ((await db(`posts?id=eq.${encodeURIComponent(postId)}&select=${POST_FIELDS}`)) || [])[0] || null;
@@ -88,8 +99,8 @@ export async function announce(postId, siteUrl) {
 }
 
 // Keeps an article's channel post in step with the website: when its title or
-// photo changes, the post is changed to match (a photo added or removed means
-// a fresh post); edits to the text alone change nothing. When
+// photo changes, the post is changed to match (an old text-only post is
+// replaced by a photo post); edits to the text alone change nothing. When
 // the article is no longer live it is removed. Returns 'updated', 'removed',
 // 'unchanged', 'skipped' or 'failed'.
 export async function syncPost(postId, siteUrl) {
@@ -99,28 +110,24 @@ export async function syncPost(postId, siteUrl) {
   if (!isLive(post)) return removePost(postId);
   const chat_id = env('TELEGRAM_CHANNEL_ID');
   const message_id = post.telegram_message_id;
-  const { text, reply_markup, hash } = channelPost(post, siteUrl);
+  const photo = await photoFor(post, siteUrl);
+  const { text, reply_markup, hash } = channelPost(post, siteUrl, photo);
   if (hash === post.telegram_hash) return 'unchanged';
   const save = body => db(`posts?id=eq.${encodeURIComponent(postId)}`, { method: 'PATCH', body });
   const unchanged = out => out.ok || /not modified/i.test(out.description || '');
-  // Telegram cannot turn a text post into a photo post (or back): replace it.
-  if (!!post.telegram_photo !== !!post.cover_url) {
+  // Telegram cannot turn a text post into a photo post: replace it.
+  if (!post.telegram_photo) {
     const sent = await sendPost(post, siteUrl);
     if (!sent) return 'failed';
     await tgCall('deleteMessage', { chat_id, message_id });
     await save(sent);
     return 'updated';
   }
-  let out;
-  if (post.cover_url && post.cover_url !== post.telegram_photo) {
-    out = await tgCall('editMessageMedia', { chat_id, message_id, media: { type: 'photo', media: post.cover_url, caption: text, parse_mode: 'HTML' }, reply_markup });
-  } else if (post.cover_url) {
-    out = await tgCall('editMessageCaption', { chat_id, message_id, caption: text, parse_mode: 'HTML', reply_markup });
-  } else {
-    out = await tgCall('editMessageText', { chat_id, message_id, text, parse_mode: 'HTML', link_preview_options: { url: channelPost(post, siteUrl).link, prefer_large_media: true }, reply_markup });
-  }
+  const out = photo !== post.telegram_photo
+    ? await tgCall('editMessageMedia', { chat_id, message_id, media: { type: 'photo', media: photo, caption: text, parse_mode: 'HTML' }, reply_markup })
+    : await tgCall('editMessageCaption', { chat_id, message_id, caption: text, parse_mode: 'HTML', reply_markup });
   if (!unchanged(out)) return 'failed';
-  await save({ telegram_photo: post.cover_url || null, telegram_hash: hash });
+  await save({ telegram_photo: photo, telegram_hash: hash });
   return 'updated';
 }
 
