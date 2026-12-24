@@ -31,6 +31,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,7 +44,10 @@ from html.parser import HTMLParser
 MODEL = "k2-fsa/OmniVoice"
 STEPS = 16  # the model's "faster" setting; 32 is its default
 VERSION = f"omnivoice-1-{STEPS}"  # change to make every article again
-BUDGET_MIN = float(os.environ.get("BUDGET_MIN", "90"))
+BUDGET_MIN = float(os.environ.get("BUDGET_MIN", "100"))  # then stop and let the next run carry on
+# Pieces already read are kept here (the workflow carries the folder from run
+# to run), so a long article that needs more than one run is never started over.
+WORK = os.path.expanduser(os.environ.get("VOICE_WORK", "~/voice-work"))
 GAP_S = 0.45  # quiet between pieces
 
 URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -254,22 +258,36 @@ def load_model():
     return model
 
 
-def speak(model, texts, prompt=None):
-    """Returns the samples and when each piece starts, in seconds."""
+class OutOfTime(Exception):
+    pass
+
+
+def speak(model, texts, prompt=None, keep=None):
+    """Returns the samples and when each piece starts, in seconds. With keep (a
+    folder), each piece is saved there as it is made and taken from there when
+    already made; it stops with OutOfTime when the run's time is used up."""
     import numpy as np
 
     rate = model.sampling_rate
     gap = np.zeros(int(GAP_S * rate), dtype="float32")
     out, marks, at = [], [], 0.0
-    for text in texts:
-        t = time.time()
-        kw = {"voice_clone_prompt": prompt} if prompt is not None else {}
-        audio = model.generate(text=text, language=lang_of(text), num_step=STEPS, **kw)[0]
-        audio = np.asarray(audio, dtype="float32").reshape(-1)
+    for i, text in enumerate(texts):
+        saved = keep and os.path.join(keep, f"{i}.npy")
+        if saved and os.path.exists(saved):
+            audio = np.load(saved)
+        else:
+            if keep and (time.time() - START) / 60 > BUDGET_MIN:
+                raise OutOfTime()
+            t = time.time()
+            kw = {"voice_clone_prompt": prompt} if prompt is not None else {}
+            audio = model.generate(text=text, language=lang_of(text), num_step=STEPS, **kw)[0]
+            audio = np.asarray(audio, dtype="float32").reshape(-1)
+            if saved:
+                np.save(saved, audio)
+            log(f"  {len(text.split())} words -> {len(audio) / rate:.1f} s of audio in {time.time() - t:.1f} s")
         marks.append(round(at, 2))
         out += [audio, gap]
         at += (len(audio) + len(gap)) / rate
-        log(f"  {len(text.split())} words -> {len(audio) / rate:.1f} s of audio in {time.time() - t:.1f} s")
     return np.concatenate(out) if out else np.zeros(0, dtype="float32"), rate, marks
 
 
@@ -333,9 +351,17 @@ def main():
             todo.append((post, v, texts, digest))
         elif (post.get("audio_voice") or "") != v["name"]:
             rest(f"posts?id=eq.{post['id']}", "PATCH", {"audio_voice": v["name"] or None})
+    # Pieces kept for articles that are done or changed since are not needed.
+    wanted = {f"{post['id']}-{digest}" for post, _, _, digest in todo}
+    os.makedirs(WORK, exist_ok=True)
+    for name in os.listdir(WORK):
+        if name not in wanted:
+            shutil.rmtree(os.path.join(WORK, name), ignore_errors=True)
     log(f"{len(todo)} article(s) to read aloud")
     if not todo:
         return
+    # Shortest first, so most articles are ready soonest.
+    todo.sort(key=lambda item: sum(len(x.split()) for x in item[2]))
 
     model = load_model()
     send_to_channel = channel_on()
@@ -344,11 +370,6 @@ def main():
     done = 0
     with tempfile.TemporaryDirectory() as tmp:
         for post, v, texts, digest in todo:
-            if (time.time() - START) / 60 > BUDGET_MIN:
-                summary(f"Stopped for time; {len(todo) - done} article(s) left for the next run.")
-                with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
-                    f.write("more=true\n")
-                break
             if v["profile_id"] not in prompts:
                 clip = os.path.join(tmp, "clip")
                 with open(clip, "wb") as f:
@@ -357,7 +378,15 @@ def main():
                 prompts[v["profile_id"]] = model.create_voice_clone_prompt(ref_audio=clip + ".wav", ref_text=v["ref_text"])
             t = time.time()
             log(f"Article {post['id']}: {len(texts)} pieces")
-            samples, rate, marks = speak(model, texts, prompts[v["profile_id"]])
+            keep = os.path.join(WORK, f"{post['id']}-{digest}")
+            os.makedirs(keep, exist_ok=True)
+            try:
+                samples, rate, marks = speak(model, texts, prompts[v["profile_id"]], keep)
+            except OutOfTime:
+                summary(f"Stopped for time; {len(todo) - done} article(s) left for the next run, which carries on where this one stopped.")
+                with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
+                    f.write("more=true\n")
+                break
             mp3 = os.path.join(tmp, f"{post['id']}.mp3")
             to_mp3(samples, rate, mp3)
             path = f"{post['id']}-{digest}.mp3"
@@ -369,6 +398,7 @@ def main():
                 fields["telegram_audio_id"] = channel_audio(post, public + path, v["name"])
                 channel_buttons(post, fields["telegram_audio_id"])
             rest(f"posts?id=eq.{post['id']}", "PATCH", fields)
+            shutil.rmtree(keep, ignore_errors=True)
             if post["author_id"] not in accounts:
                 accounts[post["author_id"]] = writer_accounts(post["author_id"])
             tell_writer(post, accounts[post["author_id"]])

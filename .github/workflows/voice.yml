@@ -28,7 +28,7 @@ permissions:
 jobs:
   read-aloud:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 150   # it stops itself after 100 minutes and starts the next run
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,6 +41,12 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: omnivoice-model-v1
+      - name: Keep the pieces already read, for long articles
+        uses: actions/cache@v4
+        with:
+          path: ~/voice-work
+          key: voice-work-${{ github.run_id }}
+          restore-keys: voice-work-
       - name: Install
         run: |
           sudo apt-get -qq install -y ffmpeg > /dev/null
