@@ -59,19 +59,19 @@ export function thaanaToggle() {
 }
 
 // ----- Image with a required description -----
-export async function askImageDetails(src, { caption = true } = {}) {
+export async function askImageDetails(src, { caption = true, alt = '', captionText = '', saveLabel = t('add_image') } = {}) {
   return modal({
     title: t('describe_image'),
     body: `
       <img class="dlg-preview" src="${esc(src)}" alt="">
       <label class="field"><span>${esc(t('image_description'))}</span>
-        <textarea id="img-alt" rows="2" required dir="auto"></textarea>
+        <textarea id="img-alt" rows="2" required dir="auto">${esc(alt)}</textarea>
         <small>${esc(t('image_description_hint'))}</small></label>
-      ${caption ? `<label class="field"><span>${esc(t('image_caption'))}</span><input id="img-cap" dir="auto"><small>${esc(t('image_caption_hint'))}</small></label>` : ''}`,
+      ${caption ? `<label class="field"><span>${esc(t('image_caption'))}</span><input id="img-cap" dir="auto" value="${esc(captionText)}"><small>${esc(t('image_caption_hint'))}</small></label>` : ''}`,
     actions: [
       { label: t('cancel'), value: null },
       {
-        label: t('add_image'), kind: 'primary',
+        label: saveLabel, kind: 'primary',
         validate: dlg => { const ok = dlg.querySelector('#img-alt').value.trim().length > 2; if (!ok) { toast(t('image_description_needed'), 'error'); dlg.querySelector('#img-alt').focus(); } return ok; },
         value: dlg => ({ alt: dlg.querySelector('#img-alt').value.trim(), caption: dlg.querySelector('#img-cap')?.value.trim() || '' }),
       },
@@ -192,6 +192,22 @@ export function createEditor(host, { html = '', label, onChange, upload, placeho
     changed();
   }
 
+  // Tapping a picture in the text opens its description, to add or change it.
+  ed.addEventListener('click', async e => {
+    const img = e.target.closest('img');
+    if (!img || !ed.contains(img)) return;
+    const fig = img.closest('figure');
+    const cap = fig?.querySelector('figcaption');
+    const details = await askImageDetails(img.getAttribute('src'), { caption: !!fig, alt: img.getAttribute('alt') || '', captionText: cap?.textContent || '', saveLabel: t('save') });
+    if (!details) return;
+    img.setAttribute('alt', details.alt);
+    if (fig) {
+      if (details.caption) { const c = cap || fig.appendChild(document.createElement('figcaption')); c.textContent = details.caption; } else cap?.remove();
+    }
+    toast(t('image_described'));
+    changed();
+  });
+
   bar.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
   bar.addEventListener('click', e => {
     const id = e.target.closest('[data-fmt]')?.dataset.fmt;
@@ -253,5 +269,7 @@ export function createEditor(host, { html = '', label, onChange, upload, placeho
     getHTML: () => sanitizeHtml(ed.innerHTML),
     setHTML: value => { ed.innerHTML = sanitizeHtml(value) || '<p><br></p>'; markEmpty(); },
     focus: () => ed.focus(),
+    // Pictures in the text that have no description yet.
+    undescribed: () => [...ed.querySelectorAll('img')].filter(i => (i.getAttribute('alt') || '').trim().length < 3),
   };
 }

@@ -46,10 +46,11 @@ export async function reloadStructure() {
 }
 
 // A person's round photo, or their first letter when they have none.
-// Decorative by default (the name is always written beside it).
+// Decorative by default (the name is always written beside it). Where a
+// photo is described (alt given), the writer's own description is used.
 export function avatar(person, cls = '', alt = '') {
   const name = nameOf(person);
-  if (person?.avatar_url) return `<img class="avatar ${cls}" src="${esc(person.avatar_url)}" alt="${esc(alt)}" loading="lazy">`;
+  if (person?.avatar_url) return `<img class="avatar ${cls}" src="${esc(person.avatar_url)}" alt="${esc(alt && (person.avatar_alt || alt))}" loading="lazy">`;
   return `<span class="avatar ${cls}" ${alt ? `role="img" aria-label="${esc(alt)}"` : 'aria-hidden="true"'}>${esc(name.slice(0, 1))}</span>`;
 }
 

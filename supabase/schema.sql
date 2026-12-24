@@ -27,6 +27,8 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists title         text not null default '';
 alter table public.profiles add column if not exists location      text not null default '';
 alter table public.profiles add column if not exists website       text not null default '' check (website = '' or website ~ '^https://');
+-- What the photo shows, for screen readers. The photo shows on the site only once it has one.
+alter table public.profiles add column if not exists avatar_alt    text not null default '';
 alter table public.profiles add column if not exists vis_photo    text not null default 'articles' check (vis_photo    in ('articles', 'profile', 'private'));
 alter table public.profiles add column if not exists vis_bio      text not null default 'articles' check (vis_bio      in ('articles', 'profile', 'private'));
 alter table public.profiles add column if not exists vis_title    text not null default 'articles' check (vis_title    in ('articles', 'profile', 'private'));
@@ -92,6 +94,8 @@ create table if not exists public.site_settings (
   updated_at   timestamptz not null default now()
 );
 alter table public.site_settings add column if not exists logo_url text;
+-- What the logo shows, for screen readers. The uploaded logo is used only once it has one.
+alter table public.site_settings add column if not exists logo_alt text not null default '';
 alter table public.site_settings add column if not exists telegram_on boolean not null default true;
 alter table public.site_settings add column if not exists push_on boolean not null default true;
 alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');
@@ -237,7 +241,8 @@ create view public.authors as
                 or lower(trim(display_name)) = lower(split_part(email, '@', 1))
               then '' else display_name end                  as display_name,
          case when vis_bio      <> 'private' then bio      else '' end as bio,
-         case when vis_photo    <> 'private' then avatar_url    end  as avatar_url,
+         case when vis_photo    <> 'private' and avatar_alt <> '' then avatar_url end as avatar_url,
+         case when vis_photo    <> 'private' and avatar_alt <> '' then avatar_alt else '' end as avatar_alt,
          case when vis_title    <> 'private' then title    else '' end as title,
          case when vis_location <> 'private' then location else '' end as location,
          case when vis_website  <> 'private' then website  else '' end as website,
@@ -448,7 +453,7 @@ drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update
   using (id = auth.uid()) with check (id = auth.uid());
 revoke update on public.profiles from anon, authenticated;
-grant update (display_name, bio, avatar_url, title, location, website,
+grant update (display_name, bio, avatar_url, avatar_alt, title, location, website,
                vis_photo, vis_bio, vis_title, vis_location, vis_website) on public.profiles to authenticated;
 grant select on public.authors to anon, authenticated;
 

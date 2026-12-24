@@ -13,7 +13,7 @@ const ROLES = ['editor', 'writer'];
 // cut to size; the website must be an https address.
 function profileFields(b) {
   const out = {};
-  for (const [k, max] of [['display_name', 80], ['bio', 300], ['title', 80], ['location', 80]]) if (typeof b[k] === 'string') out[k] = b[k].trim().slice(0, max);
+  for (const [k, max] of [['display_name', 80], ['bio', 300], ['title', 80], ['location', 80], ['avatar_alt', 300]]) if (typeof b[k] === 'string') out[k] = b[k].trim().slice(0, max);
   if (typeof b.website === 'string') out.website = /^https:\/\/\S+$/.test(b.website.trim()) ? b.website.trim().slice(0, 200) : '';
   if (b.avatar_url === null || (typeof b.avatar_url === 'string' && /^https:\/\//.test(b.avatar_url))) out.avatar_url = b.avatar_url;
   for (const k of ['photo', 'bio', 'title', 'location', 'website']) if (['articles', 'profile', 'private'].includes(b['vis_' + k])) out['vis_' + k] = b['vis_' + k];

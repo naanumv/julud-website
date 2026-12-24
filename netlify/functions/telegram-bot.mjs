@@ -170,7 +170,27 @@ async function finish(from, chatId, writer, base) {
   await db(`telegram_sessions?telegram_user_id=eq.${from.id}`, { method: 'DELETE' });
   const sectionName = a.section ? sectionLabel(lang, a.section) : '';
   await say(chatId, savedText(lang, { ...a, cover_url, cover_alt: a.cover_alt }, sectionName) + (a.title_made ? bt(lang, 'title_made') : ''), draftButtons(lang, base, post, writer, sections, a.section?.id));
+  // A photo with no description: the writer's next message becomes it.
+  if (cover_url && !a.cover_alt) {
+    await db('telegram_sessions', { method: 'POST', body: { telegram_user_id: from.id, profile_id: writer.id, chat_id: chatId, parts: [{ alt_for: post.id }] } });
+    await say(chatId, bt(lang, 'ask_alt'));
+  }
   return null;
+}
+
+// ----- The cover photo's description, sent after Done -----
+async function saveAlt(msg, writer, base, postId) {
+  const lang = writer.telegram_lang;
+  await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
+  const alt = msg.text.trim().slice(0, 300);
+  const [post] = await db(`posts?id=eq.${postId}&select=id,slug,title,body_text,reading_minutes,cover_url,cover_alt,status,author_id,section_id`) || [];
+  if (!post || post.author_id !== writer.id) return say(msg.chat.id, bt(lang, 'gone'));
+  const done = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { cover_alt: alt } });
+  if (!done?.length) return say(msg.chat.id, bt(lang, 'error'));
+  const sections = await db(SECTIONS) || [];
+  const sec = sections.find(s => s.id === post.section_id);
+  const words = (post.body_text || '').split(/\s+/).filter(Boolean).length;
+  return say(msg.chat.id, bt(lang, 'alt_saved', { alt }) + '\n\n' + savedText(lang, { ...post, cover_alt: alt, words }, sec ? sectionLabel(lang, sec) : ''), draftButtons(lang, base, post, writer, sections, post.section_id));
 }
 
 // ----- Choosing the section under a draft -----
@@ -216,7 +236,11 @@ async function decide(cb, writer, base, action, postId) {
   }
   if (!canPublish(writer)) return bt(lang, 'not_allowed');
   if (!post.title || (post.body_text || '').length < 20 || !post.section_id) return bt(lang, 'need_text');
-  if (post.cover_url && !post.cover_alt.trim()) return bt(lang, 'no_alt_alert');
+  if (post.cover_url && !post.cover_alt.trim()) {
+    await db(`telegram_sessions?telegram_user_id=eq.${cb.from.id}`, { method: 'DELETE' });
+    await db('telegram_sessions', { method: 'POST', body: { telegram_user_id: cb.from.id, profile_id: writer.id, chat_id: cb.message.chat.id, parts: [{ alt_for: post.id }] } });
+    return bt(lang, 'no_alt_alert');
+  }
   const live = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { status: 'published', published_at: new Date().toISOString() } });
   if (!live?.length) return bt(lang, 'error');
   await announceAll(post.id, base);
@@ -252,6 +276,12 @@ async function onMessage(msg, base) {
     return note && say(msg.chat.id, note);
   }
   if (!msg.text && !msg.photo) return say(msg.chat.id, bt(lang, 'only_text'));
+  // Waiting for the cover photo's description: a plain text message is it.
+  const waiting = await sessionFor(msg.from.id);
+  if (waiting?.parts?.[0]?.alt_for) {
+    if (msg.text && !msg.text.startsWith('/')) return saveAlt(msg, writer, base, waiting.parts[0].alt_for);
+    await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
+  }
   return addPart(msg, writer);
 }
 

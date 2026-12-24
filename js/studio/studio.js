@@ -7,7 +7,7 @@ import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { writeView } from './write.js';
 import { peopleView, structureView, siteView, pageEditView } from './admin.js';
-import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
+import { profileFieldsHtml, wireProfileFields, readProfileFields, photoWaits } from './profile-form.js';
 import { telegramPanel } from './telegram-link.js';
 
 // The everyday tabs first; the owner's set-up tabs sit in their own group.
@@ -327,7 +327,7 @@ async function profileView(box) {
         await reloadStructure();
         app.refreshChrome();
         // Shown as a message, and read out with the page they land on.
-        showToast(t('profile_saved'));
+        showToast(t(photoWaits(f) ? 'photo_waits_description' : 'profile_saved'));
         app.flash = t('profile_saved');
         const back = app.previousPath && !app.previousPath.startsWith('/studio/profile') && !app.previousPath.startsWith('/login') ? app.previousPath : '/studio';
         go(back);

@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { url, go } from '../router.js';
 import { coverArt } from '../art.js';
 import { createEditor, attachThaana } from './editor.js';
-import { profileFieldsHtml, wireProfileFields, readProfileFields } from './profile-form.js';
+import { profileFieldsHtml, wireProfileFields, readProfileFields, photoWaits } from './profile-form.js';
 
 const COLORS = ['#d8342c', '#2c8a57', '#3b46a8', '#8b3a78', '#1a6fa8', '#c46a12', '#0e7c7b', '#b8326f', '#5b4bc4', '#7a6a12', '#2f5d8a', '#a14a2a'];
 
@@ -108,14 +108,15 @@ export async function peopleView(box) {
           actions: [{ label: t('cancel'), value: null }, {
             label: t('save'), kind: 'primary',
             validate: d => { d.profile = readProfileFields(d, photo); return !!d.profile; },
-            value: d => ({ ...d.profile, id: person.id, role: d.querySelector('[name=role]:checked').value, can_publish: d.querySelector('[name=can_publish]').checked }),
+            value: d => ({ ...d.profile, id: person.id, role: d.querySelector('[name=role]:checked').value, can_publish: d.querySelector('[name=can_publish]').checked, waits: photoWaits(d) }),
           }],
           onOpen: d => { photo = wireProfileFields(d, blob => app.store.uploadImage(blob)); },
         });
         if (!data) return;
-        await app.store.people('update', data);
+        const { waits, ...changes } = data;
+        await app.store.people('update', changes);
         people = await paint();
-        toast(t('saved_changes'));
+        toast(t(waits ? 'photo_waits_description' : 'saved_changes'));
       }
       if (b.dataset.act === 'password') {
         const pw = newPassword();
@@ -301,6 +302,13 @@ export async function pageEditView(box, id) {
       titleEl.focus();
       return;
     }
+    // A visible page needs every picture described; a hidden one can wait.
+    const bare = html => [...new DOMParser().parseFromString(html || '', 'text/html').querySelectorAll('img')].some(i => (i.getAttribute('alt') || '').trim().length < 3);
+    if (form.elements.published.checked && (bare(versions.en.body) || bare(versions.dv.body))) {
+      toast(t('page_pictures_need_description'), 'error');
+      editor.el.focus();
+      return;
+    }
     try {
       await app.store.savePage({
         ...(page ? { id: page.id } : { slug: slugify(versions.en.title), position: pages.length }),
@@ -327,13 +335,14 @@ export async function siteView(box) {
     <label class="field"><span>${esc(t('site_name'))}</span><input name="site_name" value="${esc(s.site_name)}" required maxlength="40" dir="auto"></label>
     <fieldset class="opts"><legend>${esc(t('site_logo'))}</legend>
       <div class="photo-row">
-        <div class="logo-preview" data-logo>${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="${esc(t('current_logo'))}">` : `<span class="hint">${esc(t('built_in_logo'))}</span>`}</div>
+        <div class="logo-preview" data-logo>${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="${esc(s.logo_alt || t('current_logo'))}">` : `<span class="hint">${esc(t('built_in_logo'))}</span>`}</div>
         <div><p class="hint">${esc(t('logo_hint'))}</p>
           <div class="row-btns">
             <button type="button" class="btn" data-act="logo">${icon('image')}<span>${esc(t(s.logo_url ? 'change_logo' : 'upload_logo'))}</span></button>
             ${s.logo_url ? `<button type="button" class="btn ghost danger" data-act="unlogo">${icon('trash')}<span>${esc(t('remove_logo'))}</span></button>` : ''}
           </div></div>
       </div>
+      ${s.logo_url ? `<label class="field"><span>${esc(t('logo_description'))}</span><input name="logo_alt" value="${esc(s.logo_alt || '')}" maxlength="200" dir="auto" aria-describedby="logo-alt-hint"><small id="logo-alt-hint">${esc(t(s.logo_alt ? 'logo_description_hint' : 'logo_waits_description'))}</small></label>` : ''}
       <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-logo-input>
     </fieldset>
     <div class="two">
@@ -372,7 +381,7 @@ export async function siteView(box) {
   form.querySelectorAll('[lang="dv"]').forEach(attachThaana);
   const logoInput = $('[data-logo-input]', box);
   const saveLogo = async logo_url => {
-    await app.store.saveSettings({ logo_url });
+    await app.store.saveSettings({ logo_url, logo_alt: '' });
     await refresh();
     await siteView(box);
     $('[data-act="logo"]', box).focus();
@@ -383,7 +392,7 @@ export async function siteView(box) {
     logoInput.value = '';
     if (!file || !/^image\/(png|jpe?g|webp)$/.test(file.type)) { if (file) toast(t('image_type_error'), 'error'); return; }
     announce(t('uploading_image'));
-    try { await saveLogo(await app.store.uploadImage(await squarePhoto(file, 256))); toast(t('logo_saved')); } catch { toast(t('upload_failed'), 'error'); }
+    try { await saveLogo(await app.store.uploadImage(await squarePhoto(file, 256))); toast(t('logo_saved_describe')); box.querySelector('[name="logo_alt"]')?.focus(); } catch { toast(t('upload_failed'), 'error'); }
   });
   $('[data-act="unlogo"]', box)?.addEventListener('click', async () => {
     try { await saveLogo(null); toast(t('logo_removed')); } catch { toast(t('something_wrong'), 'error'); }
@@ -426,6 +435,7 @@ export async function siteView(box) {
     }
     try {
       await app.store.saveSettings({
+        ...(form.elements.logo_alt ? { logo_alt: form.elements.logo_alt.value.trim() } : {}),
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
         about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(), contact_phone: phone,
         default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, push_on: form.elements.push_on.checked,

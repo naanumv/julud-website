@@ -31,6 +31,7 @@ export function profileFieldsHtml(p = {}, id = 'pf') {
         <button type="button" class="btn" data-pick-photo>${icon('image')}<span>${esc(t(defaults.avatar_url ? 'change_photo' : 'upload_photo'))}</span></button>
         <button type="button" class="btn ghost danger" data-clear-photo ${defaults.avatar_url ? '' : 'hidden'}>${icon('trash')}<span>${esc(t('remove_photo'))}</span></button>
       </div>
+      <label class="field" data-photo-alt-field ${defaults.avatar_url ? '' : 'hidden'}><span>${esc(t('photo_description'))}</span><textarea id="${id}-photo-alt" name="avatar_alt" rows="2" maxlength="300" dir="auto" aria-describedby="${id}-photo-alt-hint">${esc(defaults.avatar_alt || '')}</textarea><small id="${id}-photo-alt-hint">${esc(t('photo_description_hint'))}</small></label>
       ${show(defaults, 'photo', id, t('profile_photo'))}
       <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-photo-file>
     </div>
@@ -54,6 +55,7 @@ export function wireProfileFields(root, upload) {
   const preview = root.querySelector('[data-photo-preview]');
   const clear = root.querySelector('[data-clear-photo]');
   const nameInput = root.querySelector('[name="display_name"]');
+  const altField = root.querySelector('[data-photo-alt-field]');
   root.querySelectorAll('input[dir="auto"], textarea').forEach(attachThaana);
   root.querySelector('[data-pick-photo]').addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {
@@ -66,13 +68,16 @@ export function wireProfileFields(root, upload) {
       state.avatar_url = await upload(await squarePhoto(f));
       preview.innerHTML = avatar({ avatar_url: state.avatar_url }, 'hero-photo', t('photo_of', { name: nameInput.value }));
       clear.hidden = false;
-      announce(t('photo_ready'));
+      altField.hidden = false;
+      announce(t('photo_ready_describe'));
     } catch { toast(t('upload_failed'), 'error'); }
   });
   clear.addEventListener('click', () => {
     state.avatar_url = null;
     preview.innerHTML = avatar({ display_name: nameInput.value || '?' }, 'hero-photo');
     clear.hidden = true;
+    altField.hidden = true;
+    altField.querySelector('textarea').value = '';
     announce(t('photo_removed'));
   });
   return state;
@@ -93,6 +98,12 @@ function fieldError(input, message) {
   announce(message, true);
 }
 
+// True when there is a photo but no description yet, so it won't show on the site.
+export const photoWaits = root => {
+  const f = root.querySelector('[data-photo-alt-field]');
+  return !!f && !f.hidden && !f.querySelector('textarea').value.trim();
+};
+
 // Reads the fields back. Returns null (and points at the problem) when invalid.
 export function readProfileFields(root, state) {
   const get = n => root.querySelector(`[name="${n}"]`);
@@ -107,5 +118,6 @@ export function readProfileFields(root, state) {
   if (out.website && !/^https:\/\/\S+$/.test(out.website)) { fieldError(get('website'), t('website_invalid')); return null; }
   for (const key of ['photo', 'bio', ...TEXT.map(x => x[0])]) out['vis_' + key] = get('vis_' + key).value;
   if (state.avatar_url !== undefined) out.avatar_url = state.avatar_url;
+  out.avatar_alt = get('avatar_alt').value.trim();
   return out;
 }

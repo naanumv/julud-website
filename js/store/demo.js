@@ -20,11 +20,11 @@ const staff = () => ['owner', 'editor'].includes(role());
 const canPublish = () => staff() || !!me()?.can_publish;
 // Same rule as the authors view in schema.sql: private details never reach visitors.
 const publicCard = a => forProfile({
-  id: a.id, display_name: a.display_name, bio: a.bio || '', avatar_url: a.avatar_url || null,
+  id: a.id, display_name: a.display_name, bio: a.bio || '', avatar_url: (a.avatar_alt && a.avatar_url) || null, avatar_alt: a.avatar_url ? a.avatar_alt || '' : '',
   title: a.title || '', location: a.location || '', website: a.website || '', is_owner: a.role === 'owner',
   ...Object.fromEntries(VIS_DETAILS.map(k => ['vis_' + k, a['vis_' + k] || VIS_DEFAULTS[k]])),
 });
-const PROFILE_KEYS = ['display_name', 'bio', 'avatar_url', 'title', 'location', 'website', ...VIS_DETAILS.map(k => 'vis_' + k)];
+const PROFILE_KEYS = ['display_name', 'bio', 'avatar_url', 'avatar_alt', 'title', 'location', 'website', ...VIS_DETAILS.map(k => 'vis_' + k)];
 const profileFields = p => Object.fromEntries(PROFILE_KEYS.filter(k => k in p).map(k => [k, p[k]]));
 const authorOf = p => {
   const a = db.people.find(u => u.id === p.author_id);

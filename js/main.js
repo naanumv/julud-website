@@ -74,8 +74,9 @@ async function render(r) {
 // ---------- Header, ticker, footer ----------
 const builtInLogo = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="var(--brand)"/><circle cx="24" cy="18" r="7.5" fill="var(--sun)"/><path d="M5 31c4.5-3.5 8.5-3.5 13 0s8.5 3.5 13 0 8.5-3.5 12 0v11H5z" fill="#fff" opacity=".95"/><path d="M5 37c4.5-3.5 8.5-3.5 13 0s8.5 3.5 13 0 8.5-3.5 12 0" fill="none" stroke="var(--brand)" stroke-width="2.2"/></svg>`;
 
-// The owner's own logo when one is uploaded, otherwise the built-in sun and waves.
-const logo = () => (app.settings.logo_url ? `<img class="logo" src="${esc(app.settings.logo_url)}" alt="">` : builtInLogo);
+// The owner's own logo once it is uploaded and described, otherwise the
+// built-in sun and waves. The site name is always written beside it.
+const logo = () => (app.settings.logo_url && app.settings.logo_alt?.trim() ? `<img class="logo" src="${esc(app.settings.logo_url)}" alt="">` : builtInLogo);
 
 // A header button: icon always, its words shown on wider screens (and always read out).
 const toolBtn = (tool, ic, label, extra = '') =>

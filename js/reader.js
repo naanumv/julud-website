@@ -198,6 +198,7 @@ function playerBar(state) {
       const act = e.target.closest('[data-player]')?.dataset.player;
       if (act === 'toggle') listen?.toggle();
       if (act === 'stop') { stopListening(); announce(t('listen_stopped')); }
+      if (act === 'back' || act === 'ahead') listen?.skip(act === 'back' ? -1 : 1);
       if (act === 'menu') {
         const menu = bar.querySelector('.player-menu');
         const open = menu.hidden;
@@ -209,7 +210,9 @@ function playerBar(state) {
     bar.innerHTML = `<span class="player-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <p class="player-title"></p>
       <div class="player-btns">
+        <button type="button" class="player-btn" data-player="back" aria-label="${esc(t('listen_back'))}">${icon('back')}</button>
         <button type="button" class="player-btn main" data-player="toggle"></button>
+        <button type="button" class="player-btn" data-player="ahead" aria-label="${esc(t('listen_ahead'))}">${icon('ahead')}</button>
         <button type="button" class="player-btn" data-player="stop" aria-label="${esc(t('stop'))}">${icon('stop')}</button>
         <button type="button" class="player-btn" data-player="menu" aria-expanded="false" aria-controls="player-menu" aria-label="${esc(t('listen_speed_pitch'))}">${icon('speed')}</button>
       </div>
@@ -248,7 +251,8 @@ export function setupListen(box, el) {
     const l = block.closest('[lang]')?.getAttribute('lang') || 'en';
     const voice = voiceFor(l);
     listen.blocks.forEach(b => b.classList.toggle('speaking', b === block));
-    if (!reducedMotion()) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // The page stays where the reader puts it, so they can scroll and read
+    // on their own while it speaks; the paragraph being read is highlighted.
     // No voice says it reads Dhivehi: still try the phone's own voice, since
     // a Thaana engine such as MNS TTS reads it without listing a Dhivehi
     // voice. First the reader's chosen voice (or Dhivehi as the language),
@@ -284,9 +288,19 @@ export function setupListen(box, el) {
     if (tries.length > 1 && !listen.dvOk) setTimeout(() => { if (!synth.paused) failed(); }, 4000);
     synth.speak(u);
   }
+  // Back or forward one paragraph, from wherever it is reading.
+  function skip(step) {
+    if (!listen) return;
+    listen.index = Math.max(0, Math.min(listen.blocks.length - 1, listen.index + step));
+    listen.token++;
+    synth.cancel();
+    if (synth.paused) synth.resume();
+    render('playing');
+    speak();
+  }
   function toggle() {
     if (!listen) {
-      listen = { blocks: blocks(), index: 0, token: 0, render, speak, toggle, stopped: false };
+      listen = { blocks: blocks(), index: 0, token: 0, render, speak, toggle, skip, stopped: false };
       render('playing'); speak(); return;
     }
     if (synth.paused) { synth.resume(); render('playing'); announce(t('resume')); } else { synth.pause(); render('paused'); announce(t('listen_paused_now')); }

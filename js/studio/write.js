@@ -237,6 +237,7 @@ export async function writeView(box, id) {
     if (d.body_text.length < 20) list.push(['text_needed', editor.el]);
     if (!d.section_id) list.push(['section_needed', form.querySelector('[name="section"]')]);
     if (d.cover_url && d.cover_alt.length < 3) list.push(['cover_alt_needed', $('#w-alt', coverBox)]);
+    if (editor.undescribed().length) list.push(['pictures_need_description', editor.el]);
     if (form.elements.when.value === 'later' && !(new Date(form.elements.at.value) > new Date())) list.push(['time_in_past', form.elements.at]);
     return list;
   }

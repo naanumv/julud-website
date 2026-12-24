@@ -10,6 +10,7 @@ const field = key => (key === 'photo' ? 'avatar_url' : key);
 export function forProfile(p) {
   const out = { ...p };
   for (const k of VIS_DETAILS) if ((p['vis_' + k] || VIS_DEFAULTS[k]) === 'private') out[field(k)] = k === 'photo' ? null : '';
+  if (!out.avatar_url) out.avatar_alt = '';
   return out;
 }
 
@@ -18,5 +19,6 @@ export function forArticles(p) {
   if (!p) return p;
   const out = { ...p };
   for (const k of VIS_DETAILS) if ((p['vis_' + k] || VIS_DEFAULTS[k]) !== 'articles') out[field(k)] = k === 'photo' ? null : '';
+  if (!out.avatar_url) out.avatar_alt = '';
   return out;
 }
