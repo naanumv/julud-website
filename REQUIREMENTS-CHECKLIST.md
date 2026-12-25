@@ -17,7 +17,7 @@ Nothing here has been run on a real phone yet.
 | 7 | Forward | Checked | Opens New message with the text; selection forwards several. |
 | 8 | Reply | Checked | Puts a short quote at the start of the box (SMS has no threaded replies, said when added). |
 | 9 | Share | Checked | Android share sheet with the message text; selection shares several. |
-| 10 | Two SIMs: choose per message, default SIM | Checked; phone test | SIM button by the text box (only with 2 SIMs), remembered per chat; Settings > Default SIM. |
+| 10 | Two SIMs: choose per message, default SIM | Checked; phone test | SIM button by the text box (only with 2 SIMs). Saved per person ("Always for Ali" or "Just this message"), also changeable in the chat profile; Settings > Default SIM for everyone else. |
 | 11 | Contacts: names, photos, open contact, pick from contacts | Checked; phone test | `Contacts`, contact picker, Open contact / Add to contacts. |
 | 12 | Send to several people at once | Checked; phone test | New message takes many numbers; each gets their own SMS. |
 | 13 | Saved groups; one message to the whole group | Checked; phone test | `GroupsActivity`, `GroupEditActivity`, `GroupActivity`, `Groups` store. |
@@ -37,7 +37,17 @@ Nothing here has been run on a real phone yet.
 | 27 | Smart features | Checked | Quick replies (editable), one-time code copy, pinned chats, open link / call number found in a message, try again, details. |
 | 28 | Clean code, nothing unused | Checked | Lint run on every build; unused strings checked; no leftover code. |
 | 29 | Build, test, installable APK | Checked | GitHub Actions runs unit tests, Android Lint, and builds the APK on every push; same signing key between builds. |
-
-## Automatic tests (run on every build)
-- `PduTest`: an MMS with a picture and English + Dhivehi text is written and read back byte for byte; a network's download notice gives the right address and sender; a 200 KB voice message survives.
-- `TextToolsTest`: one-time codes are found (also when followed by a full stop) and prices are not; search finds every match, in English and Dhivehi; sender names are told apart from numbers.
+| 30 | Select all on the top bar, "N unread messages" | Checked | Selection bar in chats and the list; turns into Unselect all. |
+| 31 | Sent, delivered, failed on chats and messages | Checked; phone test | Icon and colour, spoken first: "You, delivered: ...". |
+| 32 | Retry for each person in a group, or for all | Checked; phone test | Tap a person who didn't get it, or Try again for N people. |
+| 33 | Filters: All, Unread, Groups, Business and services, Unknown numbers | Checked | Counts on each filter; Select all and bulk actions inside a filter. |
+| 34 | In-app contact list with ticks, Add button for a typed number | Checked; phone test | `ContactPickerActivity`; keyboard Done also adds. |
+| 35 | Copy code and Open link buttons | Checked; phone test | Under the message and on the chat row; Copy code, Open link and Copy link also in message options. Other apps' code autofill isn't blocked: the app never aborts the incoming SMS broadcast. |
+| 36 | App icon badge with exact unread count | Checked; phone test | Each chat's notification carries its unread count; launchers that show numbers add them up (some show only a dot). |
+| 37 | Animations | Checked | Screens rise in, chats fade in; skipped when Remove animations is on. |
+| 38 | SIM per person in group sends | Checked; phone test | Each person's message goes from their saved SIM, or pick one SIM for the whole send; the delivery list says which SIM. |
+| 39 | Notification settings, Telegram style | Checked; phone test | Settings > Notifications: Personal chats, Groups, Service messages, each with its own sound (phone's own sound screen) and Exceptions (own sound, silent, off; add and remove). |
+| 40 | Chat profile with Call | Checked; phone test | Tap the chat name: Call (from the saved SIM on Android 11+), contact, this chat's notifications, saved SIM; groups list each person. |
+| 41 | Read new messages aloud | Checked; phone test | Off by default. Who sent it, or with the message; always or only with the screen off. Quiet on silent/vibrate, calls, Do Not Disturb, silent chats. |
+| 42 | Settings organised in sections | Checked | Sending and SIMs, Notifications, Reading aloud, Text and display. |
+| 43 | About MNS Technologies | On hold | Waiting for the approved text and contact details. |

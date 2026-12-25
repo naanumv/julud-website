@@ -65,6 +65,13 @@ No real-phone or user testing has been done yet. Testing by blind, low-vision, d
 7. Check mark and pin icons were not marked decorative (Lint): hidden from TalkBack, as the row says Selected / Pinned.
 8. A one-time code followed by a full stop wasn't found (unit test): fixed.
 
+## Round 3 additions
+- Copy code and Open link are real buttons under the message, each its own TalkBack stop, never covering the screen; also in the actions menu.
+- Settings pages use headings for each section, two-line rows read as one item with "double tap to change", and the phone's own accessible sound picker for sounds.
+- Every choice dialog (SIM, notification mode) announces the result, e.g. "SIM 1 saved for Ali".
+- Read aloud is off by default, so it never surprises a TalkBack user with a second voice.
+- Animations are skipped when Remove animations is on.
+
 ## Needs a real phone
 - TalkBack: speech order and wording on Android 10 to 15, with Google and Samsung TalkBack.
 - Switch Access and a hardware keyboard.
