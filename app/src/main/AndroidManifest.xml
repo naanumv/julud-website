@@ -39,10 +39,12 @@
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- New message: also opens for sms:, smsto:, mms: and mmsto: links and shared text. -->
+        <!-- New message. Also opens for sms: links, shared text and links, and shared or opened
+             TXT, Word (.docx) and OpenDocument (.odt) files, putting their words in the message box. -->
         <activity
             android:name=".ui.ComposeActivity"
             android:exported="true"
+            android:label="@string/new_message"
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -55,16 +57,47 @@
                 <data android:scheme="mms" />
                 <data android:scheme="mmsto" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter android:label="@string/share_target_label">
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_target_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
             </intent-filter>
         </activity>
 
         <activity
+            android:name=".ui.GroupsActivity"
+            android:exported="false"
+            android:label="@string/groups"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.GroupActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.GroupsActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.GroupEditActivity"
+            android:exported="false"
+            android:label="@string/new_group"
+            android:parentActivityName=".ui.GroupsActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ui.SearchActivity"
             android:exported="false"
+            android:label="@string/search"
             android:parentActivityName=".ui.MainActivity"
             android:windowSoftInputMode="stateVisible" />
 

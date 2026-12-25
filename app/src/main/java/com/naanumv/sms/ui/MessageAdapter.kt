@@ -1,6 +1,15 @@
 package com.naanumv.sms.ui
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,16 +22,16 @@ import com.naanumv.sms.R
 import com.naanumv.sms.data.Message
 import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.util.Format
+import com.naanumv.sms.util.TextTools
 
 class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     interface Listener {
         fun onMessageClick(message: Message)
         fun onToggleSelect(message: Message)
-        fun onCopy(message: Message)
-        fun onForward(message: Message)
-        fun onDelete(message: Message)
-        fun onResend(message: Message)
+
+        /** Reply, Copy, Share and the rest, for the TalkBack actions menu. */
+        fun actionsFor(message: Message): List<Pair<String, () -> Unit>>
     }
 
     private sealed class Row {
@@ -46,6 +55,13 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
     /** SIM names by subscription, shown on each message only when the phone has two SIMs. */
     var simLabels: Map<Int, String> = emptyMap()
+
+    /** Message text size in sp. */
+    var textSize: Float = 16f
+
+    /** Words being searched for in this chat, marked in each message; [currentMatchId] is the one in focus. */
+    var highlight: String = ""
+    var currentMatchId: Long = -1L
 
     val messages: List<Message>
         get() = rows.filterIsInstance<Row.Msg>().map { it.message }
@@ -71,6 +87,9 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     }
 
     fun refreshSelection() = notifyItemRangeChanged(0, itemCount)
+
+    fun positionOf(messageId: Long): Int =
+        rows.indexOfFirst { it is Row.Msg && it.message.id == messageId }
 
     override fun getItemCount() = rows.size
 
@@ -112,7 +131,8 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         val isSelected = m.id in selected
         val selecting = selected.isNotEmpty()
 
-        h.body.text = m.body
+        h.body.text = highlighted(h.body, m)
+        h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
         h.meta.text = listOfNotNull(time, sim, status).joinToString(" · ")
         val problem = m.state == MessageState.FAILED || m.state == MessageState.NOT_DELIVERED
         h.meta.setTextColor(
@@ -143,14 +163,26 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         )
         A11y.setLongClickLabel(h.itemView, ctx.getString(if (isSelected) R.string.action_deselect else R.string.action_select))
 
-        val actions = mutableListOf<Pair<String, () -> Unit>>(
-            ctx.getString(R.string.copy) to { listener.onCopy(m) },
-            ctx.getString(R.string.forward) to { listener.onForward(m) },
-        )
-        if (m.state == MessageState.FAILED) actions.add(ctx.getString(R.string.try_again) to { listener.onResend(m) })
-        actions.add(ctx.getString(R.string.delete) to { listener.onDelete(m) })
+        val actions = listener.actionsFor(m).toMutableList()
         if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggleSelect(m) })
         A11y.setActions(h.itemView, h.actionIds, actions)
+    }
+
+    private fun highlighted(view: TextView, m: Message): CharSequence {
+        val starts = TextTools.matches(m.body, highlight)
+        if (starts.isEmpty()) return m.body
+        val text = SpannableString(m.body)
+        val mark = MaterialColors.getColor(view, R.attr.mvMatch)
+        for (start in starts) {
+            val end = start + highlight.length
+            text.setSpan(BackgroundColorSpan(mark), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(ForegroundColorSpan(Color.BLACK), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (m.id == currentMatchId) {
+                text.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        return text
     }
 
     companion object {

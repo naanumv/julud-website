@@ -1,20 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_primary">#3D5AFE</color>
-    <color name="brand_secondary">#00B8A9</color>
+    <!-- Every text colour pair here was checked to meet WCAG AA contrast (4.5:1, large text 3:1). -->
+    <color name="brand_primary">#304FFE</color>
+    <color name="on_brand_primary">#FFFFFF</color>
     <color name="brand_primary_container">#DEE3FF</color>
     <color name="on_brand_primary_container">#0A1A6B</color>
+    <color name="brand_secondary">#00796B</color>
+    <color name="out_start">#2F45D8</color>
+    <color name="out_end">#00796B</color>
     <color name="surface">#FFFFFF</color>
     <color name="background">#F7F8FC</color>
     <color name="bubble_in">#EDF0F7</color>
     <color name="divider">#1F000000</color>
-    <color name="selection">#2E3D5AFE</color>
+    <color name="selection">#2E304FFE</color>
+    <color name="match">#66FFD54F</color>
     <color name="status_error">#C62828</color>
 
-    <color name="avatar_1">#3D5AFE</color>
-    <color name="avatar_2">#00897B</color>
+    <!-- High contrast -->
+    <color name="hc_text">#000000</color>
+    <color name="hc_surface">#FFFFFF</color>
+    <color name="hc_primary">#1A237E</color>
+    <color name="hc_out">#0D1B8C</color>
+    <color name="hc_match">#FFEB3B</color>
+
+    <color name="avatar_1">#304FFE</color>
+    <color name="avatar_2">#00796B</color>
     <color name="avatar_3">#8E24AA</color>
-    <color name="avatar_4">#E65100</color>
+    <color name="avatar_4">#BF360C</color>
     <color name="avatar_5">#C2185B</color>
     <color name="avatar_6">#2E7D32</color>
     <color name="avatar_7">#0277BD</color>

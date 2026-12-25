@@ -28,7 +28,10 @@
             android:gravity="center"
             android:textColor="@android:color/white"
             android:textSize="21sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="22sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeTextType="uniform" />
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/avatar_photo"
@@ -75,6 +78,15 @@
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:textDirection="firstStrong" />
 
+            <ImageView
+                android:id="@+id/pin_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="6dp"
+                android:src="@drawable/ic_pin"
+                android:visibility="gone"
+                app:tint="?attr/colorPrimary" />
+
             <TextView
                 android:id="@+id/time"
                 android:layout_width="wrap_content"
@@ -106,11 +118,12 @@
             <TextView
                 android:id="@+id/unread_badge"
                 android:layout_width="wrap_content"
-                android:layout_height="22dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_badge"
                 android:gravity="center"
-                android:minWidth="22dp"
+                android:minWidth="24dp"
+                android:minHeight="24dp"
                 android:paddingStart="7dp"
                 android:paddingEnd="7dp"
                 android:textColor="@android:color/white"

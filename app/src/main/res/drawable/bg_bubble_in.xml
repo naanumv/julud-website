@@ -5,5 +5,6 @@
         android:bottomRightRadius="20dp"
         android:topLeftRadius="20dp"
         android:topRightRadius="20dp" />
-    <solid android:color="@color/bubble_in" />
+    <solid android:color="?attr/mvBubbleIn" />
+    <stroke android:width="1.5dp" android:color="?attr/mvBubbleStroke" />
 </shape>

@@ -1,22 +1,21 @@
 package com.naanumv.sms.ui
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.view.MenuItem
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -33,16 +32,19 @@ import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.util.Format
 import com.naanumv.sms.util.Prefs
 import com.naanumv.sms.util.SegmentCounter
+import com.naanumv.sms.util.TextTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One conversation: its messages, and the bar to write back. */
-class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
+/** One conversation: its messages, search inside it, and the bar to write back. */
+class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     companion object {
         private const val EXTRA_THREAD = "thread_id"
         private const val EXTRA_ADDRESS = "address"
+        private const val EXTRA_MESSAGE = "message_id"
+        private const val EXTRA_QUERY = "query"
 
         /** The conversation on screen, so new messages there are read out instead of notified. */
         @Volatile
@@ -52,6 +54,10 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
             Intent(context, ConversationActivity::class.java)
                 .putExtra(EXTRA_THREAD, threadId)
                 .putExtra(EXTRA_ADDRESS, address)
+
+        /** Opens the chat at [messageId], with [query] marked, from the search screen. */
+        fun intentAt(context: Context, threadId: Long, address: String, messageId: Long, query: String): Intent =
+            intent(context, threadId, address).putExtra(EXTRA_MESSAGE, messageId).putExtra(EXTRA_QUERY, query)
     }
 
     private lateinit var binding: ActivityConversationBinding
@@ -71,6 +77,10 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
     private var isResumedNow = false
     private var inSelection = false
 
+    private var matchIds: List<Long> = emptyList()
+    private var matchIndex = -1
+    private var jumpToMessage = -1L
+
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             handler.removeCallbacks(reloadTask)
@@ -81,7 +91,9 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
     private val backCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = clearSelection()
+        override fun handleOnBackPressed() {
+            if (adapter.selected.isNotEmpty()) clearSelection() else closeSearch()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,21 +105,25 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
         address = intent.getStringExtra(EXTRA_ADDRESS).orEmpty()
         if (threadId < 0 && address.isNotEmpty()) threadId = SmsRepository.threadIdFor(this, address)
         name = address
+        jumpToMessage = intent.getLongExtra(EXTRA_MESSAGE, -1L)
 
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
         composer = ComposerController(this, binding.composer, { threadId.takeIf { it >= 0 } }) { text, subId ->
             send(text, subId)
         }
+        setUpSearch()
         onBackPressedDispatcher.addCallback(this, backCallback)
         showNormalToolbar()
-        updateTitle()
+        updateReplyBar()
+        intent.getStringExtra(EXTRA_QUERY)?.takeIf { it.isNotBlank() }?.let { openSearch(it) }
     }
 
     override fun onStart() {
         super.onStart()
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
-        composer.refreshSims()
+        composer.refresh()
+        adapter.textSize = Prefs.textSize(this)
         reload()
     }
 
@@ -153,6 +169,7 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
             contact = info
             name = info.name ?: address
             updateTitle()
+            updateReplyBar()
 
             val sims = Sims.active(ctx)
             adapter.simLabels = if (sims.size > 1) sims.associate { it.subId to it.shortLabel(ctx) } else emptyMap()
@@ -161,7 +178,14 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
             val atBottom = !binding.list.canScrollVertically(1)
             val newOwn = announceChanges(messages)
             adapter.submit(ctx, messages)
-            if (atBottom || newOwn) binding.list.scrollToPosition(adapter.itemCount - 1)
+            if (binding.searchBar.visibility == View.VISIBLE) refreshMatches(keepPosition = true)
+            when {
+                jumpToMessage >= 0 -> {
+                    if (matchIds.isNotEmpty()) focusMatch() else goToMessage(jumpToMessage)
+                    jumpToMessage = -1L
+                }
+                atBottom || newOwn -> binding.list.scrollToPosition(adapter.itemCount - 1)
+            }
             updateSelectionUi()
             if (isResumedNow && messages.any { it.isIncoming && !it.read }) markRead()
         }
@@ -200,12 +224,30 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
 
     private fun say(text: String) = binding.list.announceForAccessibility(text)
 
+    private fun goToMessage(id: Long) {
+        val pos = adapter.positionOf(id)
+        if (pos >= 0) (binding.list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, binding.list.height / 3)
+    }
+
     private fun updateTitle() {
-        binding.toolbar.title = if (inSelection) binding.toolbar.title else name
-        if (!inSelection) binding.toolbar.subtitle = if (contact.name != null) address else null
-        binding.toolbar.menu.findItem(R.id.action_contact)?.setTitle(
+        if (!inSelection) {
+            binding.toolbar.title = name
+            binding.toolbar.subtitle = if (contact.name != null) address else null
+        }
+        title = name
+        val menu = binding.toolbar.menu
+        menu.findItem(R.id.action_contact)?.setTitle(
             if (contact.lookupUri != null) R.string.open_contact else R.string.add_contact
         )
+        menu.findItem(R.id.action_call)?.isVisible = !TextTools.isNamedSender(address)
+    }
+
+    /** Senders such as banks use a name, not a number, and can't receive replies. */
+    private fun updateReplyBar() {
+        val named = TextTools.isNamedSender(address)
+        binding.composer.root.visibility = if (named) View.GONE else View.VISIBLE
+        binding.noReply.visibility = if (named) View.VISIBLE else View.GONE
+        if (named) binding.noReply.text = getString(R.string.no_reply_to_name, address)
     }
 
     private fun send(text: String, subId: Int): Boolean {
@@ -217,6 +259,89 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
         return true
     }
 
+    // ---- Search in this chat ----
+
+    private fun setUpSearch() {
+        binding.searchInput.doAfterTextChanged { refreshMatches(keepPosition = false) }
+        binding.searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                moveMatch(-1)
+                true
+            } else false
+        }
+        binding.matchPrevious.setOnClickListener { moveMatch(-1) }
+        binding.matchNext.setOnClickListener { moveMatch(1) }
+        binding.searchClose.setOnClickListener { closeSearch() }
+    }
+
+    private fun openSearch(query: String = "") {
+        binding.searchBar.visibility = View.VISIBLE
+        if (query.isNotEmpty()) binding.searchInput.setText(query)
+        binding.searchInput.requestFocus()
+        backCallback.isEnabled = true
+    }
+
+    private fun closeSearch() {
+        binding.searchBar.visibility = View.GONE
+        binding.searchInput.setText("")
+        adapter.highlight = ""
+        adapter.currentMatchId = -1L
+        adapter.refreshSelection()
+        backCallback.isEnabled = adapter.selected.isNotEmpty()
+        say(getString(R.string.search_closed))
+    }
+
+    /** Finds the messages holding the searched words; newest match first unless [keepPosition]. */
+    private fun refreshMatches(keepPosition: Boolean) {
+        val query = binding.searchInput.text?.toString()?.trim().orEmpty()
+        if (!loadedOnce) {
+            // The messages aren't loaded yet; reload() finds the matches once they are.
+            adapter.highlight = query
+            return
+        }
+        val previous = matchIds.getOrNull(matchIndex)
+        matchIds = if (query.isEmpty()) emptyList()
+        else adapter.messages.filter { it.body.contains(query, ignoreCase = true) }.map { it.id }
+        matchIndex = when {
+            matchIds.isEmpty() -> -1
+            keepPosition && previous != null && previous in matchIds -> matchIds.indexOf(previous)
+            jumpToMessage in matchIds -> matchIds.indexOf(jumpToMessage)
+            else -> matchIds.lastIndex
+        }
+        adapter.highlight = query
+        adapter.currentMatchId = matchIds.getOrNull(matchIndex) ?: -1L
+        adapter.refreshSelection()
+        updateMatchCount()
+        if (!keepPosition && query.isNotEmpty()) {
+            if (matchIds.isEmpty()) say(getString(R.string.no_matches)) else focusMatch()
+        }
+    }
+
+    private fun moveMatch(step: Int) {
+        if (matchIds.isEmpty()) {
+            say(getString(R.string.no_matches))
+            return
+        }
+        matchIndex = (matchIndex + step + matchIds.size) % matchIds.size
+        adapter.currentMatchId = matchIds[matchIndex]
+        adapter.refreshSelection()
+        updateMatchCount()
+        focusMatch()
+    }
+
+    private fun updateMatchCount() {
+        binding.matchCount.text =
+            if (matchIds.isEmpty()) "" else getString(R.string.match_count, matchIndex + 1, matchIds.size)
+    }
+
+    private fun focusMatch() {
+        val id = matchIds.getOrNull(matchIndex) ?: return
+        goToMessage(id)
+        val m = adapter.messages.firstOrNull { it.id == id } ?: return
+        val who = if (m.isIncoming) name else getString(R.string.you)
+        say(getString(R.string.match_spoken, matchIndex + 1, matchIds.size, who, m.body, Format.shortTime(this, m.date)))
+    }
+
     // ---- Toolbar and selection ----
 
     private fun showNormalToolbar() {
@@ -226,7 +351,6 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
         binding.toolbar.setNavigationContentDescription(R.string.back)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
-        binding.toolbar.title = name
         updateTitle()
     }
 
@@ -237,7 +361,7 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
                 inSelection = false
                 showNormalToolbar()
             }
-            backCallback.isEnabled = false
+            backCallback.isEnabled = binding.searchBar.visibility == View.VISIBLE
             return
         }
         if (!inSelection) {
@@ -262,13 +386,23 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
 
     private fun selectedMessages(): List<Message> = adapter.messages.filter { it.id in adapter.selected }
 
+    private fun joined(messages: List<Message>) = messages.joinToString("\n\n") { it.body }
+
     private fun onMenuItem(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.action_call -> startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)))
+            R.id.action_call -> MessageActions.dial(this, address)
+            R.id.action_search_chat -> openSearch()
             R.id.action_contact -> openContact()
             R.id.action_delete_thread -> confirmDeleteThread()
             R.id.action_copy -> copy(selectedMessages())
-            R.id.action_forward -> forward(selectedMessages())
+            R.id.action_share -> selectedMessages().takeIf { it.isNotEmpty() }?.let {
+                MessageActions.share(this, joined(it))
+                clearSelection()
+            }
+            R.id.action_forward -> selectedMessages().takeIf { it.isNotEmpty() }?.let {
+                MessageActions.forward(this, joined(it))
+                clearSelection()
+            }
             R.id.action_delete -> confirmDelete(selectedMessages())
             R.id.action_select_all -> {
                 adapter.selected.addAll(adapter.messages.map { it.id })
@@ -289,19 +423,36 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.no_contacts_app, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_app_for_this, Toast.LENGTH_SHORT).show()
         }
     }
 
     // ---- Message actions ----
 
+    override fun actionsFor(message: Message): List<Pair<String, () -> Unit>> {
+        val list = mutableListOf<Pair<String, () -> Unit>>()
+        if (!TextTools.isNamedSender(address)) list.add(getString(R.string.reply) to { composer.quote(message.body) })
+        list.add(getString(R.string.copy) to { copy(listOf(message)) })
+        TextTools.oneTimeCode(message.body)?.let { code ->
+            list.add(getString(R.string.copy_code, code) to {
+                MessageActions.copy(this, code, getString(R.string.code_copied, code))
+            })
+        }
+        list.add(getString(R.string.share) to { MessageActions.share(this, message.body) })
+        list.add(getString(R.string.forward) to { MessageActions.forward(this, message.body) })
+        TextTools.links(message.body).forEach { link ->
+            list.add(getString(R.string.open_link, link) to { MessageActions.openLink(this, link) })
+        }
+        TextTools.phoneNumbers(message.body).forEach { number ->
+            list.add(getString(R.string.call_number, number) to { MessageActions.dial(this, number) })
+        }
+        if (message.state == MessageState.FAILED) list.add(getString(R.string.try_again) to { resend(message) })
+        list.add(getString(R.string.delete) to { confirmDelete(listOf(message)) })
+        return list
+    }
+
     override fun onMessageClick(message: Message) {
-        val options = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.copy) to { onCopy(message) },
-            getString(R.string.forward) to { onForward(message) },
-        )
-        if (message.state == MessageState.FAILED) options.add(getString(R.string.try_again) to { onResend(message) })
-        options.add(getString(R.string.delete) to { onDelete(message) })
+        val options = actionsFor(message).toMutableList()
         options.add(getString(R.string.select_more) to { onToggleSelect(message) })
         options.add(getString(R.string.details) to { showDetails(message) })
         MaterialAlertDialogBuilder(this)
@@ -326,13 +477,7 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
         )
     }
 
-    override fun onCopy(message: Message) = copy(listOf(message))
-
-    override fun onForward(message: Message) = forward(listOf(message))
-
-    override fun onDelete(message: Message) = confirmDelete(listOf(message))
-
-    override fun onResend(message: Message) {
+    private fun resend(message: Message) {
         val subId = message.subId.takeIf { Sims.find(this, it) != null } ?: composer.subId
         val ctx = applicationContext
         val to = address
@@ -345,16 +490,7 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
 
     private fun copy(messages: List<Message>) {
         if (messages.isEmpty()) return
-        val text = messages.joinToString("\n\n") { it.body }
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
-        Toast.makeText(this, resources.getQuantityString(R.plurals.copied, messages.size, messages.size), Toast.LENGTH_SHORT).show()
-        if (adapter.selected.isNotEmpty()) clearSelection()
-    }
-
-    private fun forward(messages: List<Message>) {
-        if (messages.isEmpty()) return
-        val text = messages.joinToString("\n\n") { it.body }
-        startActivity(Intent(this, ComposeActivity::class.java).putExtra(Intent.EXTRA_TEXT, text))
+        MessageActions.copy(this, joined(messages), resources.getQuantityString(R.plurals.copied, messages.size, messages.size))
         if (adapter.selected.isNotEmpty()) clearSelection()
     }
 
@@ -371,12 +507,13 @@ class ConversationActivity : AppCompatActivity(), MessageAdapter.Listener {
             .setPositiveButton(R.string.delete) { _, _ ->
                 val ctx = applicationContext
                 val ids = messages.map { it.id }
+                val all = n == adapter.messages.size
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) { SmsRepository.deleteMessages(ctx, ids) }
                     adapter.selected.clear()
                     updateSelectionUi()
                     say(resources.getQuantityString(R.plurals.deleted_messages, n, n))
-                    if (n == adapter.messages.size) finish()
+                    if (all) finish()
                 }
             }
             .setNegativeButton(R.string.cancel, null)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colours the normal and high-contrast themes set differently. -->
+    <attr name="mvBubbleIn" format="color" />
+    <attr name="mvBubbleOutStart" format="color" />
+    <attr name="mvBubbleOutEnd" format="color" />
+    <attr name="mvBubbleStroke" format="color" />
+    <attr name="mvSelection" format="color" />
+    <attr name="mvDivider" format="color" />
+    <attr name="mvMatch" format="color" />
+</resources>

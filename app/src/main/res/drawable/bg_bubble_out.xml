@@ -7,6 +7,6 @@
         android:topRightRadius="20dp" />
     <gradient
         android:angle="315"
-        android:endColor="@color/brand_secondary"
-        android:startColor="@color/brand_primary" />
+        android:endColor="?attr/mvBubbleOutEnd"
+        android:startColor="?attr/mvBubbleOutStart" />
 </shape>

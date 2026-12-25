@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,7 +14,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import android.view.animation.AnimationUtils
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -33,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The list of conversations. */
-class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
+class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private lateinit var binding: ActivityMainBinding
     private val adapter = ConversationAdapter(this)
     private val handler = Handler(Looper.getMainLooper())
@@ -69,6 +68,7 @@ class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
         binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
+        if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
         binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -119,9 +119,13 @@ class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
         val ctx = applicationContext
         loadJob = lifecycleScope.launch {
             val rows = withContext(Dispatchers.IO) {
+                val pinned = Prefs.pinned(ctx)
                 SmsRepository.conversations(ctx).map {
-                    ConversationRow(it, Contacts.displayName(ctx, it.address), Contacts.lookup(ctx, it.address).photoUri)
-                }
+                    ConversationRow(
+                        it, Contacts.displayName(ctx, it.address), Contacts.lookup(ctx, it.address).photoUri,
+                        it.threadId in pinned,
+                    )
+                }.sortedByDescending { it.pinned }
             }
             adapter.submit(rows)
             val canRead = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) ==
@@ -175,6 +179,8 @@ class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
     private fun onMenuItem(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_search -> startActivity(Intent(this, SearchActivity::class.java))
+            R.id.action_groups -> startActivity(Intent(this, GroupsActivity::class.java))
+            R.id.action_pin -> pinSelected()
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.action_mark_all_read -> markRead(null)
             R.id.action_select_all -> {
@@ -258,7 +264,22 @@ class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
 
     override fun onMarkRead(row: ConversationRow) = markRead(listOf(row.conversation.threadId))
 
-    override fun onCall(row: ConversationRow) {
-        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", row.conversation.address, null)))
+    override fun onCall(row: ConversationRow) = MessageActions.dial(this, row.conversation.address)
+
+    override fun onPin(row: ConversationRow) {
+        val pin = !row.pinned
+        Prefs.setPinned(this, row.conversation.threadId, pin)
+        binding.list.announceForAccessibility(getString(if (pin) R.string.pinned_done else R.string.unpinned_done, row.name))
+        reload()
+    }
+
+    /** Pins the selected conversations, or unpins them when all are already pinned. */
+    private fun pinSelected() {
+        val chosen = adapter.items.filter { it.conversation.threadId in adapter.selected }
+        val pin = chosen.any { !it.pinned }
+        chosen.forEach { Prefs.setPinned(this, it.conversation.threadId, pin) }
+        adapter.selected.clear()
+        binding.list.announceForAccessibility(getString(if (pin) R.string.pinned_many else R.string.unpinned_many))
+        reload()
     }
 }

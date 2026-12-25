@@ -1,7 +1,6 @@
 package com.naanumv.sms.ui
 
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -16,12 +15,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Finds conversations by contact name or number, and messages by their words. */
-class SearchActivity : AppCompatActivity() {
+/**
+ * Searches every conversation: contacts by name or number, and messages by their words
+ * (English or Dhivehi). A message result opens its chat at that message, with the words marked.
+ */
+class SearchActivity : BaseActivity() {
+    private class Target(val threadId: Long, val address: String, val messageId: Long)
+
     private lateinit var binding: ActivitySearchBinding
     private lateinit var results: SimpleRowAdapter
     private var job: Job? = null
-    private val threads = HashMap<String, Pair<Long, String>>()
+    private val targets = HashMap<String, Target>()
+    private var query = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,11 +34,14 @@ class SearchActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
-        results = SimpleRowAdapter(getString(R.string.action_open)) { row ->
-            threads[row.key]?.let { (thread, address) ->
-                startActivity(ConversationActivity.intent(this, thread, address))
+        results = SimpleRowAdapter(getString(R.string.action_open), { row ->
+            targets[row.key]?.let { t ->
+                startActivity(
+                    if (t.messageId >= 0) ConversationActivity.intentAt(this, t.threadId, t.address, t.messageId, query)
+                    else ConversationActivity.intent(this, t.threadId, t.address)
+                )
             }
-        }
+        })
         binding.results.layoutManager = LinearLayoutManager(this)
         binding.results.adapter = results
         binding.searchInput.doAfterTextChanged { search(it?.toString().orEmpty().trim()) }
@@ -42,6 +50,7 @@ class SearchActivity : AppCompatActivity() {
 
     private fun search(text: String) {
         job?.cancel()
+        query = text
         if (text.isEmpty()) {
             results.submit(emptyList())
             binding.searchStatus.text = ""
@@ -52,13 +61,13 @@ class SearchActivity : AppCompatActivity() {
             delay(300)
             val found = withContext(Dispatchers.IO) {
                 val rows = ArrayList<SimpleRow>()
-                val keys = HashMap<String, Pair<Long, String>>()
+                val keys = HashMap<String, Target>()
                 // Conversations whose contact name or number matches.
                 SmsRepository.conversations(ctx).forEach { c ->
                     val name = Contacts.displayName(ctx, c.address)
                     if (name.contains(text, ignoreCase = true) || c.address.contains(text)) {
                         val key = "t${c.threadId}"
-                        keys[key] = c.threadId to c.address
+                        keys[key] = Target(c.threadId, c.address, -1L)
                         val time = Format.shortTime(ctx, c.date)
                         rows.add(
                             SimpleRow(key, name, c.snippet, time, Contacts.lookup(ctx, c.address).photoUri,
@@ -66,11 +75,11 @@ class SearchActivity : AppCompatActivity() {
                         )
                     }
                 }
-                // Messages containing the words.
+                // Messages holding the words, each showing which conversation it is in.
                 SmsRepository.search(ctx, text).forEach { m ->
                     val name = Contacts.displayName(ctx, m.address)
                     val key = "m${m.id}"
-                    keys[key] = m.threadId to m.address
+                    keys[key] = Target(m.threadId, m.address, m.id)
                     val time = Format.shortTime(ctx, m.date)
                     val who = if (m.isIncoming) name else getString(R.string.you)
                     rows.add(
@@ -80,8 +89,8 @@ class SearchActivity : AppCompatActivity() {
                 }
                 rows to keys
             }
-            threads.clear()
-            threads.putAll(found.second)
+            targets.clear()
+            targets.putAll(found.second)
             results.submit(found.first)
             val n = found.first.size
             binding.searchStatus.text =

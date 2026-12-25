@@ -18,6 +18,7 @@ import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.ui.ConversationActivity
 import com.naanumv.sms.ui.MainActivity
+import com.naanumv.sms.util.TextTools
 
 object Notifier {
     const val CHANNEL_MESSAGES = "messages"
@@ -89,18 +90,31 @@ object Notifier {
             .setShowsUserInterface(false)
             .build()
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+        val builder = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.brand_primary))
+            .setColor(ContextCompat.getColor(context, R.color.out_start))
             .setStyle(style)
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(reply)
-            .addAction(markRead)
-            .build()
-        post(context, id, notification)
+        // A one-time code gets its own Copy button, so it can be pasted without opening the app.
+        TextTools.oneTimeCode(unread.last().body)?.let { code ->
+            val copyIntent = Intent(context, NotificationActionReceiver::class.java)
+                .setAction(NotificationActionReceiver.ACTION_COPY_CODE)
+                .putExtra(NotificationActionReceiver.EXTRA_THREAD, threadId)
+                .putExtra(NotificationActionReceiver.EXTRA_CODE, code)
+            val copyPending = PendingIntent.getBroadcast(
+                context, id, copyIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            builder.addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification, context.getString(R.string.copy_code, code), copyPending
+                ).setShowsUserInterface(false).build()
+            )
+        }
+        builder.addAction(reply).addAction(markRead)
+        post(context, id, builder.build())
     }
 
     fun showFailed(context: Context, threadId: Long, address: String) {

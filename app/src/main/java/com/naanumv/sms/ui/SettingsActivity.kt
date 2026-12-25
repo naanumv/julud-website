@@ -3,8 +3,9 @@ package com.naanumv.sms.ui
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -13,7 +14,7 @@ import com.naanumv.sms.data.Sims
 import com.naanumv.sms.databinding.ActivitySettingsBinding
 import com.naanumv.sms.util.Prefs
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val binding = ActivitySettingsBinding.inflate(layoutInflater)
@@ -42,6 +43,20 @@ class SettingsActivity : AppCompatActivity() {
                 pref.entryValues = values.toTypedArray()
                 if (pref.value == null || pref.findIndexOfValue(pref.value) < 0) pref.value = Prefs.SIM_PHONE_DEFAULT
                 pref.isEnabled = sims.size > 1
+            }
+            findPreference<EditTextPreference>(Prefs.KEY_QUICK_REPLIES)?.let { pref ->
+                if (pref.text == null) pref.text = getString(R.string.default_quick_replies)
+                pref.setOnBindEditTextListener {
+                    it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    it.minLines = 4
+                    it.isSingleLine = false
+                }
+            }
+            findPreference<Preference>(Prefs.KEY_HIGH_CONTRAST)?.setOnPreferenceChangeListener { _, _ ->
+                // Redraw this screen in the new theme; the others follow when they come back.
+                activity?.recreate()
+                true
             }
             findPreference<Preference>("default_app")?.setOnPreferenceClickListener {
                 if (!DefaultSms.isDefault(ctx)) roleLauncher.launch(DefaultSms.requestIntent(ctx))

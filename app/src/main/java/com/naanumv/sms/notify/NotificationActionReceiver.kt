@@ -7,12 +7,16 @@ import androidx.core.app.RemoteInput
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.send.SmsSender
+import com.naanumv.sms.R
+import com.naanumv.sms.ui.MessageActions
 
 /** Reply and Mark as read, straight from a message notification. */
 class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "com.naanumv.sms.REPLY"
         const val ACTION_MARK_READ = "com.naanumv.sms.MARK_READ"
+        const val ACTION_COPY_CODE = "com.naanumv.sms.COPY_CODE"
+        const val EXTRA_CODE = "code"
         const val EXTRA_THREAD = "thread_id"
         const val EXTRA_ADDRESS = "address"
     }
@@ -20,6 +24,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val threadId = intent.getLongExtra(EXTRA_THREAD, -1)
         if (threadId < 0) return
+        if (intent.action == ACTION_COPY_CODE) {
+            val code = intent.getStringExtra(EXTRA_CODE) ?: return
+            MessageActions.copy(context, code, context.getString(R.string.code_copied, code))
+            return
+        }
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString()
         val address = intent.getStringExtra(EXTRA_ADDRESS)
         val pending = goAsync()

@@ -160,6 +160,12 @@ object SmsRepository {
             if (c.moveToFirst()) c.getInt(0) else Sms.STATUS_NONE
         } ?: Sms.STATUS_NONE
 
+    /** Where a saved message stands now, or null if it was deleted. */
+    fun stateOf(context: Context, uri: Uri): MessageState? =
+        query(context, uri, arrayOf(Sms.TYPE, Sms.STATUS), null, null, null)?.use { c ->
+            if (c.moveToFirst()) messageState(c.getInt(0), c.getInt(1)) else null
+        }
+
     fun setType(context: Context, uri: Uri, type: Int) =
         update(context, uri, ContentValues().apply { put(Sms.TYPE, type) })
 

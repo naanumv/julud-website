@@ -16,6 +16,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * Sends text as ordinary SMS. A long text is split into parts and sent as one joined
  * ("multipart") SMS, the way older Nokia phones do. It is never turned into MMS.
  */
+/** One SMS handed to the phone: who it went to, and where it is saved. */
+data class SentMessage(val address: String, val uri: Uri?)
+
 object SmsSender {
     const val ACTION_SENT = "com.naanumv.sms.SENT"
     const val ACTION_DELIVERED = "com.naanumv.sms.DELIVERED"
@@ -27,20 +30,20 @@ object SmsSender {
     private val requestCodes = AtomicInteger((System.currentTimeMillis() and 0xFFFFF).toInt())
 
     /**
-     * Sends [body] to each address as its own SMS, from SIM [subId].
-     * Runs on a background thread. Returns how many addresses it was handed over for.
+     * Sends [body] to each address as its own SMS, from SIM [subId]. Runs on a background thread.
+     * Returns each address with its saved message (null when the phone saved it, or it failed at once).
      */
-    fun send(context: Context, addresses: List<String>, body: String, subId: Int): Int {
+    fun send(context: Context, addresses: List<String>, body: String, subId: Int): List<SentMessage> {
         val app = context.applicationContext
         val manager = try {
             Sims.smsManager(app, subId)
         } catch (e: Exception) {
-            return 0
-        } ?: return 0
+            return emptyList()
+        } ?: return emptyList()
         val parts = manager.divideMessage(body)
         val saveHere = DefaultSms.isDefault(app)
         val reports = Prefs.deliveryReports(app)
-        var handed = 0
+        val results = ArrayList<SentMessage>()
         for (address in addresses.distinct()) {
             // As the default SMS app, this app must save its own sent messages.
             val uri = if (saveHere) SmsRepository.insertOutgoing(app, address, body, subId) else null
@@ -52,12 +55,12 @@ object SmsSender {
                     if (reports) delivered.add(statusIntent(app, ACTION_DELIVERED, uri, address, i, parts.size))
                 }
                 manager.sendMultipartTextMessage(address, null, parts, sent, if (reports) delivered else null)
-                handed++
             } catch (e: Exception) {
                 uri?.let { SmsRepository.setType(app, it, Sms.MESSAGE_TYPE_FAILED) }
             }
+            results.add(SentMessage(address, uri))
         }
-        return handed
+        return results
     }
 
     private fun statusIntent(

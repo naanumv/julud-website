@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.naanumv.sms.R
 import com.naanumv.sms.databinding.ItemConversationBinding
 import com.naanumv.sms.util.Format
+import com.naanumv.sms.util.TextTools
 
 class ConversationAdapter(private val listener: Listener) :
     RecyclerView.Adapter<ConversationAdapter.Holder>() {
@@ -18,6 +19,7 @@ class ConversationAdapter(private val listener: Listener) :
         fun onDelete(row: ConversationRow)
         fun onMarkRead(row: ConversationRow)
         fun onCall(row: ConversationRow)
+        fun onPin(row: ConversationRow)
     }
 
     class Holder(val ui: ItemConversationBinding) : RecyclerView.ViewHolder(ui.root) {
@@ -57,6 +59,7 @@ class ConversationAdapter(private val listener: Listener) :
 
         Avatars.bind(ui.avatarInitial, ui.avatarPhoto, row.name, c.address, row.photoUri)
         ui.selectedCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
+        ui.pinIcon.visibility = if (row.pinned) View.VISIBLE else View.GONE
         ui.name.text = row.name
         val snippet = if (c.lastIsIncoming) c.snippet else ctx.getString(R.string.you_prefix, c.snippet)
         ui.snippet.text = snippet
@@ -75,6 +78,7 @@ class ConversationAdapter(private val listener: Listener) :
 
         ui.root.contentDescription = buildString {
             if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
+            if (row.pinned) append(ctx.getString(R.string.pinned)).append(". ")
             append(row.name).append(". ")
             if (c.unread > 0) {
                 append(ctx.resources.getQuantityString(R.plurals.unread_count, c.unread, c.unread)).append(". ")
@@ -99,7 +103,8 @@ class ConversationAdapter(private val listener: Listener) :
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggle(row) })
         if (c.unread > 0) actions.add(ctx.getString(R.string.mark_read) to { listener.onMarkRead(row) })
-        actions.add(ctx.getString(R.string.call) to { listener.onCall(row) })
+        actions.add(ctx.getString(if (row.pinned) R.string.unpin else R.string.pin) to { listener.onPin(row) })
+        if (!TextTools.isNamedSender(c.address)) actions.add(ctx.getString(R.string.call) to { listener.onCall(row) })
         actions.add(ctx.getString(R.string.delete_conversation) to { listener.onDelete(row) })
         A11y.setActions(ui.root, holder.actionIds, actions)
     }

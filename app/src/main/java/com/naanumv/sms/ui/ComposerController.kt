@@ -1,5 +1,8 @@
 package com.naanumv.sms.ui
 
+import android.animation.ValueAnimator
+import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -12,8 +15,9 @@ import com.naanumv.sms.util.Prefs
 import com.naanumv.sms.util.SegmentCounter
 
 /**
- * The typing bar shared by a conversation and a new message: text box, SMS part counter,
- * SIM choice (when the phone has two SIMs) and Send. [onSend] returns false to keep the text.
+ * The typing bar shared by a conversation, a group and a new message: quick replies, SIM choice
+ * (when the phone has two SIMs), text box with SMS part counter, and Send. [onSend] returns
+ * false to keep the text. Ctrl+Enter on a keyboard also sends.
  */
 class ComposerController(
     private val activity: AppCompatActivity,
@@ -38,23 +42,39 @@ class ComposerController(
             updateCounter()
             updateSendButton()
         }
+        ui.messageInput.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_ENTER && event.isCtrlPressed && event.action == KeyEvent.ACTION_DOWN) {
+                send()
+                true
+            } else false
+        }
         ui.sendButton.setOnClickListener { send() }
         ui.simButton.setOnClickListener { chooseSim() }
-        refreshSims()
+        ui.quickButton.setOnClickListener { chooseQuickReply() }
+        refresh()
         updateCounter()
         updateSendButton()
     }
 
-    /** Call when the screen comes back, as SIMs may have changed. */
-    fun refreshSims() {
+    /** Call when the screen comes back: SIMs and the text size may have changed. */
+    fun refresh() {
         sims = Sims.active(activity)
         if (sims.none { it.subId == subId }) subId = Sims.forThread(activity, threadId())
         ui.simButton.visibility = if (sims.size > 1) View.VISIBLE else View.GONE
         updateSimButton()
+        ui.messageInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.textSize(activity))
     }
 
     fun focus() {
         ui.messageInput.requestFocus()
+    }
+
+    /** Puts a short quote of [message] at the start, for Reply; the person can delete it. */
+    fun quote(message: String) {
+        val short = message.replace('\n', ' ').trim().let { if (it.length > 40) it.take(40) + "..." else it }
+        text = activity.getString(R.string.quote_format, short) + "\n" + text
+        focus()
+        ui.messageInput.announceForAccessibility(activity.getString(R.string.quote_added, short))
     }
 
     private fun updateSimButton() {
@@ -75,6 +95,19 @@ class ComposerController(
                 updateSimButton()
                 ui.simButton.announceForAccessibility(activity.getString(R.string.sim_chosen, labels[which]))
                 dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun chooseQuickReply() {
+        val replies = Prefs.quickReplies(activity, activity.getString(R.string.default_quick_replies))
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.quick_replies)
+            .setItems(replies.toTypedArray()) { _, which ->
+                val current = text
+                text = if (current.isBlank()) replies[which] else current.trimEnd() + " " + replies[which]
+                focus()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -110,11 +143,32 @@ class ComposerController(
     private fun send() {
         val body = text.trim()
         if (body.isEmpty()) return
+        val parts = SegmentCounter.count(body).parts
+        if (parts > LONG_PARTS) {
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.long_message_title)
+                .setMessage(activity.getString(R.string.long_message_text, parts))
+                .setPositiveButton(R.string.send) { _, _ -> deliver(body) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        } else {
+            deliver(body)
+        }
+    }
+
+    private fun deliver(body: String) {
         if (!onSend(body, subId)) return
         ui.messageInput.setText("")
         ui.sendButton.announceForAccessibility(activity.getString(R.string.status_sending))
-        ui.sendButton.animate().scaleX(0.82f).scaleY(0.82f).setDuration(90).withEndAction {
-            ui.sendButton.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
-        }.start()
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            ui.sendButton.animate().scaleX(0.82f).scaleY(0.82f).setDuration(90).withEndAction {
+                ui.sendButton.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            }.start()
+        }
+    }
+
+    companion object {
+        /** Above this many SMS parts, the app checks before sending. */
+        private const val LONG_PARTS = 10
     }
 }

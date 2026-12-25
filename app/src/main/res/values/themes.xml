@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.MVSms" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorOnPrimary">@color/on_brand_primary</item>
         <item name="colorPrimaryContainer">@color/brand_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/on_brand_primary_container</item>
         <item name="colorSecondary">@color/brand_secondary</item>
@@ -11,10 +11,38 @@
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/surface</item>
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="mvBubbleIn">@color/bubble_in</item>
+        <item name="mvBubbleOutStart">@color/out_start</item>
+        <item name="mvBubbleOutEnd">@color/out_end</item>
+        <item name="mvBubbleStroke">@android:color/transparent</item>
+        <item name="mvSelection">@color/selection</item>
+        <item name="mvDivider">@color/divider</item>
+        <item name="mvMatch">@color/match</item>
+    </style>
+
+    <!-- Settings > High contrast: plain black and white, solid bubbles with outlines. -->
+    <style name="Theme.MVSms.HighContrast">
+        <item name="colorPrimary">@color/hc_primary</item>
+        <item name="colorOnSurface">@color/hc_text</item>
+        <item name="colorOnSurfaceVariant">@color/hc_text</item>
+        <item name="colorOnBackground">@color/hc_text</item>
+        <item name="colorSurface">@color/hc_surface</item>
+        <item name="android:colorBackground">@color/hc_surface</item>
+        <item name="android:windowBackground">@color/hc_surface</item>
+        <item name="android:statusBarColor">@color/hc_surface</item>
+        <item name="android:textColorPrimary">@color/hc_text</item>
+        <item name="android:textColorSecondary">@color/hc_text</item>
+        <item name="mvBubbleIn">@color/hc_surface</item>
+        <item name="mvBubbleOutStart">@color/hc_out</item>
+        <item name="mvBubbleOutEnd">@color/hc_out</item>
+        <item name="mvBubbleStroke">@color/hc_text</item>
+        <item name="mvDivider">@color/hc_text</item>
+        <item name="mvMatch">@color/hc_match</item>
     </style>
 
     <style name="AppToolbar" parent="Widget.Material3.Toolbar.Surface">
         <item name="titleTextAppearance">@style/TextAppearance.Material3.TitleLarge</item>
+        <item name="android:minHeight">?attr/actionBarSize</item>
     </style>
 
     <style name="ShapeCircle">
