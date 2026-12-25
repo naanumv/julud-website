@@ -70,7 +70,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     var contactName: String = ""
     var groupChat: Boolean = false
 
-    /** SIM names by subscription, shown on each message only when the phone has two SIMs. */
+    /** SIM names ("SIM 1 (Dhiraagu)") by subscription, shown on each message only when the phone has two SIMs. */
     var simLabels: Map<Int, String> = emptyMap()
 
     /** Message text size in sp. */
@@ -175,7 +175,9 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
             m.parts.forEach { append(partLabel(ctx, it)).append(". ") }
             if (m.body.isNotEmpty()) append(m.body).append(". ")
             append(time)
-            sim?.let { append(", ").append(it) }
+            sim?.let {
+                append(". ").append(ctx.getString(if (m.isIncoming) R.string.received_on_sim else R.string.sent_from_sim, it))
+            }
         }
 
         h.itemView.setOnClickListener { if (selected.isNotEmpty()) listener.onToggleSelect(m) else listener.onMessageClick(m) }

@@ -40,6 +40,9 @@ class ChatInfoActivity : BaseActivity() {
     private var name = ""
     private var contactUri: android.net.Uri? = null
 
+    /** Messages in this chat: all, sent and received. */
+    private var counts: Triple<Int, Int, Int>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPageBinding.inflate(layoutInflater)
@@ -59,6 +62,13 @@ class ChatInfoActivity : BaseActivity() {
                 if (people.size > 1) Contacts.groupName(ctx, people) to null
                 else Contacts.lookup(ctx, people[0]).let { (it.name ?: people[0]) to it.lookupUri }
             }
+            counts = withContext(Dispatchers.IO) {
+                val thread = if (people.size == 1) SmsRepository.threadIdFor(ctx, people[0])
+                else SmsRepository.threadIdFor(ctx, people.toSet())
+                val all = if (thread >= 0) SmsRepository.messages(ctx, thread) else emptyList()
+                val received = all.count { it.isIncoming }
+                Triple(all.size, all.size - received, received)
+            }
             name = title
             contactUri = uri
             build()
@@ -74,6 +84,10 @@ class ChatInfoActivity : BaseActivity() {
         else resources.getQuantityString(R.plurals.people_count, people.size, people.size)
         title = getString(R.string.profile_title, name)
         page.clear()
+        // "245 messages: 120 sent, 125 received", read as one sentence.
+        counts?.let { (all, sent, received) ->
+            page.note(resources.getQuantityString(R.plurals.chat_stats, all, all, sent, received))
+        }
 
         if (canCall) {
             page.button(getString(R.string.call_person, name), R.drawable.ic_call) { caller.call(people[0]) }

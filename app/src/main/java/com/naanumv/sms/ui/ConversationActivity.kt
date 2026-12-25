@@ -212,7 +212,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             updateReplyBar()
 
             val sims = Sims.active(ctx)
-            adapter.simLabels = if (sims.size > 1) sims.associate { it.subId to it.shortLabel(ctx) } else emptyMap()
+            adapter.simLabels = if (sims.size > 1) sims.associate { it.subId to it.label(ctx) } else emptyMap()
             adapter.contactName = name
             adapter.groupChat = isGroup
 

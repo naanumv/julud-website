@@ -114,6 +114,10 @@ object Notifier {
             // Each chat's notification carries its own unread count; launchers that show numbers add them up.
             .setNumber(allUnread.size)
             .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
+        // With two SIMs, say which SIM the message came to.
+        com.naanumv.sms.data.Sims.active(context).takeIf { it.size > 1 }
+            ?.firstOrNull { it.subId == unread.last().subId }
+            ?.let { builder.setSubText(context.getString(R.string.received_on_sim, it.label(context))) }
         // A one-time code gets its own Copy button, so it can be pasted without opening the app.
         TextTools.oneTimeCode(unread.last().body)?.let { code ->
             val copyIntent = Intent(context, NotificationActionReceiver::class.java)

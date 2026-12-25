@@ -52,4 +52,6 @@ Nothing here has been run on a real phone yet.
 | 42 | Settings organised in sections | Checked | Sending and SIMs, Notifications, Reading aloud, Text and display. |
 | 44 | Mark chats read or unread | Checked; phone test | Selection (one or many) and the chat's actions; More > Select unread chats, then Mark as read. In a chat: Mark as unread from here, which goes back to the list. |
 | 45 | Jump to first unread and to newest | Checked; phone test | A chat with unread messages opens at the first unread one, under an "Unread messages" line (a heading for TalkBack), with TalkBack focus on that message. The floating button says "Jump to newest" when reading further up it says "Jump to newest", or "3 new messages" when more arrive. |
+| 46 | Which SIM each message used | Checked; phone test | With two SIMs: "SIM 1 (Dhiraagu)" under each message, said as "Received on ..." or "Sent from ..."; notifications say which SIM it came to. |
+| 47 | Message counts in the chat profile | Checked | "245 messages: 120 sent, 125 received" at the top of the profile. |
 | 43 | About MNS Technologies | On hold | Waiting for the approved text and contact details. |

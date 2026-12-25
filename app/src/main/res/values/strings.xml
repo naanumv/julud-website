@@ -126,6 +126,8 @@
     <string name="sim_button_description">Sending from %1$s. Change SIM</string>
     <string name="choose_sim">Send from which SIM?</string>
     <string name="sim_chosen">%1$s chosen</string>
+    <string name="received_on_sim">Received on %1$s</string>
+    <string name="sent_from_sim">Sent from %1$s</string>
     <string name="sim_button_saved_description">Sending from %1$s, saved for this person. Change SIM</string>
     <string name="sim_each_short">Per person</string>
     <string name="sim_each_description">Sending from each person\'s saved SIM. Change SIM</string>
@@ -384,6 +386,10 @@
     <string name="open_profile">open profile and settings</string>
     <string name="call_person">Call %1$s</string>
     <string name="open_chat">Open chat</string>
+    <plurals name="chat_stats">
+        <item quantity="one">%1$d message: %2$d sent, %3$d received</item>
+        <item quantity="other">%1$d messages: %2$d sent, %3$d received</item>
+    </plurals>
     <string name="action_person_options">show options</string>
     <string name="action_change">change</string>
     <string name="sim_section_one">SIM</string>
