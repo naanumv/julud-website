@@ -39,7 +39,7 @@ what each audit checked and fixed.
 24. Nothing disappears on a timer before it can be read; anything important is also on screen or in a notification.
 
 ## Choices and safety
-25. Anything that removes or sends asks first in words that name it (count, person); a choice dialog says the result after choosing.
+25. Anything that deletes or sends asks first in words that name it (count, person); changes that can be undone in a tap (mark unread, remove an exception) just say what happened.
 26. Settings use the phone's own accessible screens where they exist (notification sounds), and every app setting is one short, sectioned screen.
 
 ## Before every push
