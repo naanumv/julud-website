@@ -3,7 +3,6 @@ package com.naanumv.sms.ui
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
@@ -17,7 +16,8 @@ import com.naanumv.sms.util.Prefs
 /**
  * The first thing a new person sees: the MV SMS logo, three highlights and Get started.
  * Shown once. The logo grows in and the highlights glide up one by one, unless the phone's
- * Remove animations setting is on, when everything is simply there. TalkBack starts on the title.
+ * Remove animations setting is on, when everything is simply there. The logo is hidden from
+ * TalkBack, so the title is the first thing it reads, without forcing focus.
  */
 class WelcomeActivity : BaseActivity() {
     private lateinit var binding: ActivityWelcomeBinding
@@ -51,7 +51,6 @@ class WelcomeActivity : BaseActivity() {
         })
 
         if (savedInstanceState == null && animationsOn) animateIn(cards)
-        binding.title.post { binding.title.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
     }
 
     private fun animateIn(cards: List<View>) {

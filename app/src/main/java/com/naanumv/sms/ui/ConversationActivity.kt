@@ -315,6 +315,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
      * Opens the chat where the unread messages start, like other messaging apps: the "Unread messages"
      * line at the top, and TalkBack's focus on the first unread message, so none are missed.
      */
+    @android.annotation.SuppressLint("AccessibilityFocus") // Asked for: land on the first unread message, as other messaging apps do.
     private fun openAtFirstUnread() {
         val pos = adapter.positionOf(firstUnreadId)
         if (pos < 0) return
