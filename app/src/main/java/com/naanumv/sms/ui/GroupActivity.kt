@@ -83,14 +83,6 @@ class GroupActivity : BaseActivity() {
         override fun onBindViewHolder(holder: Holder, position: Int) = bindRow(holder, rows[position])
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
-            object : RecyclerView.ViewHolder(
-                LayoutInflater.from(parent.context).inflate(R.layout.item_message_out, parent, false)
-            ) {}
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = bindRow(holder.itemView, rows[position])
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityGroupBinding.inflate(layoutInflater)
