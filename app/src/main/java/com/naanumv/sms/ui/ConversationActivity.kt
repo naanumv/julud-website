@@ -473,6 +473,9 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             binding.toolbar.subtitle = null
         }
         binding.toolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
+        binding.toolbar.menu.findItem(R.id.action_select_all)?.setTitle(
+            if (count == adapter.messages.size) R.string.unselect_all else R.string.select_all
+        )
         backCallback.isEnabled = true
     }
 
@@ -504,10 +507,15 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             }
             R.id.action_delete -> confirmDelete(selectedMessages())
             R.id.action_select_all -> {
-                adapter.selected.addAll(adapter.messages.map { it.id })
-                adapter.refreshSelection()
-                updateSelectionUi()
-                say(binding.toolbar.title.toString())
+                val all = adapter.messages.map { it.id }
+                if (adapter.selected.containsAll(all)) {
+                    clearSelection()
+                } else {
+                    adapter.selected.addAll(all)
+                    adapter.refreshSelection()
+                    updateSelectionUi()
+                    say(binding.toolbar.title.toString())
+                }
             }
             else -> return false
         }

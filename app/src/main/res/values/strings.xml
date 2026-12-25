@@ -32,6 +32,7 @@
     <string name="selection_cleared">Selection cleared</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="select_all">Select all</string>
+    <string name="unselect_all">Unselect all</string>
     <string name="action_select">select</string>
     <string name="action_deselect">deselect</string>
     <string name="action_open">open</string>
@@ -233,8 +234,8 @@
     <string name="pref_about_summary">Long messages are always sent as joined SMS, never as MMS. English fits 160 letters in one SMS (153 per part when joined). Dhivehi and emoji fit 70 (67 per part).</string>
 
     <plurals name="unread_count">
-        <item quantity="one">%d unread</item>
-        <item quantity="other">%d unread</item>
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
     </plurals>
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>

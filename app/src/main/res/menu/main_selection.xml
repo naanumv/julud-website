@@ -2,6 +2,11 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_select_all"
+        android:icon="@drawable/ic_select_all"
+        android:title="@string/select_all"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_mark_read"
         android:icon="@drawable/ic_done_all"
         android:title="@string/mark_read"
@@ -16,8 +21,5 @@
         android:icon="@drawable/ic_delete"
         android:title="@string/delete"
         app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_select_all"
-        android:title="@string/select_all"
-        app:showAsAction="never" />
+
 </menu>

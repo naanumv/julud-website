@@ -168,6 +168,9 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             binding.fabNew.hide()
         }
         binding.toolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
+        binding.toolbar.menu.findItem(R.id.action_select_all)?.setTitle(
+            if (count == adapter.items.size) R.string.unselect_all else R.string.select_all
+        )
         backCallback.isEnabled = true
     }
 
@@ -186,10 +189,15 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.action_mark_all_read -> markRead(null)
             R.id.action_select_all -> {
-                adapter.selected.addAll(adapter.items.map { it.conversation.threadId })
-                adapter.refreshSelection()
-                updateSelectionUi()
-                binding.list.announceForAccessibility(binding.toolbar.title)
+                val all = adapter.items.map { it.conversation.threadId }
+                if (adapter.selected.containsAll(all)) {
+                    clearSelection()
+                } else {
+                    adapter.selected.addAll(all)
+                    adapter.refreshSelection()
+                    updateSelectionUi()
+                    binding.list.announceForAccessibility(binding.toolbar.title)
+                }
             }
             R.id.action_mark_read -> markRead(adapter.selected.toList())
             R.id.action_delete -> confirmDelete(adapter.selected.toList())

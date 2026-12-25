@@ -2,6 +2,11 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_select_all"
+        android:icon="@drawable/ic_select_all"
+        android:title="@string/select_all"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_copy"
         android:icon="@drawable/ic_copy"
         android:title="@string/copy_text"
@@ -20,9 +25,6 @@
         android:id="@+id/action_forward"
         android:icon="@drawable/ic_forward"
         android:title="@string/forward"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_select_all"
-        android:title="@string/select_all"
-        app:showAsAction="never" />
+        app:showAsAction="ifRoom" />
+
 </menu>
