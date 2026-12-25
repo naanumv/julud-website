@@ -8,6 +8,7 @@ import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.R
+import com.naanumv.sms.mms.MmsTransport
 import com.naanumv.sms.ui.MessageActions
 
 /** Reply and Mark as read, straight from a message notification. */
@@ -17,11 +18,20 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_MARK_READ = "com.naanumv.sms.MARK_READ"
         const val ACTION_COPY_CODE = "com.naanumv.sms.COPY_CODE"
         const val EXTRA_CODE = "code"
+        const val ACTION_RETRY_MMS = "com.naanumv.sms.RETRY_MMS"
+        const val EXTRA_LOCATION = "location"
+        const val EXTRA_SUB = "sub"
         const val EXTRA_THREAD = "thread_id"
         const val EXTRA_ADDRESS = "address"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_RETRY_MMS) {
+            val location = intent.getStringExtra(EXTRA_LOCATION) ?: return
+            Notifier.cancelId(context, Notifier.downloadNoticeId(location))
+            MmsTransport.download(context, location, intent.getStringExtra(EXTRA_ADDRESS), intent.getIntExtra(EXTRA_SUB, -1))
+            return
+        }
         val threadId = intent.getLongExtra(EXTRA_THREAD, -1)
         if (threadId < 0) return
         if (intent.action == ACTION_COPY_CODE) {

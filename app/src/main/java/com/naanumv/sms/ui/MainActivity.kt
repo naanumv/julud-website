@@ -24,6 +24,7 @@ import com.naanumv.sms.R
 import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.databinding.ActivityMainBinding
+import com.naanumv.sms.mms.MmsStore
 import com.naanumv.sms.notify.Notifier
 import com.naanumv.sms.util.Prefs
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     override fun onStart() {
         super.onStart()
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
         Contacts.clear()
         updateDefaultCard()
         reload()
@@ -122,7 +124,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                 val pinned = Prefs.pinned(ctx)
                 SmsRepository.conversations(ctx).map {
                     ConversationRow(
-                        it, Contacts.displayName(ctx, it.address), Contacts.lookup(ctx, it.address).photoUri,
+                        it, Contacts.groupName(ctx, it.addresses), Contacts.lookup(ctx, it.address).photoUri,
                         it.threadId in pinned,
                     )
                 }.sortedByDescending { it.pinned }

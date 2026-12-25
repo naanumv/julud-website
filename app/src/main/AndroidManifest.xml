@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Voice messages, recorded only when the person presses Record. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:name=".App"
@@ -117,7 +119,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Incoming MMS notices: picture messages are not supported, the person is told. -->
+        <!-- The network's notice that an MMS is waiting; the app then downloads it. -->
         <receiver
             android:name=".receive.MmsWapPushReceiver"
             android:exported="true"
@@ -135,6 +137,21 @@
         <receiver
             android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".mms.MmsReceiver"
+            android:exported="false" />
+
+        <!-- Hands MMS files to the phone's MMS service, and received files to other apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- "Reply with a message" when declining a call. -->
         <service

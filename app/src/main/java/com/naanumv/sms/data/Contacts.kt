@@ -53,6 +53,13 @@ object Contacts {
     fun displayName(context: Context, address: String): String =
         lookup(context, address).name ?: address.ifBlank { context.getString(R.string.unknown_sender) }
 
+    /** "Aisha, Ali and 2 more" style name for a group conversation; a single name otherwise. */
+    fun groupName(context: Context, addresses: List<String>): String = when (addresses.size) {
+        0 -> context.getString(R.string.unknown_sender)
+        1 -> displayName(context, addresses[0])
+        else -> addresses.joinToString(", ") { displayName(context, it) }
+    }
+
     fun search(context: Context, text: String, limit: Int = 30): List<ContactSuggestion> {
         if (text.isBlank() || !canRead(context)) return emptyList()
         val uri = Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(text.trim()))

@@ -1,10 +1,13 @@
 package com.naanumv.sms.data
 
 import android.provider.Telephony.Sms
+import com.naanumv.sms.mms.StoredPart
 
 data class Conversation(
     val threadId: Long,
+    /** The first person; [addresses] holds everyone in a group conversation. */
     val address: String,
+    val addresses: List<String>,
     val snippet: String,
     val date: Long,
     val unread: Int,
@@ -21,8 +24,13 @@ data class Message(
     val status: Int,
     val read: Boolean,
     val subId: Int,
+    /** Pictures, voice messages and files of an MMS. */
+    val parts: List<StoredPart> = emptyList(),
 ) {
     val isIncoming: Boolean get() = type == Sms.MESSAGE_TYPE_INBOX
+
+    /** MMS ids are stored as negative numbers, so they never clash with SMS ids. */
+    val isMms: Boolean get() = id < 0
 
     val state: MessageState get() = messageState(type, status)
 }

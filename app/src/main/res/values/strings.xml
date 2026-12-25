@@ -110,6 +110,44 @@
     <string name="detail_sim">SIM: %1$s</string>
     <string name="detail_status">Status: %1$s</string>
 
+    <!-- Attachments and voice messages (MMS) -->
+    <string name="attach">Attach</string>
+    <string name="attach_picture">Picture or video</string>
+    <string name="attach_voice">Record a voice message</string>
+    <string name="attach_file">File</string>
+    <string name="attachment_picture">Picture</string>
+    <string name="attachment_audio">Voice message</string>
+    <string name="attachment_video">Video</string>
+    <string name="attachment_file">File</string>
+    <string name="attachment_chip">%1$s: %2$s, %3$d KB</string>
+    <string name="attachment_added">Attached %1$s. It will go as a picture message (MMS), which needs mobile data.</string>
+    <string name="attachment_removed">Removed %1$s</string>
+    <string name="attach_too_big">That file is too big for a picture message on your network.</string>
+    <string name="attach_unreadable">That file couldn\'t be read.</string>
+    <string name="play_voice">Play voice message</string>
+    <string name="open_part">Open %1$s %2$s</string>
+    <string name="open_with">Open with</string>
+    <string name="group_chat_note">Group chat: every reply here goes to everyone as one picture message (MMS), which needs mobile data. To send ordinary SMS to each person, use Groups.</string>
+    <string name="voice_title">Voice message</string>
+    <string name="voice_ready">Up to 3 minutes. Press Start recording.</string>
+    <string name="voice_start">Start recording</string>
+    <string name="voice_stop">Stop recording</string>
+    <string name="voice_again">Record again</string>
+    <string name="voice_play">Play</string>
+    <string name="voice_stop_playing">Stop playing</string>
+    <string name="voice_attach">Attach</string>
+    <string name="voice_discard">Discard</string>
+    <string name="voice_started">Recording</string>
+    <string name="voice_recording">Recording %1$s</string>
+    <string name="voice_30_left">30 seconds left</string>
+    <string name="voice_done">Recorded %1$s. Play it, or Attach it to the message.</string>
+    <string name="voice_too_short">Too short to keep. Record again.</string>
+    <string name="voice_failed">The microphone couldn\'t start.</string>
+    <string name="voice_needs_mic">Recording needs permission to use the microphone.</string>
+    <string name="voice_playing">Playing voice message</string>
+    <string name="voice_stopped">Stopped</string>
+    <string name="voice_finished">Voice message finished</string>
+
     <!-- New message -->
     <string name="to">To</string>
     <string name="name_or_number">Name or number</string>
@@ -168,8 +206,13 @@
     <string name="reply_hint">Reply by SMS</string>
     <string name="not_sent_title">Message not sent</string>
     <string name="not_sent_text">Your message to %1$s wasn\'t sent. Open it to try again.</string>
-    <string name="mms_title">Picture or group message not shown</string>
-    <string name="mms_text">A picture or group message (MMS) arrived, but MV SMS can\'t download MMS. Switch to another messages app to see it.</string>
+    <string name="mms_send_failed">Your picture message (MMS) to %1$s wasn\'t sent.</string>
+    <string name="mms_download_title">Picture message not downloaded</string>
+    <string name="mms_download_failed">A picture message (MMS) from %1$s couldn\'t be downloaded.</string>
+    <string name="mms_reason_data">MMS needs mobile data. Turn on mobile data, then try again.</string>
+    <string name="mms_reason_network">The network\'s MMS service didn\'t answer. Your SIM\'s MMS settings may need checking with your network.</string>
+    <string name="mms_reason_other">Try again in a moment.</string>
+    <string name="try_again_short">Try again</string>
 
     <!-- Settings -->
     <string name="pref_group_messages">Messages</string>
@@ -248,6 +291,10 @@
     <plurals name="result_count">
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="mms_counter">
+        <item quantity="one">Picture message (MMS): %1$d attachment, %2$d KB</item>
+        <item quantity="other">Picture message (MMS): %1$d attachments, %2$d KB</item>
     </plurals>
     <plurals name="people_count">
         <item quantity="one">%d person</item>

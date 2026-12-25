@@ -13,7 +13,11 @@ import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.android.material.button.MaterialButton
+import com.naanumv.sms.mms.StoredPart
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -32,6 +36,12 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
         /** Reply, Copy, Share and the rest, for the TalkBack actions menu. */
         fun actionsFor(message: Message): List<Pair<String, () -> Unit>>
+
+        /** Opens a picture, video or file, or plays a voice message. */
+        fun onOpenPart(message: Message, part: StoredPart)
+
+        /** Shows a received picture in [view]. */
+        fun loadPicture(part: StoredPart, view: ImageView)
     }
 
     private sealed class Row {
@@ -44,6 +54,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     }
 
     private class MessageHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val attachments: LinearLayout = view.findViewById(R.id.attachments)
         val body: TextView = view.findViewById(R.id.body)
         val meta: TextView = view.findViewById(R.id.meta)
         val actionIds = mutableListOf<Int>()
@@ -94,7 +105,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     override fun getItemCount() = rows.size
 
     override fun getItemId(position: Int): Long = when (val r = rows[position]) {
-        is Row.Day -> -r.key.toLong()
+        is Row.Day -> Long.MIN_VALUE + r.key
         is Row.Msg -> r.message.id
     }
 
@@ -133,6 +144,8 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
         h.body.text = highlighted(h.body, m)
         h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
+        h.body.visibility = if (m.body.isEmpty() && m.parts.isNotEmpty()) View.GONE else View.VISIBLE
+        bindAttachments(h, m)
         h.meta.text = listOfNotNull(time, sim, status).joinToString(" · ")
         val problem = m.state == MessageState.FAILED || m.state == MessageState.NOT_DELIVERED
         h.meta.setTextColor(
@@ -144,7 +157,10 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         val who = if (m.isIncoming) contactName else ctx.getString(R.string.you)
         h.itemView.contentDescription = buildString {
             if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
-            append(who).append(". ").append(m.body).append(". ").append(time)
+            append(who).append(". ")
+            m.parts.forEach { append(partLabel(ctx, it)).append(". ") }
+            if (m.body.isNotEmpty()) append(m.body).append(". ")
+            append(time)
             sim?.let { append(", ").append(it) }
             status?.let { append(", ").append(it) }
         }
@@ -168,6 +184,31 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         A11y.setActions(h.itemView, h.actionIds, actions)
     }
 
+    private fun bindAttachments(h: MessageHolder, m: Message) {
+        h.attachments.removeAllViews()
+        h.attachments.visibility = if (m.parts.isEmpty()) View.GONE else View.VISIBLE
+        val ctx = h.itemView.context
+        val density = ctx.resources.displayMetrics.density
+        for (part in m.parts) {
+            val view: View = if (part.isImage) {
+                ImageView(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams((220 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    adjustViewBounds = true
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    minimumHeight = (120 * density).toInt()
+                    listener.loadPicture(part, this)
+                }
+            } else {
+                MaterialButton(ctx).apply {
+                    text = if (part.isAudio) ctx.getString(R.string.play_voice) else ctx.getString(R.string.open_part, partLabel(ctx, part), part.name)
+                    minHeight = (48 * density).toInt()
+                }
+            }
+            view.setOnClickListener { listener.onOpenPart(m, part) }
+            h.attachments.addView(view)
+        }
+    }
+
     private fun highlighted(view: TextView, m: Message): CharSequence {
         val starts = TextTools.matches(m.body, highlight)
         if (starts.isEmpty()) return m.body
@@ -189,6 +230,16 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         private const val TYPE_DAY = 0
         private const val TYPE_IN = 1
         private const val TYPE_OUT = 2
+
+        /** "Picture", "Voice message", "Video" or "File". */
+        fun partLabel(context: Context, part: StoredPart): String = context.getString(
+            when {
+                part.isImage -> R.string.attachment_picture
+                part.isAudio -> R.string.attachment_audio
+                part.isVideo -> R.string.attachment_video
+                else -> R.string.attachment_file
+            }
+        )
 
         fun statusText(context: Context, state: MessageState): String? = when (state) {
             MessageState.RECEIVED -> null

@@ -10,6 +10,13 @@
     android:paddingEnd="10dp"
     android:paddingBottom="10dp">
 
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/attachments"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/segment_counter"
         android:layout_width="wrap_content"
@@ -26,6 +33,15 @@
         android:layout_height="wrap_content"
         android:gravity="bottom"
         android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/attach_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/attach"
+            android:src="@drawable/ic_attach"
+            app:tint="?attr/colorPrimary" />
 
         <ImageButton
             android:id="@+id/quick_button"

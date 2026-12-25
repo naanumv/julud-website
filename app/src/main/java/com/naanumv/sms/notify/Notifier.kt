@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.telephony.SmsManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -18,6 +19,7 @@ import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.ui.ConversationActivity
 import com.naanumv.sms.ui.MainActivity
+import com.naanumv.sms.ui.MessageAdapter
 import com.naanumv.sms.util.TextTools
 
 object Notifier {
@@ -26,6 +28,9 @@ object Notifier {
     const val KEY_REPLY = "reply_text"
     private const val FAILED_OFFSET = 1_000_000
     private const val MMS_ID = 2_000_000
+
+    /** SmsManager.MMS_ERROR_DATA_DISABLED, added in Android 11. */
+    private const val MMS_ERROR_DATA_DISABLED = 11
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -53,13 +58,18 @@ object Notifier {
             return
         }
         val address = unread.last().address
-        val sender = Person.Builder()
-            .setName(Contacts.displayName(context, address))
-            .setKey(address)
-            .build()
+        val people = SmsRepository.recipientsOf(context, threadId)
         val me = Person.Builder().setName(context.getString(R.string.you)).build()
         val style = NotificationCompat.MessagingStyle(me)
-        unread.forEach { style.addMessage(it.body, it.date, sender) }
+        if (people.size > 1) {
+            style.setGroupConversation(true)
+            style.setConversationTitle(Contacts.groupName(context, people))
+        }
+        unread.forEach { m ->
+            val sender = Person.Builder().setName(Contacts.displayName(context, m.address)).setKey(m.address).build()
+            val text = (m.parts.map { MessageAdapter.partLabel(context, it) } + m.body).filter { it.isNotEmpty() }
+            style.addMessage(text.joinToString(": "), m.date, sender)
+        }
 
         val id = threadId.toInt()
         val open = PendingIntent.getActivity(
@@ -134,23 +144,68 @@ object Notifier {
         post(context, FAILED_OFFSET + threadId.toInt(), notification)
     }
 
-    fun showMmsNotice(context: Context) {
+    /** Why an MMS couldn't be sent or downloaded, in words the person can act on. */
+    private fun mmsReason(context: Context, result: Int): String = context.getString(
+        when (result) {
+            SmsManager.MMS_ERROR_NO_DATA_NETWORK, MMS_ERROR_DATA_DISABLED -> R.string.mms_reason_data
+            SmsManager.MMS_ERROR_INVALID_APN, SmsManager.MMS_ERROR_UNABLE_CONNECT_MMS,
+            SmsManager.MMS_ERROR_HTTP_FAILURE, SmsManager.MMS_ERROR_CONFIGURATION_ERROR -> R.string.mms_reason_network
+            else -> R.string.mms_reason_other
+        }
+    )
+
+    fun showMmsFailed(context: Context, to: String, result: Int) {
         if (!allowed(context)) return
-        val open = PendingIntent.getActivity(
-            context, MMS_ID, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val text = context.getString(R.string.mms_text)
+        val text = context.getString(R.string.mms_send_failed, to) + " " + mmsReason(context, result)
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.mms_title))
+            .setContentTitle(context.getString(R.string.not_sent_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(open)
+            .setContentIntent(openApp(context))
             .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
-        post(context, MMS_ID, notification)
+        post(context, MMS_ID + 1, notification)
     }
+
+    /** An MMS couldn't be downloaded: says why, with a Try again button. */
+    fun showMmsDownloadFailed(context: Context, from: String?, location: String, subId: Int, result: Int) {
+        if (!allowed(context)) return
+        val who = from?.let { Contacts.displayName(context, it) } ?: context.getString(R.string.unknown_sender)
+        val text = context.getString(R.string.mms_download_failed, who) + " " + mmsReason(context, result)
+        val retry = Intent(context, NotificationActionReceiver::class.java)
+            .setAction(NotificationActionReceiver.ACTION_RETRY_MMS)
+            .putExtra(NotificationActionReceiver.EXTRA_LOCATION, location)
+            .putExtra(NotificationActionReceiver.EXTRA_ADDRESS, from)
+            .putExtra(NotificationActionReceiver.EXTRA_SUB, subId)
+        val id = downloadNoticeId(location)
+        val retryPending = PendingIntent.getBroadcast(
+            context, id, retry, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.mms_download_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .addAction(
+                NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.try_again_short), retryPending)
+                    .setShowsUserInterface(false).build()
+            )
+            .build()
+        post(context, id, notification)
+    }
+
+    fun cancelId(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
+
+    fun downloadNoticeId(location: String) = MMS_ID + 2 + (location.hashCode() and 0xFFFF)
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, MMS_ID, Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     fun cancel(context: Context, threadId: Long) {
         NotificationManagerCompat.from(context).cancel(threadId.toInt())

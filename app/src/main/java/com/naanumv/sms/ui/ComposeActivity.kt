@@ -10,6 +10,8 @@ import com.naanumv.sms.R
 import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.databinding.ActivityComposeBinding
+import com.naanumv.sms.mms.MmsPart
+import com.naanumv.sms.mms.MmsTransport
 import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.util.DocumentText
 import com.naanumv.sms.util.Prefs
@@ -36,7 +38,7 @@ class ComposeActivity : BaseActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         picker = RecipientPicker(this, binding.recipients, binding.suggestions, allowGroups = true)
-        composer = ComposerController(this, binding.composer, { null }) { text, subId -> sendNow(text, subId) }
+        composer = ComposerController(this, binding.composer, { null }) { text, subId, files -> sendNow(text, subId, files) }
         if (savedInstanceState == null) handleIntent(intent)
     }
 
@@ -92,7 +94,8 @@ class ComposeActivity : BaseActivity() {
         }
     }
 
-    private fun sendNow(text: String, subId: Int): Boolean {
+    /** Each person gets their own SMS, or their own MMS when there are attachments. */
+    private fun sendNow(text: String, subId: Int, files: List<MmsPart>): Boolean {
         picker.addTyped()
         if (picker.isEmpty) {
             picker.focus()
@@ -104,7 +107,8 @@ class ComposeActivity : BaseActivity() {
         val ctx = applicationContext
         lifecycleScope.launch {
             val thread = withContext(Dispatchers.IO) {
-                SmsSender.send(ctx, list, text, subId)
+                if (files.isEmpty()) SmsSender.send(ctx, list, text, subId)
+                else list.forEach { MmsTransport.send(ctx, listOf(it), text, files, subId) }
                 if (list.size == 1) SmsRepository.threadIdFor(ctx, list[0]) else -1L
             }
             if (thread >= 0) {

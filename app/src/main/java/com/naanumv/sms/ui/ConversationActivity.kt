@@ -9,7 +9,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.graphics.Bitmap
+import android.media.MediaPlayer
+import android.util.LruCache
 import android.view.MenuItem
+import android.widget.ImageView
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
@@ -27,6 +31,11 @@ import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.databinding.ActivityConversationBinding
+import com.naanumv.sms.mms.MmsMedia
+import com.naanumv.sms.mms.MmsPart
+import com.naanumv.sms.mms.MmsStore
+import com.naanumv.sms.mms.MmsTransport
+import com.naanumv.sms.mms.StoredPart
 import com.naanumv.sms.notify.Notifier
 import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.util.Format
@@ -77,6 +86,13 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     private var isResumedNow = false
     private var inSelection = false
 
+    /** Everyone in this conversation; more than one makes it a group chat (MMS). */
+    private var recipients: List<String> = emptyList()
+    private val isGroup: Boolean get() = recipients.size > 1
+    private var player: MediaPlayer? = null
+    private var playingPart = -1L
+    private val pictures = LruCache<Long, Bitmap>(24)
+
     private var matchIds: List<Long> = emptyList()
     private var matchIndex = -1
     private var jumpToMessage = -1L
@@ -109,8 +125,8 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
-        composer = ComposerController(this, binding.composer, { threadId.takeIf { it >= 0 } }) { text, subId ->
-            send(text, subId)
+        composer = ComposerController(this, binding.composer, { threadId.takeIf { it >= 0 } }) { text, subId, files ->
+            send(text, subId, files)
         }
         setUpSearch()
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -122,6 +138,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     override fun onStart() {
         super.onStart()
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
         composer.refresh()
         adapter.textSize = Prefs.textSize(this)
         reload()
@@ -144,6 +161,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         super.onStop()
         contentResolver.unregisterContentObserver(observer)
         handler.removeCallbacks(reloadTask)
+        stopPlaying()
     }
 
     private fun markRead() {
@@ -162,12 +180,19 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         val ctx = applicationContext
         val thread = threadId
         loadJob = lifecycleScope.launch {
-            val messages = withContext(Dispatchers.IO) { SmsRepository.messages(ctx, thread) }
-            if (address.isEmpty()) address = messages.lastOrNull()?.address.orEmpty()
+            val (messages, people) = withContext(Dispatchers.IO) {
+                SmsRepository.messages(ctx, thread) to SmsRepository.recipientsOf(ctx, thread)
+            }
+            if (people.isNotEmpty()) recipients = people
+            if (address.isEmpty()) address = recipients.firstOrNull() ?: messages.lastOrNull()?.address.orEmpty()
+            if (recipients.isEmpty() && address.isNotEmpty()) recipients = listOf(address)
             val who = address
-            val info = withContext(Dispatchers.IO) { Contacts.lookup(ctx, who) }
+            val group = recipients
+            val (info, groupName) = withContext(Dispatchers.IO) {
+                Contacts.lookup(ctx, who) to Contacts.groupName(ctx, group)
+            }
             contact = info
-            name = info.name ?: address
+            name = if (isGroup) groupName else info.name ?: address
             updateTitle()
             updateReplyBar()
 
@@ -204,7 +229,11 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             val now = m.state
             if (before == null) {
                 if (m.isIncoming) {
-                    if (isResumedNow) say(getString(R.string.announce_received, name, m.body))
+                    if (isResumedNow) {
+                        val from = if (isGroup) Contacts.displayName(this, m.address) else name
+                        val what = (m.parts.map { MessageAdapter.partLabel(this, it) } + m.body).filter { it.isNotEmpty() }
+                        say(getString(R.string.announce_received, from, what.joinToString(". ")))
+                    }
                 } else {
                     newOwn = true
                 }
@@ -232,31 +261,101 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     private fun updateTitle() {
         if (!inSelection) {
             binding.toolbar.title = name
-            binding.toolbar.subtitle = if (contact.name != null) address else null
+            binding.toolbar.subtitle = when {
+                isGroup -> resources.getQuantityString(R.plurals.people_count, recipients.size, recipients.size)
+                contact.name != null -> address
+                else -> null
+            }
         }
         title = name
         val menu = binding.toolbar.menu
         menu.findItem(R.id.action_contact)?.setTitle(
             if (contact.lookupUri != null) R.string.open_contact else R.string.add_contact
         )
-        menu.findItem(R.id.action_call)?.isVisible = !TextTools.isNamedSender(address)
+        menu.findItem(R.id.action_call)?.isVisible = !isGroup && !TextTools.isNamedSender(address)
+        menu.findItem(R.id.action_contact)?.isVisible = !isGroup
     }
 
     /** Senders such as banks use a name, not a number, and can't receive replies. */
     private fun updateReplyBar() {
-        val named = TextTools.isNamedSender(address)
+        val named = !isGroup && TextTools.isNamedSender(address)
         binding.composer.root.visibility = if (named) View.GONE else View.VISIBLE
-        binding.noReply.visibility = if (named) View.VISIBLE else View.GONE
-        if (named) binding.noReply.text = getString(R.string.no_reply_to_name, address)
+        binding.noReply.visibility = if (named || isGroup) View.VISIBLE else View.GONE
+        binding.noReply.text = when {
+            named -> getString(R.string.no_reply_to_name, address)
+            isGroup -> getString(R.string.group_chat_note)
+            else -> ""
+        }
     }
 
-    private fun send(text: String, subId: Int): Boolean {
+    /**
+     * Text alone goes as SMS (joined SMS when long). Pictures, voice and files go as MMS,
+     * and so does anything in a group chat, so everyone stays in one conversation.
+     */
+    private fun send(text: String, subId: Int, files: List<MmsPart>): Boolean {
         if (address.isBlank()) return false
         if (threadId >= 0) Prefs.setThreadSim(this, threadId, subId)
         val ctx = applicationContext
-        val to = address
-        lifecycleScope.launch(Dispatchers.IO) { SmsSender.send(ctx, listOf(to), text, subId) }
+        val to = if (isGroup) recipients else listOf(address)
+        lifecycleScope.launch(Dispatchers.IO) {
+            if (files.isNotEmpty() || to.size > 1) MmsTransport.send(ctx, to, text, files, subId)
+            else SmsSender.send(ctx, to, text, subId)
+        }
         return true
+    }
+
+    // ---- Pictures, videos, files and voice messages ----
+
+    override fun loadPicture(part: StoredPart, view: ImageView) {
+        view.contentDescription = getString(R.string.attachment_picture)
+        pictures.get(part.id)?.let {
+            view.setImageBitmap(it)
+            return
+        }
+        view.setImageDrawable(null)
+        view.tag = part.id
+        val ctx = applicationContext
+        val maxPx = (220 * resources.displayMetrics.density).toInt()
+        lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { MmsMedia.thumbnail(ctx, part, maxPx) } ?: return@launch
+            pictures.put(part.id, bitmap)
+            if (view.tag == part.id) view.setImageBitmap(bitmap)
+        }
+    }
+
+    override fun onOpenPart(message: Message, part: StoredPart) {
+        if (!part.isAudio) {
+            MmsMedia.open(this, part)
+            return
+        }
+        if (playingPart == part.id) {
+            stopPlaying()
+            say(getString(R.string.voice_stopped))
+            return
+        }
+        stopPlaying()
+        try {
+            player = MediaPlayer().apply {
+                setDataSource(this@ConversationActivity, part.uri)
+                setOnCompletionListener {
+                    stopPlaying()
+                    say(getString(R.string.voice_finished))
+                }
+                prepare()
+                start()
+            }
+            playingPart = part.id
+            say(getString(R.string.voice_playing))
+        } catch (e: Exception) {
+            stopPlaying()
+            Toast.makeText(this, R.string.attach_unreadable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopPlaying() {
+        player?.release()
+        player = null
+        playingPart = -1L
     }
 
     // ---- Search in this chat ----
@@ -431,7 +530,12 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
     override fun actionsFor(message: Message): List<Pair<String, () -> Unit>> {
         val list = mutableListOf<Pair<String, () -> Unit>>()
-        if (!TextTools.isNamedSender(address)) list.add(getString(R.string.reply) to { composer.quote(message.body) })
+        message.parts.forEach { part ->
+            val label = if (part.isAudio) getString(R.string.play_voice)
+            else getString(R.string.open_part, MessageAdapter.partLabel(this, part), part.name)
+            list.add(label to { onOpenPart(message, part) })
+        }
+        if (isGroup || !TextTools.isNamedSender(address)) list.add(getString(R.string.reply) to { composer.quote(message.body) })
         list.add(getString(R.string.copy) to { copy(listOf(message)) })
         TextTools.oneTimeCode(message.body)?.let { code ->
             list.add(getString(R.string.copy_code, code) to {
@@ -481,9 +585,19 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         val subId = message.subId.takeIf { Sims.find(this, it) != null } ?: composer.subId
         val ctx = applicationContext
         val to = address
+        val people = if (isGroup) recipients else listOf(to)
         lifecycleScope.launch(Dispatchers.IO) {
+            // An MMS goes again with its pictures and files, read back from the store.
+            val files = message.parts.mapNotNull { p ->
+                try {
+                    ctx.contentResolver.openInputStream(p.uri)?.use { MmsPart(p.contentType, p.name, it.readBytes()) }
+                } catch (e: Exception) {
+                    null
+                }
+            }
             if (DefaultSms.isDefault(ctx)) SmsRepository.deleteMessages(ctx, listOf(message.id))
-            SmsSender.send(ctx, listOf(to), message.body, subId)
+            if (message.isMms) MmsTransport.send(ctx, people, message.body, files, subId)
+            else SmsSender.send(ctx, people, message.body, subId)
         }
         say(getString(R.string.status_sending))
     }

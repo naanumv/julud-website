@@ -22,6 +22,9 @@ import com.naanumv.sms.data.GroupDelivery
 import com.naanumv.sms.data.Groups
 import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.databinding.ActivityGroupBinding
+import com.naanumv.sms.mms.MmsPart
+import com.naanumv.sms.mms.MmsStore
+import com.naanumv.sms.mms.MmsTransport
 import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.util.Format
 import com.naanumv.sms.util.Prefs
@@ -102,7 +105,7 @@ class GroupActivity : BaseActivity() {
         }
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
-        composer = ComposerController(this, binding.composer, { null }) { text, subId -> send(text, subId) }
+        composer = ComposerController(this, binding.composer, { null }) { text, subId, files -> send(text, subId, files) }
     }
 
     override fun onStart() {
@@ -115,6 +118,7 @@ class GroupActivity : BaseActivity() {
         title = getString(R.string.group_title_spoken, g.name, people)
         composer.refresh()
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
         reload()
     }
 
@@ -146,14 +150,18 @@ class GroupActivity : BaseActivity() {
         }
     }
 
-    /** Sends to everyone in the group, or only to [to] when trying again for some. */
-    private fun send(text: String, subId: Int, to: List<String>? = null): Boolean {
+    /**
+     * Sends to everyone in the group, or only to [to] when trying again for some. Each person
+     * gets their own SMS, or their own MMS when there are attachments.
+     */
+    private fun send(text: String, subId: Int, files: List<MmsPart> = emptyList(), to: List<String>? = null): Boolean {
         val g = group ?: return false
         val ctx = applicationContext
         val numbers = to ?: g.members.map { it.number }
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                val sent = SmsSender.send(ctx, numbers, text, subId)
+                val sent = if (files.isEmpty()) SmsSender.send(ctx, numbers, text, subId)
+                else numbers.mapNotNull { MmsTransport.send(ctx, listOf(it), text, files, subId) }
                 Groups.addBroadcast(ctx, Broadcast(System.currentTimeMillis(), g.id, text, System.currentTimeMillis(), sent))
             }
             lastDelivered = 0
@@ -196,7 +204,7 @@ class GroupActivity : BaseActivity() {
         val failed = failedAddresses(row)
         if (failed.isNotEmpty()) {
             list.add(resources.getQuantityString(R.plurals.retry_failed, failed.size, failed.size) to {
-                send(text, composer.subId, failed)
+                send(text, composer.subId, to = failed)
             })
         }
         list.add(getString(R.string.copy) to { MessageActions.copy(this, text, resources.getQuantityString(R.plurals.copied, 1, 1)) })

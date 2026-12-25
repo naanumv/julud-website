@@ -7,61 +7,125 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.Telephony
 import android.provider.Telephony.Sms
+import com.naanumv.sms.R
+import com.naanumv.sms.mms.MmsStore
 
-/** Reads and writes the phone's SMS store. Writing works only while this is the default SMS app. */
+/**
+ * Reads and writes the phone's SMS and MMS store. Writing works only while this is the
+ * default SMS app. MMS ids are given as negative numbers (see [Message.isMms]).
+ */
 object SmsRepository {
     private const val SUB_ID = "sub_id"
+    private val CANONICAL = Uri.parse("content://mms-sms/canonical-addresses")
+    private val THREADS = Uri.parse("content://mms-sms/conversations?simple=true")
+
+    private class Latest(val date: Long, val address: String, val snippet: String, val incoming: Boolean)
 
     fun conversations(context: Context): List<Conversation> {
-        val projection = arrayOf(Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ)
-        val latest = LinkedHashMap<Long, Conversation>()
+        val latest = HashMap<Long, Latest>()
         val unread = HashMap<Long, Int>()
+        val projection = arrayOf(Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ)
         query(context, Sms.CONTENT_URI, projection, null, null, "${Sms.DATE} DESC")?.use { c ->
-            val iThread = c.getColumnIndexOrThrow(Sms.THREAD_ID)
-            val iAddress = c.getColumnIndexOrThrow(Sms.ADDRESS)
-            val iBody = c.getColumnIndexOrThrow(Sms.BODY)
-            val iDate = c.getColumnIndexOrThrow(Sms.DATE)
-            val iType = c.getColumnIndexOrThrow(Sms.TYPE)
-            val iRead = c.getColumnIndexOrThrow(Sms.READ)
             while (c.moveToNext()) {
-                val thread = c.getLong(iThread)
-                val type = c.getInt(iType)
+                val thread = c.getLong(0)
+                val type = c.getInt(4)
                 if (type == Sms.MESSAGE_TYPE_DRAFT) continue
-                if (type == Sms.MESSAGE_TYPE_INBOX && c.getInt(iRead) == 0) {
-                    unread[thread] = (unread[thread] ?: 0) + 1
-                }
+                if (type == Sms.MESSAGE_TYPE_INBOX && c.getInt(5) == 0) unread[thread] = (unread[thread] ?: 0) + 1
                 if (!latest.containsKey(thread)) {
-                    latest[thread] = Conversation(
-                        threadId = thread,
-                        address = c.getString(iAddress).orEmpty(),
-                        snippet = c.getString(iBody).orEmpty(),
-                        date = c.getLong(iDate),
-                        unread = 0,
-                        lastIsIncoming = type == Sms.MESSAGE_TYPE_INBOX,
-                    )
+                    latest[thread] = Latest(c.getLong(3), c.getString(1).orEmpty(), c.getString(2).orEmpty(), type == Sms.MESSAGE_TYPE_INBOX)
                 }
             }
         }
-        return latest.values.map { it.copy(unread = unread[it.threadId] ?: 0) }
+        // MMS: newest per conversation, kept when newer than the newest SMS there.
+        val mmsLatest = HashMap<Long, Pair<Long, Long>>() // thread -> (mms id, date)
+        val mmsIncoming = HashMap<Long, Boolean>()
+        query(context, MmsStore.CONTENT_URI, arrayOf("_id", "thread_id", "date", "msg_box", "read"), null, null, "date DESC")?.use { c ->
+            while (c.moveToNext()) {
+                val thread = c.getLong(1)
+                val box = c.getInt(3)
+                if (box == MmsStore.BOX_INBOX && c.getInt(4) == 0) unread[thread] = (unread[thread] ?: 0) + 1
+                if (!mmsLatest.containsKey(thread)) {
+                    mmsLatest[thread] = c.getLong(0) to c.getLong(2) * 1000
+                    mmsIncoming[thread] = box == MmsStore.BOX_INBOX
+                }
+            }
+        }
+        val recipients = threadRecipients(context)
+        for ((thread, mms) in mmsLatest) {
+            val (id, date) = mms
+            if ((latest[thread]?.date ?: 0L) >= date) continue
+            val parts = MmsStore.parts(context, id)
+            val incoming = mmsIncoming[thread] == true
+            val from = if (incoming) MmsStore.addresses(context, id).firstOrNull { it.second == MmsStore.ADDR_FROM }?.first else null
+            latest[thread] = Latest(date, from ?: recipients[thread]?.firstOrNull().orEmpty(), mmsSnippet(context, parts), incoming)
+        }
+        return latest.entries.sortedByDescending { it.value.date }.map { (thread, l) ->
+            val people = recipients[thread]?.takeIf { it.isNotEmpty() } ?: listOf(l.address)
+            Conversation(
+                threadId = thread,
+                address = l.address.ifEmpty { people.first() },
+                addresses = people,
+                snippet = l.snippet,
+                date = l.date,
+                unread = unread[thread] ?: 0,
+                lastIsIncoming = l.incoming,
+            )
+        }
     }
 
-    fun messages(context: Context, threadId: Long): List<Message> =
-        readMessages(context, "${Sms.THREAD_ID}=?", arrayOf(threadId.toString()), "${Sms.DATE} ASC")
+    /** Everyone in each conversation, from the phone's own list of conversations. */
+    fun threadRecipients(context: Context): Map<Long, List<String>> {
+        val canonical = HashMap<Long, String>()
+        query(context, CANONICAL, arrayOf("_id", "address"), null, null, null)?.use { c ->
+            while (c.moveToNext()) canonical[c.getLong(0)] = c.getString(1).orEmpty()
+        }
+        val map = HashMap<Long, List<String>>()
+        query(context, THREADS, arrayOf("_id", "recipient_ids"), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val ids = c.getString(1).orEmpty().split(' ').mapNotNull { it.toLongOrNull() }
+                map[c.getLong(0)] = ids.mapNotNull { canonical[it] }.filter { it.isNotBlank() }
+            }
+        }
+        return map
+    }
+
+    fun recipientsOf(context: Context, threadId: Long): List<String> = threadRecipients(context)[threadId].orEmpty()
+
+    private fun mmsSnippet(context: Context, parts: List<com.naanumv.sms.mms.StoredPart>): String {
+        val text = parts.filter { it.isText }.joinToString(" ") { it.text.orEmpty() }.trim()
+        val media = parts.firstOrNull { it.isMedia }
+        val label = when {
+            media == null -> null
+            media.isImage -> context.getString(R.string.attachment_picture)
+            media.isAudio -> context.getString(R.string.attachment_audio)
+            media.isVideo -> context.getString(R.string.attachment_video)
+            else -> context.getString(R.string.attachment_file)
+        }
+        return listOfNotNull(label, text.ifEmpty { null }).joinToString(": ")
+    }
+
+    fun messages(context: Context, threadId: Long): List<Message> {
+        val sms = readSms(context, "${Sms.THREAD_ID}=?", arrayOf(threadId.toString()), "${Sms.DATE} ASC")
+        val mms = readMms(context, "thread_id=?", arrayOf(threadId.toString()))
+        return (sms + mms).sortedBy { it.date }
+    }
 
     /** Messages whose text or number contains [text], newest first, at most [limit]. */
     fun search(context: Context, text: String, limit: Int = 200): List<Message> {
         val like = "%${text.replace("%", "").replace("_", "")}%"
-        return readMessages(
-            context, "${Sms.BODY} LIKE ? OR ${Sms.ADDRESS} LIKE ?", arrayOf(like, like),
-            "${Sms.DATE} DESC", limit
+        val sms = readSms(
+            context, "${Sms.BODY} LIKE ? OR ${Sms.ADDRESS} LIKE ?", arrayOf(like, like), "${Sms.DATE} DESC", limit
         )
+        val mmsIds = HashSet<Long>()
+        query(context, Uri.parse("content://mms/part"), arrayOf("mid"), "ct='text/plain' AND text LIKE ?", arrayOf(like), null)?.use { c ->
+            while (c.moveToNext() && mmsIds.size < limit) mmsIds.add(c.getLong(0))
+        }
+        val mms = if (mmsIds.isEmpty()) emptyList()
+        else readMms(context, "_id IN (${mmsIds.joinToString(",")})", null)
+        return (sms + mms).sortedByDescending { it.date }.take(limit)
     }
 
-    fun latestMessage(context: Context, threadId: Long): Message? =
-        readMessages(context, "${Sms.THREAD_ID}=?", arrayOf(threadId.toString()), "${Sms.DATE} DESC", 1)
-            .firstOrNull()
-
-    private fun readMessages(
+    private fun readSms(
         context: Context,
         selection: String,
         args: Array<String>,
@@ -100,9 +164,60 @@ object SmsRepository {
         return list
     }
 
+    private fun readMms(context: Context, selection: String, args: Array<String>?): List<Message> {
+        val list = ArrayList<Message>()
+        query(context, MmsStore.CONTENT_URI, null, selection, args, "date ASC")?.use { c ->
+            val iId = c.getColumnIndexOrThrow("_id")
+            val iThread = c.getColumnIndexOrThrow("thread_id")
+            val iDate = c.getColumnIndexOrThrow("date")
+            val iBox = c.getColumnIndexOrThrow("msg_box")
+            val iRead = c.getColumnIndexOrThrow("read")
+            val iType = c.getColumnIndex("m_type")
+            val iSub = c.getColumnIndex(SUB_ID)
+            while (c.moveToNext()) {
+                // Skip download notices (m_type 130); only whole messages are shown.
+                if (iType >= 0 && c.getInt(iType) == 130) continue
+                val id = c.getLong(iId)
+                val box = c.getInt(iBox)
+                val parts = MmsStore.parts(context, id)
+                val incoming = box == MmsStore.BOX_INBOX
+                val addresses = MmsStore.addresses(context, id)
+                val address = if (incoming) addresses.firstOrNull { it.second == MmsStore.ADDR_FROM }?.first
+                else addresses.firstOrNull { it.second == MmsStore.ADDR_TO }?.first
+                list.add(
+                    Message(
+                        id = -id,
+                        threadId = c.getLong(iThread),
+                        address = address.orEmpty(),
+                        body = parts.filter { it.isText }.joinToString("\n") { it.text.orEmpty() }.trim(),
+                        date = c.getLong(iDate) * 1000,
+                        type = when (box) {
+                            MmsStore.BOX_INBOX -> Sms.MESSAGE_TYPE_INBOX
+                            MmsStore.BOX_OUTBOX -> Sms.MESSAGE_TYPE_OUTBOX
+                            MmsStore.BOX_FAILED -> Sms.MESSAGE_TYPE_FAILED
+                            else -> Sms.MESSAGE_TYPE_SENT
+                        },
+                        status = Sms.STATUS_NONE,
+                        read = c.getInt(iRead) != 0,
+                        subId = if (iSub >= 0) c.getInt(iSub) else -1,
+                        parts = parts.filter { it.isMedia },
+                    )
+                )
+            }
+        }
+        return list
+    }
+
     /** The conversation id for a number, or -1 if the phone can't give one. */
     fun threadIdFor(context: Context, address: String): Long = try {
         Telephony.Threads.getOrCreateThreadId(context, address)
+    } catch (e: Exception) {
+        -1L
+    }
+
+    /** The conversation id for a group of numbers, or -1. */
+    fun threadIdFor(context: Context, addresses: Set<String>): Long = try {
+        Telephony.Threads.getOrCreateThreadId(context, addresses)
     } catch (e: Exception) {
         -1L
     }
@@ -160,11 +275,23 @@ object SmsRepository {
             if (c.moveToFirst()) c.getInt(0) else Sms.STATUS_NONE
         } ?: Sms.STATUS_NONE
 
-    /** Where a saved message stands now, or null if it was deleted. */
-    fun stateOf(context: Context, uri: Uri): MessageState? =
-        query(context, uri, arrayOf(Sms.TYPE, Sms.STATUS), null, null, null)?.use { c ->
+    /** Where a saved SMS or MMS stands now, or null if it was deleted. */
+    fun stateOf(context: Context, uri: Uri): MessageState? {
+        if (uri.authority == "mms") {
+            return query(context, uri, arrayOf("msg_box"), null, null, null)?.use { c ->
+                if (!c.moveToFirst()) null
+                else when (c.getInt(0)) {
+                    MmsStore.BOX_OUTBOX -> MessageState.SENDING
+                    MmsStore.BOX_FAILED -> MessageState.FAILED
+                    MmsStore.BOX_INBOX -> MessageState.RECEIVED
+                    else -> MessageState.SENT
+                }
+            }
+        }
+        return query(context, uri, arrayOf(Sms.TYPE, Sms.STATUS), null, null, null)?.use { c ->
             if (c.moveToFirst()) messageState(c.getInt(0), c.getInt(1)) else null
         }
+    }
 
     fun setType(context: Context, uri: Uri, type: Int) =
         update(context, uri, ContentValues().apply { put(Sms.TYPE, type) })
@@ -174,19 +301,24 @@ object SmsRepository {
 
     fun markThreadRead(context: Context, threadId: Long) {
         val values = ContentValues().apply { put(Sms.READ, 1); put(Sms.SEEN, 1) }
-        update(context, Sms.CONTENT_URI, values, "${Sms.THREAD_ID}=? AND ${Sms.READ}=0", arrayOf(threadId.toString()))
+        val args = arrayOf(threadId.toString())
+        update(context, Sms.CONTENT_URI, values, "${Sms.THREAD_ID}=? AND ${Sms.READ}=0", args)
+        update(context, MmsStore.CONTENT_URI, values, "thread_id=? AND read=0", args)
     }
 
     fun markAllRead(context: Context) {
         val values = ContentValues().apply { put(Sms.READ, 1); put(Sms.SEEN, 1) }
         update(context, Sms.CONTENT_URI, values, "${Sms.READ}=0", null)
+        update(context, MmsStore.CONTENT_URI, values, "read=0", null)
     }
 
-    /** Returns how many messages were deleted. */
+    /** Deletes SMS (positive ids) and MMS (negative ids); returns how many were deleted. */
     fun deleteMessages(context: Context, ids: Collection<Long>): Int {
         var deleted = 0
         for (id in ids) {
-            deleted += delete(context, ContentUris.withAppendedId(Sms.CONTENT_URI, id), null, null)
+            val uri = if (id < 0) ContentUris.withAppendedId(MmsStore.CONTENT_URI, -id)
+            else ContentUris.withAppendedId(Sms.CONTENT_URI, id)
+            deleted += delete(context, uri, null, null)
         }
         return deleted
     }
@@ -195,7 +327,9 @@ object SmsRepository {
     fun deleteThreads(context: Context, threadIds: Collection<Long>): Int {
         var deleted = 0
         for (thread in threadIds) {
-            deleted += delete(context, Sms.CONTENT_URI, "${Sms.THREAD_ID}=?", arrayOf(thread.toString()))
+            val args = arrayOf(thread.toString())
+            deleted += delete(context, Sms.CONTENT_URI, "${Sms.THREAD_ID}=?", args)
+            deleted += delete(context, MmsStore.CONTENT_URI, "thread_id=?", args)
         }
         return deleted
     }

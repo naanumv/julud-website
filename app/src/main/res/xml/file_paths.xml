@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- MMS files handed to the phone's MMS service, and received files opened in other apps. -->
+    <cache-path
+        name="mms"
+        path="mms/" />
+</paths>
