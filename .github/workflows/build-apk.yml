@@ -35,6 +35,12 @@ jobs:
               -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
               -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+      - name: Run tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Check with Android Lint
+        run: |
+          ./gradlew --no-daemon lintDebug
+          cat app/build/reports/lint.txt
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Rename APK

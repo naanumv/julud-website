@@ -38,6 +38,13 @@ android {
     buildFeatures {
         viewBinding = true
     }
+    lint {
+        // Lint's findings, accessibility ones included, are printed by the build workflow for review.
+        abortOnError = false
+        checkReleaseBuilds = false
+        textReport = true
+        textOutput = file("build/reports/lint.txt")
+    }
 }
 
 dependencies {
@@ -48,4 +55,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
 }
