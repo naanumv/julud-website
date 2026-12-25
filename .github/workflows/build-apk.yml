@@ -1,0 +1,32 @@
+# Builds the app's debug APK on every push to the sms-app branch.
+# The APK appears under the run's "Artifacts" as "MV-SMS-debug-apk".
+name: Build SMS app APK
+
+on:
+  push:
+    branches: [sms-app]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # Keeps the same signing key between builds, so a new APK installs over
+      # the old one without uninstalling. (A cache unused for 7 days is dropped.)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: mv-sms-debug-keystore
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk MV-SMS-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV-SMS-debug-apk
+          path: MV-SMS-debug.apk

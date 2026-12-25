@@ -1,0 +1,43 @@
+package com.naanumv.sms.receive
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Telephony
+import com.naanumv.sms.data.Sims
+import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.notify.Notifier
+import com.naanumv.sms.ui.ConversationActivity
+import com.naanumv.sms.util.Feedback
+
+/** Saves each incoming SMS (the parts of a long SMS arrive together and are joined) and tells the person. */
+class SmsDeliverReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
+        val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent)?.filterNotNull().orEmpty()
+        if (parts.isEmpty()) return
+        val first = parts[0]
+        val address = first.displayOriginatingAddress ?: first.originatingAddress.orEmpty()
+        val body = parts.joinToString("") { it.displayMessageBody ?: it.messageBody.orEmpty() }
+        val sentAt = first.timestampMillis
+        val subId = intent.getIntExtra(
+            "android.telephony.extra.SUBSCRIPTION_INDEX",
+            intent.getIntExtra("subscription", Sims.NONE)
+        )
+        val pending = goAsync()
+        Thread {
+            try {
+                SmsRepository.insertIncoming(context, address, body, sentAt, subId)
+                val thread = SmsRepository.threadIdFor(context, address)
+                if (ConversationActivity.visibleThreadId == thread) {
+                    // The conversation is on screen: it reads the message out itself.
+                    Feedback.vibrate(context, Feedback.Kind.RECEIVED)
+                } else {
+                    Notifier.showIncoming(context, thread)
+                }
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+}

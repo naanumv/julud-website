@@ -1,0 +1,264 @@
+package com.naanumv.sms.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
+import android.view.MenuItem
+import android.view.View
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.naanumv.sms.R
+import com.naanumv.sms.data.Contacts
+import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.databinding.ActivityMainBinding
+import com.naanumv.sms.notify.Notifier
+import com.naanumv.sms.util.Prefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The list of conversations. */
+class MainActivity : AppCompatActivity(), ConversationAdapter.Listener {
+    private lateinit var binding: ActivityMainBinding
+    private val adapter = ConversationAdapter(this)
+    private val handler = Handler(Looper.getMainLooper())
+    private val reloadTask = Runnable { reload() }
+    private var loadJob: Job? = null
+    private var inSelection = false
+
+    private val observer = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            handler.removeCallbacks(reloadTask)
+            handler.postDelayed(reloadTask, 300)
+        }
+    }
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { reload() }
+
+    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        updateDefaultCard()
+        askPermissions()
+        reload()
+    }
+
+    private val backCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = clearSelection()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
+        binding.list.layoutManager = LinearLayoutManager(this)
+        binding.list.adapter = adapter
+        binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
+        binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
+        onBackPressedDispatcher.addCallback(this, backCallback)
+        showNormalToolbar()
+
+        if (!DefaultSms.isDefault(this) && Prefs.firstDefaultAsk(this)) {
+            roleLauncher.launch(DefaultSms.requestIntent(this))
+        } else {
+            askPermissions()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        Contacts.clear()
+        updateDefaultCard()
+        reload()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        contentResolver.unregisterContentObserver(observer)
+        handler.removeCallbacks(reloadTask)
+    }
+
+    private fun askPermissions() {
+        val wanted = mutableListOf(
+            Manifest.permission.READ_SMS,
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_PHONE_STATE,
+        )
+        if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = wanted.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun updateDefaultCard() {
+        binding.defaultCard.visibility = if (DefaultSms.isDefault(this)) View.GONE else View.VISIBLE
+    }
+
+    private fun reload() {
+        loadJob?.cancel()
+        val ctx = applicationContext
+        loadJob = lifecycleScope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                SmsRepository.conversations(ctx).map {
+                    ConversationRow(it, Contacts.displayName(ctx, it.address), Contacts.lookup(ctx, it.address).photoUri)
+                }
+            }
+            adapter.submit(rows)
+            val canRead = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) ==
+                PackageManager.PERMISSION_GRANTED
+            binding.emptyView.setText(if (canRead) R.string.no_messages else R.string.no_permission)
+            binding.emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+            updateSelectionUi()
+        }
+    }
+
+    // ---- Toolbar and selection ----
+
+    private fun showNormalToolbar() {
+        binding.toolbar.menu.clear()
+        binding.toolbar.inflateMenu(R.menu.main)
+        binding.toolbar.title = getString(R.string.app_name)
+        binding.toolbar.navigationIcon = null
+        binding.fabNew.show()
+    }
+
+    private fun updateSelectionUi() {
+        val count = adapter.selected.size
+        if (count == 0) {
+            if (inSelection) {
+                inSelection = false
+                showNormalToolbar()
+            }
+            backCallback.isEnabled = false
+            return
+        }
+        if (!inSelection) {
+            inSelection = true
+            binding.toolbar.menu.clear()
+            binding.toolbar.inflateMenu(R.menu.main_selection)
+            binding.toolbar.setNavigationIcon(R.drawable.ic_close)
+            binding.toolbar.setNavigationContentDescription(R.string.cancel_selection)
+            binding.toolbar.setNavigationOnClickListener { clearSelection() }
+            binding.fabNew.hide()
+        }
+        binding.toolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
+        backCallback.isEnabled = true
+    }
+
+    private fun clearSelection() {
+        adapter.selected.clear()
+        adapter.refreshSelection()
+        updateSelectionUi()
+        binding.list.announceForAccessibility(getString(R.string.selection_cleared))
+    }
+
+    private fun onMenuItem(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.action_search -> startActivity(Intent(this, SearchActivity::class.java))
+            R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.action_mark_all_read -> markRead(null)
+            R.id.action_select_all -> {
+                adapter.selected.addAll(adapter.items.map { it.conversation.threadId })
+                adapter.refreshSelection()
+                updateSelectionUi()
+                binding.list.announceForAccessibility(binding.toolbar.title)
+            }
+            R.id.action_mark_read -> markRead(adapter.selected.toList())
+            R.id.action_delete -> confirmDelete(adapter.selected.toList())
+            else -> return false
+        }
+        return true
+    }
+
+    /** Marks the given conversations read, or all of them when [threadIds] is null. */
+    private fun markRead(threadIds: List<Long>?) {
+        if (!DefaultSms.isDefault(this)) {
+            DefaultSms.explain(this, roleLauncher)
+            return
+        }
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                if (threadIds == null) SmsRepository.markAllRead(ctx)
+                else threadIds.forEach { SmsRepository.markThreadRead(ctx, it) }
+            }
+            if (threadIds == null) NotificationManagerCompat.from(ctx).cancelAll()
+            else threadIds.forEach { Notifier.cancel(ctx, it) }
+            if (adapter.selected.isNotEmpty()) clearSelection()
+            binding.list.announceForAccessibility(getString(R.string.marked_read))
+        }
+    }
+
+    private fun confirmDelete(threadIds: List<Long>) {
+        if (threadIds.isEmpty()) return
+        if (!DefaultSms.isDefault(this)) {
+            DefaultSms.explain(this, roleLauncher)
+            return
+        }
+        val n = threadIds.size
+        MaterialAlertDialogBuilder(this)
+            .setTitle(resources.getQuantityString(R.plurals.delete_conversations_title, n, n))
+            .setMessage(R.string.cannot_undo)
+            .setPositiveButton(R.string.delete) { _, _ ->
+                val ctx = applicationContext
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { SmsRepository.deleteThreads(ctx, threadIds) }
+                    threadIds.forEach { Notifier.cancel(ctx, it) }
+                    adapter.selected.clear()
+                    updateSelectionUi()
+                    Toast.makeText(ctx, resources.getQuantityString(R.plurals.deleted_conversations, n, n), Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // ---- Row actions ----
+
+    override fun onOpen(row: ConversationRow) {
+        startActivity(ConversationActivity.intent(this, row.conversation.threadId, row.conversation.address))
+    }
+
+    override fun onToggle(row: ConversationRow) {
+        val id = row.conversation.threadId
+        val nowSelected = if (id in adapter.selected) {
+            adapter.selected.remove(id); false
+        } else {
+            adapter.selected.add(id); true
+        }
+        adapter.refreshSelection()
+        updateSelectionUi()
+        val count = adapter.selected.size
+        val said = getString(if (nowSelected) R.string.selected else R.string.not_selected) +
+            if (count > 0) ". " + resources.getQuantityString(R.plurals.selected_count, count, count) else ""
+        binding.list.announceForAccessibility(said)
+    }
+
+    override fun onDelete(row: ConversationRow) = confirmDelete(listOf(row.conversation.threadId))
+
+    override fun onMarkRead(row: ConversationRow) = markRead(listOf(row.conversation.threadId))
+
+    override fun onCall(row: ConversationRow) {
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", row.conversation.address, null)))
+    }
+}

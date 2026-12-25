@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MV SMS</string>
+
+    <!-- Main list -->
+    <string name="new_message">New message</string>
+    <string name="search">Search</string>
+    <string name="settings">Settings</string>
+    <string name="mark_all_read">Mark all as read</string>
+    <string name="no_messages">No messages yet. Use New message to start one.</string>
+    <string name="no_permission">MV SMS needs permission to read your SMS. Set it as your default SMS app, or allow SMS access.</string>
+    <string name="default_banner">Set MV SMS as your default SMS app to receive messages and to delete or mark them read. Long messages always go as joined SMS, never MMS.</string>
+    <string name="set_default">Set as default</string>
+    <string name="you">You</string>
+    <string name="you_prefix">You: %1$s</string>
+    <string name="unknown_sender">Unknown</string>
+
+    <!-- Selection -->
+    <string name="selected">Selected</string>
+    <string name="not_selected">Not selected</string>
+    <string name="selection_cleared">Selection cleared</string>
+    <string name="cancel_selection">Cancel selection</string>
+    <string name="select_all">Select all</string>
+    <string name="action_select">select</string>
+    <string name="action_deselect">deselect</string>
+    <string name="action_open">open</string>
+    <string name="action_options">show message options</string>
+    <string name="action_add_recipient">add as recipient</string>
+
+    <!-- Actions -->
+    <string name="call">Call</string>
+    <string name="copy">Copy text</string>
+    <string name="forward">Forward</string>
+    <string name="delete">Delete</string>
+    <string name="delete_conversation">Delete conversation</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="marked_read">Marked as read</string>
+    <string name="try_again">Try sending again</string>
+    <string name="select_more">Select more messages</string>
+    <string name="details">Details</string>
+    <string name="message_options">Message options</string>
+    <string name="open_contact">Open contact</string>
+    <string name="add_contact">Add to contacts</string>
+    <string name="no_contacts_app">No contacts app found.</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="back">Back</string>
+    <string name="cannot_undo">This can\'t be undone.</string>
+    <string name="delete_thread_title">Delete the conversation with %1$s?</string>
+    <string name="need_default_title">Default SMS app needed</string>
+    <string name="need_default_text">Android lets only the default SMS app delete messages or mark them read. Set MV SMS as your default SMS app?</string>
+
+    <!-- Conversation and typing -->
+    <string name="message_hint">Message</string>
+    <string name="send">Send</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="status_sending">Sending</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_not_delivered">Not delivered</string>
+    <string name="status_failed">Not sent</string>
+    <string name="announce_failed">Not sent. Open the message to try again.</string>
+    <string name="announce_received">New message from %1$s: %2$s</string>
+    <string name="sim_short">SIM %1$d</string>
+    <string name="sim_long">SIM %1$d (%2$s)</string>
+    <string name="sim_button_description">Sending from %1$s. Change SIM</string>
+    <string name="choose_sim">Send from which SIM?</string>
+    <string name="sim_chosen">%1$s chosen</string>
+
+    <!-- Message details -->
+    <string name="detail_from">From: %1$s (%2$s)</string>
+    <string name="detail_to">To: %1$s (%2$s)</string>
+    <string name="detail_received">Received: %1$s</string>
+    <string name="detail_sent">Sent: %1$s</string>
+    <string name="detail_sim">SIM: %1$s</string>
+    <string name="detail_status">Status: %1$s</string>
+
+    <!-- New message -->
+    <string name="to">To</string>
+    <string name="name_or_number">Name or number</string>
+    <string name="choose_contact">Choose from contacts</string>
+    <string name="chip_text">%1$s (%2$s)</string>
+    <string name="remove_recipient">Remove %1$s</string>
+    <string name="recipient_added">Added %1$s.</string>
+    <string name="recipient_removed">Removed %1$s</string>
+    <string name="choose_from_list">Choose a contact from the list below, or type a phone number.</string>
+    <string name="add_recipient_first">Add who the message is for first.</string>
+    <string name="contact_not_read">Couldn\'t read that contact.</string>
+    <string name="suggestion_line">%1$s · %2$s</string>
+    <string name="suggestion_spoken">%1$s, %2$s, %3$s</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search names, numbers and messages</string>
+    <string name="no_results">No results</string>
+    <string name="result_conversation_spoken">Conversation with %1$s. Last message: %2$s. %3$s</string>
+    <string name="result_message_spoken">Message in conversation with %1$s. %2$s: %3$s. %4$s</string>
+
+    <!-- Notifications -->
+    <string name="channel_messages">Messages</string>
+    <string name="channel_alerts">Problems and notices</string>
+    <string name="reply">Reply</string>
+    <string name="reply_hint">Reply by SMS</string>
+    <string name="not_sent_title">Message not sent</string>
+    <string name="not_sent_text">Your message to %1$s wasn\'t sent. Open it to try again.</string>
+    <string name="mms_title">Picture or group message not shown</string>
+    <string name="mms_text">A picture or group message (MMS) arrived, but MV SMS can\'t download MMS. Switch to another messages app to see it.</string>
+
+    <!-- Settings -->
+    <string name="pref_default_sim">Default SIM for new messages</string>
+    <string name="sim_phone_default">Phone\'s default SIM</string>
+    <string name="pref_delivery">Delivery reports</string>
+    <string name="pref_delivery_summary">Show Delivered when the other phone gets your message</string>
+    <string name="pref_vibration">Vibration feedback</string>
+    <string name="pref_vibration_summary">Vibrate when a message is sent, fails or arrives while open</string>
+    <string name="pref_default_app">Default SMS app</string>
+    <string name="default_yes">MV SMS is your default SMS app.</string>
+    <string name="default_no">Not the default yet. Double tap to set MV SMS as default.</string>
+    <string name="pref_notifications">Notification settings</string>
+    <string name="pref_about">About long messages</string>
+    <string name="pref_about_summary">Long messages are always sent as joined SMS, never as MMS. English fits 160 letters in one SMS (153 per part when joined). Dhivehi and emoji fit 70 (67 per part).</string>
+
+    <plurals name="unread_count">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="counter">
+        <item quantity="one">%1$d SMS · %2$d left</item>
+        <item quantity="other">%1$d SMS · %2$d left</item>
+    </plurals>
+    <plurals name="counter_spoken">
+        <item quantity="one">%1$d SMS, %2$d characters left</item>
+        <item quantity="other">Joined SMS in %1$d parts, %2$d characters left in the last part</item>
+    </plurals>
+    <plurals name="counter_spoken_unicode">
+        <item quantity="one">%1$d SMS in Unicode, %2$d characters left</item>
+        <item quantity="other">Joined Unicode SMS in %1$d parts, %2$d characters left in the last part</item>
+    </plurals>
+    <plurals name="parts_announce">
+        <item quantity="one">%d SMS</item>
+        <item quantity="other">Now %d SMS parts, still sent as SMS</item>
+    </plurals>
+    <plurals name="copied">
+        <item quantity="one">Message copied</item>
+        <item quantity="other">%d messages copied</item>
+    </plurals>
+    <plurals name="delete_messages_title">
+        <item quantity="one">Delete this message?</item>
+        <item quantity="other">Delete %d messages?</item>
+    </plurals>
+    <plurals name="deleted_messages">
+        <item quantity="one">Message deleted</item>
+        <item quantity="other">%d messages deleted</item>
+    </plurals>
+    <plurals name="delete_conversations_title">
+        <item quantity="one">Delete this conversation?</item>
+        <item quantity="other">Delete %d conversations?</item>
+    </plurals>
+    <plurals name="deleted_conversations">
+        <item quantity="one">Conversation deleted</item>
+        <item quantity="other">%d conversations deleted</item>
+    </plurals>
+    <plurals name="recipient_count">
+        <item quantity="one">%d person.</item>
+        <item quantity="other">%d people.</item>
+    </plurals>
+    <plurals name="sent_to_many">
+        <item quantity="one">Sent to %d person</item>
+        <item quantity="other">Sent to %d people, each as their own SMS</item>
+    </plurals>
+    <plurals name="result_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="detail_length">
+        <item quantity="one">Length: %1$d characters, 1 SMS</item>
+        <item quantity="other">Length: %1$d characters, joined SMS in %2$d parts</item>
+    </plurals>
+</resources>

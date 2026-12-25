@@ -1,0 +1,170 @@
+package com.naanumv.sms.ui
+
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
+import com.naanumv.sms.R
+import com.naanumv.sms.data.Message
+import com.naanumv.sms.data.MessageState
+import com.naanumv.sms.util.Format
+
+class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    interface Listener {
+        fun onMessageClick(message: Message)
+        fun onToggleSelect(message: Message)
+        fun onCopy(message: Message)
+        fun onForward(message: Message)
+        fun onDelete(message: Message)
+        fun onResend(message: Message)
+    }
+
+    private sealed class Row {
+        data class Day(val key: Int, val label: String) : Row()
+        data class Msg(val message: Message) : Row()
+    }
+
+    private class DayHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val label: TextView = view.findViewById(R.id.day_label)
+    }
+
+    private class MessageHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val body: TextView = view.findViewById(R.id.body)
+        val meta: TextView = view.findViewById(R.id.meta)
+        val actionIds = mutableListOf<Int>()
+    }
+
+    private var rows: List<Row> = emptyList()
+    val selected = LinkedHashSet<Long>()
+    var contactName: String = ""
+
+    /** SIM names by subscription, shown on each message only when the phone has two SIMs. */
+    var simLabels: Map<Int, String> = emptyMap()
+
+    val messages: List<Message>
+        get() = rows.filterIsInstance<Row.Msg>().map { it.message }
+
+    init {
+        setHasStableIds(true)
+    }
+
+    fun submit(context: Context, list: List<Message>) {
+        val built = ArrayList<Row>(list.size + 8)
+        var lastDay = -1
+        for (m in list) {
+            val day = Format.dayKey(m.date)
+            if (day != lastDay) {
+                built.add(Row.Day(day, Format.dayHeading(context, m.date)))
+                lastDay = day
+            }
+            built.add(Row.Msg(m))
+        }
+        rows = built
+        selected.retainAll(list.map { it.id }.toSet())
+        notifyDataSetChanged()
+    }
+
+    fun refreshSelection() = notifyItemRangeChanged(0, itemCount)
+
+    override fun getItemCount() = rows.size
+
+    override fun getItemId(position: Int): Long = when (val r = rows[position]) {
+        is Row.Day -> -r.key.toLong()
+        is Row.Msg -> r.message.id
+    }
+
+    override fun getItemViewType(position: Int): Int = when (val r = rows[position]) {
+        is Row.Day -> TYPE_DAY
+        is Row.Msg -> if (r.message.isIncoming) TYPE_IN else TYPE_OUT
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_DAY -> DayHolder(inflater.inflate(R.layout.item_day_header, parent, false))
+            TYPE_IN -> MessageHolder(inflater.inflate(R.layout.item_message_in, parent, false))
+            else -> MessageHolder(inflater.inflate(R.layout.item_message_out, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val r = rows[position]) {
+            is Row.Day -> {
+                val h = holder as DayHolder
+                h.label.text = r.label
+                ViewCompat.setAccessibilityHeading(h.label, true)
+            }
+            is Row.Msg -> bindMessage(holder as MessageHolder, r.message)
+        }
+    }
+
+    private fun bindMessage(h: MessageHolder, m: Message) {
+        val ctx = h.itemView.context
+        val time = Format.clock(ctx, m.date)
+        val status = statusText(ctx, m.state)
+        val sim = simLabels[m.subId]
+        val isSelected = m.id in selected
+        val selecting = selected.isNotEmpty()
+
+        h.body.text = m.body
+        h.meta.text = listOfNotNull(time, sim, status).joinToString(" · ")
+        val problem = m.state == MessageState.FAILED || m.state == MessageState.NOT_DELIVERED
+        h.meta.setTextColor(
+            if (problem) ContextCompat.getColor(ctx, R.color.status_error)
+            else MaterialColors.getColor(h.meta, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        )
+        h.itemView.isActivated = isSelected
+
+        val who = if (m.isIncoming) contactName else ctx.getString(R.string.you)
+        h.itemView.contentDescription = buildString {
+            if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
+            append(who).append(". ").append(m.body).append(". ").append(time)
+            sim?.let { append(", ").append(it) }
+            status?.let { append(", ").append(it) }
+        }
+
+        h.itemView.setOnClickListener { if (selected.isNotEmpty()) listener.onToggleSelect(m) else listener.onMessageClick(m) }
+        h.itemView.setOnLongClickListener { listener.onToggleSelect(m); true }
+        A11y.setClickLabel(
+            h.itemView,
+            ctx.getString(
+                when {
+                    !selecting -> R.string.action_options
+                    isSelected -> R.string.action_deselect
+                    else -> R.string.action_select
+                }
+            )
+        )
+        A11y.setLongClickLabel(h.itemView, ctx.getString(if (isSelected) R.string.action_deselect else R.string.action_select))
+
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
+            ctx.getString(R.string.copy) to { listener.onCopy(m) },
+            ctx.getString(R.string.forward) to { listener.onForward(m) },
+        )
+        if (m.state == MessageState.FAILED) actions.add(ctx.getString(R.string.try_again) to { listener.onResend(m) })
+        actions.add(ctx.getString(R.string.delete) to { listener.onDelete(m) })
+        if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggleSelect(m) })
+        A11y.setActions(h.itemView, h.actionIds, actions)
+    }
+
+    companion object {
+        private const val TYPE_DAY = 0
+        private const val TYPE_IN = 1
+        private const val TYPE_OUT = 2
+
+        fun statusText(context: Context, state: MessageState): String? = when (state) {
+            MessageState.RECEIVED -> null
+            MessageState.SENDING -> context.getString(R.string.status_sending)
+            MessageState.SENT -> context.getString(R.string.status_sent)
+            MessageState.DELIVERED -> context.getString(R.string.status_delivered)
+            MessageState.NOT_DELIVERED -> context.getString(R.string.status_not_delivered)
+            MessageState.FAILED -> context.getString(R.string.status_failed)
+        }
+    }
+}
