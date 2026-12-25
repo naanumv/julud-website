@@ -403,9 +403,8 @@
 
     <!-- Notifications -->
     <string name="notifications">Notifications</string>
-    <string name="notify_intro">Each kind of chat has its own sound. Add exceptions to give one person, group or sender their own sound, or make them silent or off.</string>
+    <string name="notify_intro">Personal chats and service messages each have their own sound. Group chats follow Personal chats. Add exceptions to give one person, group or sender their own sound, or make them silent or off.</string>
     <string name="notify_personal">Personal chats</string>
-    <string name="notify_groups">Groups</string>
     <string name="notify_service">Service messages</string>
     <string name="notify_group_types">Kinds of chat</string>
     <string name="notify_group_own">Chats with their own sound</string>

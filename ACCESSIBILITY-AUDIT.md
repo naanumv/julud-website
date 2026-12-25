@@ -107,6 +107,8 @@ Checked against WCAG 2.2 AA, EN 301 549 (clause 11, software), Section 508 and A
 
 No new problems found in this round.
 
+Later the same night: Notifications now has two sections, Personal chats and Service messages; group chats follow Personal. The screen is built from the list of sections, so no empty heading, gap or extra divider is left; reading order is heading, sound, exceptions, Add exception, for each section. Earlier group exceptions now show under Personal chats and keep their settings.
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).

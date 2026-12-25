@@ -14,8 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Notification sounds, Telegram style. Every chat belongs to one type (Personal, Groups or
- * Service messages), and each type has its own Android notification channel, so its sound,
+ * Notification sounds, Telegram style. Every chat belongs to one type (Personal or Service
+ * messages; group chats count as personal), and each type has its own Android notification channel, so its sound,
  * vibration and importance are set in the phone's own accessible settings screen.
  * Any chat can be an exception to its type: its own sound, silent, or off. The exception list
  * here is the one record; the Notifications screen and each chat's profile both read and change it.
@@ -23,7 +23,6 @@ import org.json.JSONObject
 object ChatAlerts {
     enum class Type(val channel: String, val title: Int) {
         PERSONAL("chat_personal", R.string.notify_personal),
-        GROUPS("chat_groups", R.string.notify_groups),
         SERVICE("chat_service", R.string.notify_service),
     }
 
@@ -42,21 +41,20 @@ object ChatAlerts {
     private const val OWN_PREFIX = "chat_own_"
     private const val GROUP_TYPES = "types"
     private const val GROUP_OWN = "own"
-    private const val OLD_CHANNEL = "messages"
+    /** Channels from earlier versions, removed when the app starts. */
+    private val OLD_CHANNELS = listOf("messages", "chat_groups")
     private const val FILE = "chat_alerts"
     private const val KEY_LIST = "exceptions"
 
-    fun typeOf(addresses: List<String>): Type = when {
-        addresses.size > 1 -> Type.GROUPS
-        addresses.firstOrNull()?.let { TextTools.isBusinessSender(it) } == true -> Type.SERVICE
-        else -> Type.PERSONAL
-    }
+    /** Service messages come from one short number or sender name; everything else, groups too, is personal. */
+    fun typeOf(addresses: List<String>): Type =
+        if (addresses.size == 1 && TextTools.isBusinessSender(addresses[0])) Type.SERVICE else Type.PERSONAL
 
     fun keyOf(addresses: List<String>): String = addresses.map { Recipients.key(it) }.distinct().sorted().joinToString(",")
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.deleteNotificationChannel(OLD_CHANNEL)
+        OLD_CHANNELS.forEach { manager.deleteNotificationChannel(it) }
         manager.createNotificationChannelGroup(NotificationChannelGroup(GROUP_TYPES, context.getString(R.string.notify_group_types)))
         manager.createNotificationChannelGroup(NotificationChannelGroup(GROUP_OWN, context.getString(R.string.notify_group_own)))
         Type.entries.forEach { type ->

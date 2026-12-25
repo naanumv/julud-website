@@ -46,7 +46,7 @@ Nothing here has been run on a real phone yet.
 | 36 | App icon badge with exact unread count | Checked; phone test | Each chat's notification carries its unread count; launchers that show numbers add them up (some show only a dot). |
 | 37 | Animations | Checked | Screens rise in, chats fade in; skipped when Remove animations is on. |
 | 38 | SIM per person in group sends | Checked; phone test | Each person's message goes from their saved SIM, or pick one SIM for the whole send; the delivery list says which SIM. |
-| 39 | Notification settings, Telegram style | Checked; phone test | Settings > Notifications: Personal chats, Groups, Service messages, each with its own sound (phone's own sound screen) and Exceptions (own sound, silent, off; add and remove). |
+| 39 | Notification settings, Telegram style | Checked; phone test | Settings > Notifications: Personal chats and Service messages (group chats follow Personal), each with its own sound (phone's own sound screen) and Exceptions (own sound, silent, off; add and remove). |
 | 40 | Chat profile with Call | Checked; phone test | Tap the chat name: Call (from the saved SIM on Android 11+), contact, this chat's notifications, saved SIM; groups list each person. |
 | 41 | Read new messages aloud | Checked; phone test | Off by default. Who sent it, or with the message; always or only with the screen off. Quiet on silent/vibrate, calls, Do Not Disturb, silent chats. |
 | 42 | Settings organised in sections | Checked | Sending and SIMs, Notifications, Reading aloud, Text and display. |
