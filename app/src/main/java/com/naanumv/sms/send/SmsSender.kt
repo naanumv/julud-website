@@ -62,7 +62,9 @@ object SmsSender {
                 }
                 manager.sendMultipartTextMessage(address, null, parts, sent, if (reports) delivered else null)
             } catch (e: Exception) {
+                // The phone refused it outright: mark it Not sent and say so, never fail quietly.
                 uri?.let { SmsRepository.setType(app, it, Sms.MESSAGE_TYPE_FAILED) }
+                com.naanumv.sms.notify.Notifier.showFailed(app, SmsRepository.threadIdFor(app, address), address)
             }
             results.add(SentMessage(address, uri, sim))
         }
