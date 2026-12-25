@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.naanumv.sms.R
 import com.naanumv.sms.data.Contacts
@@ -40,6 +41,10 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private val reloadTask = Runnable { reload() }
     private var loadJob: Job? = null
     private var inSelection = false
+
+    /** Every conversation; the list shows those that pass the chosen filter. */
+    private var allRows: List<ConversationRow> = emptyList()
+    private var filter = R.id.chip_all
 
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
@@ -72,6 +77,14 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
         binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
+        binding.filters.setOnCheckedStateChangeListener { _, checked ->
+            filter = checked.firstOrNull() ?: R.id.chip_all
+            adapter.selected.clear()
+            showRows()
+            binding.list.announceForAccessibility(
+                resources.getQuantityString(R.plurals.showing_chats, adapter.itemCount, adapter.itemCount)
+            )
+        }
         onBackPressedDispatcher.addCallback(this, backCallback)
         showNormalToolbar()
 
@@ -123,19 +136,49 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             val rows = withContext(Dispatchers.IO) {
                 val pinned = Prefs.pinned(ctx)
                 SmsRepository.conversations(ctx).map {
+                    val contact = Contacts.lookup(ctx, it.address)
                     ConversationRow(
-                        it, Contacts.groupName(ctx, it.addresses), Contacts.lookup(ctx, it.address).photoUri,
-                        it.threadId in pinned,
+                        it, Contacts.groupName(ctx, it.addresses), contact.photoUri,
+                        it.threadId in pinned, known = contact.name != null,
                     )
                 }.sortedByDescending { it.pinned }
             }
-            adapter.submit(rows)
-            val canRead = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) ==
-                PackageManager.PERMISSION_GRANTED
-            binding.emptyView.setText(if (canRead) R.string.no_messages else R.string.no_permission)
-            binding.emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-            updateSelectionUi()
+            allRows = rows
+            showRows()
         }
+    }
+
+    private fun passes(row: ConversationRow): Boolean = when (filter) {
+        R.id.chip_unread -> row.conversation.unread > 0
+        R.id.chip_groups -> row.isGroup
+        R.id.chip_business -> row.isBusiness
+        R.id.chip_unknown -> row.isUnknown
+        else -> true
+    }
+
+    /** Shows the conversations that pass the filter, and how many each filter holds. */
+    private fun showRows() {
+        val rows = allRows.filter { passes(it) }
+        adapter.submit(rows)
+        fun label(id: Int, text: Int, count: Int) {
+            binding.filters.findViewById<Chip>(id).text =
+                if (count > 0 && id != R.id.chip_all) getString(R.string.filter_count, getString(text), count) else getString(text)
+        }
+        label(R.id.chip_unread, R.string.filter_unread, allRows.count { it.conversation.unread > 0 })
+        label(R.id.chip_groups, R.string.filter_groups, allRows.count { it.isGroup })
+        label(R.id.chip_business, R.string.filter_business, allRows.count { it.isBusiness })
+        label(R.id.chip_unknown, R.string.filter_unknown, allRows.count { it.isUnknown })
+        val canRead = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+        binding.emptyView.setText(
+            when {
+                !canRead -> R.string.no_permission
+                filter == R.id.chip_all -> R.string.no_messages
+                else -> R.string.no_chats_in_filter
+            }
+        )
+        binding.emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        updateSelectionUi()
     }
 
     // ---- Toolbar and selection ----

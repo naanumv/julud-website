@@ -15,7 +15,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent)?.filterNotNull().orEmpty()
-        if (parts.isEmpty()) return
+        // A delivery report is not a message; some phones pass it here, and it must not show as one.
+        if (parts.isEmpty() || parts.all { it.isStatusReportMessage }) return
         val first = parts[0]
         val address = first.displayOriginatingAddress ?: first.originatingAddress.orEmpty()
         val body = parts.joinToString("") { it.displayMessageBody ?: it.messageBody.orEmpty() }

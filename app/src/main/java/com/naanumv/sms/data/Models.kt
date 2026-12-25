@@ -11,8 +11,11 @@ data class Conversation(
     val snippet: String,
     val date: Long,
     val unread: Int,
-    val lastIsIncoming: Boolean,
-)
+    /** Where the newest message stands: received, or sending, sent, delivered or failed. */
+    val lastState: MessageState,
+) {
+    val lastIsIncoming: Boolean get() = lastState == MessageState.RECEIVED
+}
 
 data class Message(
     val id: Long,

@@ -199,6 +199,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             val sims = Sims.active(ctx)
             adapter.simLabels = if (sims.size > 1) sims.associate { it.subId to it.shortLabel(ctx) } else emptyMap()
             adapter.contactName = name
+            adapter.groupChat = isGroup
 
             val atBottom = !binding.list.canScrollVertically(1)
             val newOwn = announceChanges(messages)

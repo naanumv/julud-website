@@ -63,6 +63,10 @@ class ConversationAdapter(private val listener: Listener) :
         ui.name.text = row.name
         val snippet = if (c.lastIsIncoming) c.snippet else ctx.getString(R.string.you_prefix, c.snippet)
         ui.snippet.text = snippet
+        StatusStyle.apply(ui.statusIcon, c.lastState)
+        // Said as "You, delivered: text", so the state comes before the words.
+        val spokenSnippet = MessageAdapter.statusText(ctx, c.lastState)
+            ?.let { ctx.getString(R.string.you_status_snippet, it.lowercase(), c.snippet) } ?: snippet
         val time = Format.shortTime(ctx, c.date)
         ui.time.text = time
         val bold = if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL
@@ -83,7 +87,7 @@ class ConversationAdapter(private val listener: Listener) :
             if (c.unread > 0) {
                 append(ctx.resources.getQuantityString(R.plurals.unread_count, c.unread, c.unread)).append(". ")
             }
-            append(snippet).append(". ").append(time)
+            append(spokenSnippet).append(". ").append(time)
         }
 
         ui.root.setOnClickListener { if (selected.isNotEmpty()) listener.onToggle(row) else listener.onOpen(row) }

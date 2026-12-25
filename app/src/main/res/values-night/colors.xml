@@ -11,6 +11,7 @@
     <color name="divider">#26FFFFFF</color>
     <color name="selection">#55AAB4FF</color>
     <color name="match">#80FFD54F</color>
+    <color name="status_ok">#81C784</color>
     <color name="status_error">#FF8A80</color>
 
     <color name="hc_text">#FFFFFF</color>

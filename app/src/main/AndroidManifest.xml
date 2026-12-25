@@ -98,6 +98,12 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.ContactPickerActivity"
+            android:exported="false"
+            android:label="@string/choose_people"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ui.SearchActivity"
             android:exported="false"
             android:label="@string/search"

@@ -31,6 +31,13 @@ object TextTools {
         return list.distinct().take(3)
     }
 
+    /** Banks, services and bulk senders: a name ("Dhiraagu") or a short code (5555, 123, 929). */
+    fun isBusinessSender(address: String): Boolean {
+        if (isNamedSender(address)) return true
+        val digits = address.count { it.isDigit() }
+        return digits in 1..6 && address.all { it.isDigit() }
+    }
+
     /** True for a sender you can't reply to, such as a bank or service name ("Dhiraagu"). */
     fun isNamedSender(address: String): Boolean =
         address.isNotBlank() && address.none { it.isDigit() }

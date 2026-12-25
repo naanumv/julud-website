@@ -18,11 +18,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.naanumv.sms.mms.StoredPart
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import com.naanumv.sms.R
+import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.Message
 import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.util.Format
@@ -63,6 +63,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     private var rows: List<Row> = emptyList()
     val selected = LinkedHashSet<Long>()
     var contactName: String = ""
+    var groupChat: Boolean = false
 
     /** SIM names by subscription, shown on each message only when the phone has two SIMs. */
     var simLabels: Map<Int, String> = emptyMap()
@@ -146,15 +147,12 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
         h.body.visibility = if (m.body.isEmpty() && m.parts.isNotEmpty()) View.GONE else View.VISIBLE
         bindAttachments(h, m)
-        h.meta.text = listOfNotNull(time, sim, status).joinToString(" · ")
-        val problem = m.state == MessageState.FAILED || m.state == MessageState.NOT_DELIVERED
-        h.meta.setTextColor(
-            if (problem) ContextCompat.getColor(ctx, R.color.status_error)
-            else MaterialColors.getColor(h.meta, com.google.android.material.R.attr.colorOnSurfaceVariant)
-        )
+        h.meta.text = listOfNotNull(status, time, sim).joinToString(" · ")
+        StatusStyle.apply(h.meta, m.state)
         h.itemView.isActivated = isSelected
 
-        val who = if (m.isIncoming) contactName else ctx.getString(R.string.you)
+        // Who first, with the state for your own messages: "You, delivered. Hello. 10:32".
+        val who = if (m.isIncoming) senderName(ctx, m) else status?.let { ctx.getString(R.string.you_status, it.lowercase()) } ?: ctx.getString(R.string.you)
         h.itemView.contentDescription = buildString {
             if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
             append(who).append(". ")
@@ -162,7 +160,6 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
             if (m.body.isNotEmpty()) append(m.body).append(". ")
             append(time)
             sim?.let { append(", ").append(it) }
-            status?.let { append(", ").append(it) }
         }
 
         h.itemView.setOnClickListener { if (selected.isNotEmpty()) listener.onToggleSelect(m) else listener.onMessageClick(m) }
@@ -183,6 +180,10 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggleSelect(m) })
         A11y.setActions(h.itemView, h.actionIds, actions)
     }
+
+    /** In a group chat each message says who sent it; otherwise the chat's name. */
+    private fun senderName(context: Context, m: Message): String =
+        if (groupChat && m.address.isNotBlank()) Contacts.displayName(context, m.address) else contactName
 
     private fun bindAttachments(h: MessageHolder, m: Message) {
         h.attachments.removeAllViews()

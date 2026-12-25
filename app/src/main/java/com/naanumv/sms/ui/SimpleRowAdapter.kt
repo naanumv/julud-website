@@ -40,6 +40,7 @@ class SimpleRowAdapter(
         ui.selectedCheck.visibility = View.GONE
         ui.unreadBadge.visibility = View.GONE
         ui.pinIcon.visibility = View.GONE
+        ui.statusIcon.visibility = View.GONE
         ui.name.text = row.title
         ui.snippet.text = row.text
         ui.time.text = row.time

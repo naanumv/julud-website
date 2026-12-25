@@ -1,13 +1,8 @@
 package com.naanumv.sms.ui
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -39,12 +34,16 @@ class RecipientPicker(
     allowGroups: Boolean,
 ) {
     private val recipients = LinkedHashMap<String, String>()
+    private val chips = HashMap<String, Chip>()
+    private var addRowShown = false
     private var searchJob: Job? = null
     private val suggestions = SimpleRowAdapter(activity.getString(R.string.action_add_recipient), { row ->
-        add(row.key, row.title)
+        // The Add row carries the typed number; contact rows carry the contact's name.
+        val isAddRow = row.title == activity.getString(R.string.add_number, row.key)
+        add(row.key, if (isAddRow) Contacts.displayName(activity, row.key) else row.title)
     })
-    private val pickContact = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.data?.let { readPicked(it) }
+    private val pickContacts = activity.registerForActivityResult(ContactPickerActivity.Pick()) { picked ->
+        if (picked != null) applyPicked(picked)
     }
 
     val members: List<Member> get() = recipients.map { Member(it.key, it.value) }
@@ -62,7 +61,7 @@ class RecipientPicker(
                 true
             } else false
         }
-        ui.pickContact.setOnClickListener { pickContact.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
+        ui.pickContact.setOnClickListener { pickContacts.launch(members) }
         ui.pickGroup.visibility = if (allowGroups) View.VISIBLE else View.GONE
         ui.pickGroup.setOnClickListener { chooseGroup() }
     }
@@ -92,6 +91,7 @@ class RecipientPicker(
             setOnCloseIconClickListener { remove(key, this) }
         }
         ui.chips.addView(chip)
+        chips[key] = chip
         ui.chips.visibility = View.VISIBLE
         ui.recipientInput.setText("")
         suggestions.submit(emptyList())
@@ -107,18 +107,43 @@ class RecipientPicker(
 
     private fun remove(key: String, chip: Chip) {
         val name = recipients.remove(key) ?: key
+        chips.remove(key)
         ui.chips.removeView(chip)
         if (recipients.isEmpty()) ui.chips.visibility = View.GONE
         ui.recipientInput.requestFocus()
         ui.recipientInput.announceForAccessibility(activity.getString(R.string.recipient_removed, name))
     }
 
+    /** Takes the in-app contact list's ticks: adds the new people and removes the unticked. */
+    private fun applyPicked(picked: List<Member>) {
+        val keep = picked.map { it.number.trim() }.toSet()
+        recipients.keys.filter { it !in keep }.forEach { key -> chips[key]?.let { remove(key, it) } }
+        picked.forEach { add(it.number, it.name, announce = false) }
+        if (recipients.isNotEmpty()) ui.recipientInput.announceForAccessibility(countText())
+    }
+
     private fun search(text: String) {
         searchJob?.cancel()
-        if (text.isBlank()) {
+        val typed = text.trim()
+        val canAdd = Recipients.looksLikeNumber(typed)
+        // Like a new chat in other apps: an Add row for the typed number, above matching contacts.
+        val addRow = if (canAdd) listOf(
+            SimpleRow(
+                key = typed,
+                title = activity.getString(R.string.add_number, typed),
+                text = activity.getString(R.string.add_number_hint),
+                time = "",
+                photoUri = null,
+                description = activity.getString(R.string.add_number, typed),
+            )
+        ) else emptyList()
+        if (canAdd && !addRowShown) ui.recipientInput.announceForAccessibility(activity.getString(R.string.add_number_available, typed))
+        addRowShown = canAdd
+        if (typed.isEmpty()) {
             suggestions.submit(emptyList())
             return
         }
+        suggestions.submit(addRow)
         val ctx = activity.applicationContext
         searchJob = activity.lifecycleScope.launch {
             delay(200)
@@ -134,20 +159,7 @@ class RecipientPicker(
                     )
                 }
             }
-            suggestions.submit(rows)
-        }
-    }
-
-    private fun readPicked(uri: Uri) {
-        try {
-            activity.contentResolver.query(uri, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    val number = c.getString(0) ?: return
-                    add(number, c.getString(1) ?: number)
-                }
-            }
-        } catch (e: Exception) {
-            Toast.makeText(activity, R.string.contact_not_read, Toast.LENGTH_SHORT).show()
+            suggestions.submit(addRow + rows)
         }
     }
 

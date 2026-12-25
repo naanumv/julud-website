@@ -21,6 +21,7 @@ import com.naanumv.sms.data.Group
 import com.naanumv.sms.data.GroupDelivery
 import com.naanumv.sms.data.Groups
 import com.naanumv.sms.data.MessageState
+import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.databinding.ActivityGroupBinding
 import com.naanumv.sms.mms.MmsPart
 import com.naanumv.sms.mms.MmsStore
@@ -222,17 +223,31 @@ class GroupActivity : BaseActivity() {
             .filter { it.second.second == MessageState.FAILED || it.second.second == MessageState.NOT_DELIVERED }
             .map { it.first.address }
 
+    /**
+     * Who got the message. Tapping someone who didn't get it sends it to them again;
+     * tapping anyone else opens their own chat.
+     */
     private fun showDelivery(row: Row) {
-        val lines = row.delivery.people.joinToString("\n") { (name, state) ->
-            getString(
-                R.string.person_status, name,
-                state?.let { MessageAdapter.statusText(this, it) } ?: getString(R.string.status_unknown)
-            )
-        }
+        val people = row.broadcast.sent.zip(row.delivery.people)
+        val labels = people.map { (sent, person) ->
+            val (name, state) = person
+            val status = state?.let { MessageAdapter.statusText(this, it) } ?: getString(R.string.status_unknown)
+            if (state == MessageState.FAILED || state == MessageState.NOT_DELIVERED) getString(R.string.person_status_retry, name, status)
+            else getString(R.string.person_status, name, status)
+        }.toTypedArray()
         val options = actionsFor(row)
-        MaterialAlertDialogBuilder(this)
+        val failed = failedAddresses(row)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(summary(row.delivery))
-            .setMessage(lines)
+            .setItems(labels) { _, which ->
+                val (sent, person) = people[which]
+                if (person.second == MessageState.FAILED || person.second == MessageState.NOT_DELIVERED) {
+                    send(row.broadcast.body, composer.subId, to = listOf(sent.address))
+                    binding.list.announceForAccessibility(getString(R.string.sending_again_to, person.first))
+                } else {
+                    startActivity(ConversationActivity.intent(this, SmsRepository.threadIdFor(this, sent.address), sent.address))
+                }
+            }
             .setPositiveButton(R.string.ok, null)
             .setNeutralButton(R.string.more) { _, _ ->
                 MaterialAlertDialogBuilder(this)
@@ -241,6 +256,11 @@ class GroupActivity : BaseActivity() {
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             }
-            .show()
+        if (failed.isNotEmpty()) {
+            dialog.setNegativeButton(resources.getQuantityString(R.plurals.retry_failed, failed.size, failed.size)) { _, _ ->
+                send(row.broadcast.body, composer.subId, to = failed)
+            }
+        }
+        dialog.show()
     }
 }

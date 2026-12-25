@@ -19,12 +19,12 @@ object SmsRepository {
     private val CANONICAL = Uri.parse("content://mms-sms/canonical-addresses")
     private val THREADS = Uri.parse("content://mms-sms/conversations?simple=true")
 
-    private class Latest(val date: Long, val address: String, val snippet: String, val incoming: Boolean)
+    private class Latest(val date: Long, val address: String, val snippet: String, val state: MessageState)
 
     fun conversations(context: Context): List<Conversation> {
         val latest = HashMap<Long, Latest>()
         val unread = HashMap<Long, Int>()
-        val projection = arrayOf(Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ)
+        val projection = arrayOf(Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS)
         query(context, Sms.CONTENT_URI, projection, null, null, "${Sms.DATE} DESC")?.use { c ->
             while (c.moveToNext()) {
                 val thread = c.getLong(0)
@@ -32,13 +32,13 @@ object SmsRepository {
                 if (type == Sms.MESSAGE_TYPE_DRAFT) continue
                 if (type == Sms.MESSAGE_TYPE_INBOX && c.getInt(5) == 0) unread[thread] = (unread[thread] ?: 0) + 1
                 if (!latest.containsKey(thread)) {
-                    latest[thread] = Latest(c.getLong(3), c.getString(1).orEmpty(), c.getString(2).orEmpty(), type == Sms.MESSAGE_TYPE_INBOX)
+                    latest[thread] = Latest(c.getLong(3), c.getString(1).orEmpty(), c.getString(2).orEmpty(), messageState(type, c.getInt(6)))
                 }
             }
         }
         // MMS: newest per conversation, kept when newer than the newest SMS there.
         val mmsLatest = HashMap<Long, Pair<Long, Long>>() // thread -> (mms id, date)
-        val mmsIncoming = HashMap<Long, Boolean>()
+        val mmsBox = HashMap<Long, Int>()
         query(context, MmsStore.CONTENT_URI, arrayOf("_id", "thread_id", "date", "msg_box", "read"), null, null, "date DESC")?.use { c ->
             while (c.moveToNext()) {
                 val thread = c.getLong(1)
@@ -46,7 +46,7 @@ object SmsRepository {
                 if (box == MmsStore.BOX_INBOX && c.getInt(4) == 0) unread[thread] = (unread[thread] ?: 0) + 1
                 if (!mmsLatest.containsKey(thread)) {
                     mmsLatest[thread] = c.getLong(0) to c.getLong(2) * 1000
-                    mmsIncoming[thread] = box == MmsStore.BOX_INBOX
+                    mmsBox[thread] = box
                 }
             }
         }
@@ -55,9 +55,11 @@ object SmsRepository {
             val (id, date) = mms
             if ((latest[thread]?.date ?: 0L) >= date) continue
             val parts = MmsStore.parts(context, id)
-            val incoming = mmsIncoming[thread] == true
-            val from = if (incoming) MmsStore.addresses(context, id).firstOrNull { it.second == MmsStore.ADDR_FROM }?.first else null
-            latest[thread] = Latest(date, from ?: recipients[thread]?.firstOrNull().orEmpty(), mmsSnippet(context, parts), incoming)
+            val state = mmsState(mmsBox[thread] ?: MmsStore.BOX_SENT)
+            val from = if (state == MessageState.RECEIVED) {
+                MmsStore.addresses(context, id).firstOrNull { it.second == MmsStore.ADDR_FROM }?.first
+            } else null
+            latest[thread] = Latest(date, from ?: recipients[thread]?.firstOrNull().orEmpty(), mmsSnippet(context, parts), state)
         }
         return latest.entries.sortedByDescending { it.value.date }.map { (thread, l) ->
             val people = recipients[thread]?.takeIf { it.isNotEmpty() } ?: listOf(l.address)
@@ -68,7 +70,7 @@ object SmsRepository {
                 snippet = l.snippet,
                 date = l.date,
                 unread = unread[thread] ?: 0,
-                lastIsIncoming = l.incoming,
+                lastState = l.state,
             )
         }
     }
@@ -275,17 +277,18 @@ object SmsRepository {
             if (c.moveToFirst()) c.getInt(0) else Sms.STATUS_NONE
         } ?: Sms.STATUS_NONE
 
+    private fun mmsState(box: Int): MessageState = when (box) {
+        MmsStore.BOX_OUTBOX -> MessageState.SENDING
+        MmsStore.BOX_FAILED -> MessageState.FAILED
+        MmsStore.BOX_INBOX -> MessageState.RECEIVED
+        else -> MessageState.SENT
+    }
+
     /** Where a saved SMS or MMS stands now, or null if it was deleted. */
     fun stateOf(context: Context, uri: Uri): MessageState? {
         if (uri.authority == "mms") {
             return query(context, uri, arrayOf("msg_box"), null, null, null)?.use { c ->
-                if (!c.moveToFirst()) null
-                else when (c.getInt(0)) {
-                    MmsStore.BOX_OUTBOX -> MessageState.SENDING
-                    MmsStore.BOX_FAILED -> MessageState.FAILED
-                    MmsStore.BOX_INBOX -> MessageState.RECEIVED
-                    else -> MessageState.SENT
-                }
+                if (c.moveToFirst()) mmsState(c.getInt(0)) else null
             }
         }
         return query(context, uri, arrayOf(Sms.TYPE, Sms.STATUS), null, null, null)?.use { c ->
