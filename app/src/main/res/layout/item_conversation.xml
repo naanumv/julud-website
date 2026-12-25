@@ -60,13 +60,13 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="14dp"
         android:layout_weight="1"
-        android:importantForAccessibility="noHideDescendants"
         android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:importantForAccessibility="noHideDescendants"
             android:orientation="horizontal">
 
             <TextView
@@ -104,6 +104,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:gravity="center_vertical"
+            android:importantForAccessibility="noHideDescendants"
             android:orientation="horizontal">
 
             <ImageView
@@ -142,5 +143,17 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
+
+        <!-- Shown when the newest message has a one-time code. Outside the hidden text so TalkBack reaches it. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/code_button"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/copy_code_short"
+            android:visibility="gone"
+            app:icon="@drawable/ic_copy" />
     </LinearLayout>
 </LinearLayout>

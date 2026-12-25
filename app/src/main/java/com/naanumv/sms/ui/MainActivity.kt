@@ -74,6 +74,10 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
+        // Rows fade in on first show, unless the phone's "Remove animations" setting is on.
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            binding.list.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_in)
+        }
         if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
         binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
@@ -318,6 +322,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     override fun onMarkRead(row: ConversationRow) = markRead(listOf(row.conversation.threadId))
 
     override fun onCall(row: ConversationRow) = MessageActions.dial(this, row.conversation.address)
+
+    override fun onCopyCode(code: String) = MessageActions.copy(this, code, getString(R.string.code_copied, code))
 
     override fun onPin(row: ConversationRow) {
         val pin = !row.pinned

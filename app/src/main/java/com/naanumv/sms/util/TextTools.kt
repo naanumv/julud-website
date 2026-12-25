@@ -21,6 +21,13 @@ object TextTools {
         return list.distinct().take(3)
     }
 
+    /** "example.com" from "https://www.example.com/page", for the Open link button. */
+    fun linkHost(link: String): String {
+        val withScheme = if (link.contains("://")) link else "https://$link"
+        val host = android.net.Uri.parse(withScheme).host ?: return link
+        return host.removePrefix("www.")
+    }
+
     fun phoneNumbers(text: String): List<String> {
         val m = Patterns.PHONE.matcher(text)
         val list = ArrayList<String>()

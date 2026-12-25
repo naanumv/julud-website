@@ -555,6 +555,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         list.add(getString(R.string.forward) to { MessageActions.forward(this, message.body) })
         TextTools.links(message.body).forEach { link ->
             list.add(getString(R.string.open_link, link) to { MessageActions.openLink(this, link) })
+            list.add(getString(R.string.copy_link, link) to { MessageActions.copy(this, link, getString(R.string.link_copied)) })
         }
         TextTools.phoneNumbers(message.body).forEach { number ->
             list.add(getString(R.string.call_number, number) to { MessageActions.dial(this, number) })
@@ -563,6 +564,10 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         list.add(getString(R.string.delete) to { confirmDelete(listOf(message)) })
         return list
     }
+
+    override fun onCopyCode(code: String) = MessageActions.copy(this, code, getString(R.string.code_copied, code))
+
+    override fun onOpenLink(link: String) = MessageActions.openLink(this, link)
 
     override fun onMessageClick(message: Message) {
         val options = actionsFor(message).toMutableList()

@@ -52,7 +52,8 @@ object Notifier {
     /** Shows the unread messages of a conversation, with Reply and Mark as read. */
     fun showIncoming(context: Context, threadId: Long) {
         if (!allowed(context)) return
-        val unread = SmsRepository.messages(context, threadId).filter { it.isIncoming && !it.read }.takeLast(6)
+        val allUnread = SmsRepository.messages(context, threadId).filter { it.isIncoming && !it.read }
+        val unread = allUnread.takeLast(6)
         if (unread.isEmpty()) {
             cancel(context, threadId)
             return
@@ -108,6 +109,9 @@ object Notifier {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // Each chat's notification carries its own unread count; launchers that show numbers add them up.
+            .setNumber(allUnread.size)
+            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
         // A one-time code gets its own Copy button, so it can be pasted without opening the app.
         TextTools.oneTimeCode(unread.last().body)?.let { code ->
             val copyIntent = Intent(context, NotificationActionReceiver::class.java)

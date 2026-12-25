@@ -18,6 +18,7 @@
         <item name="mvSelection">@color/selection</item>
         <item name="mvDivider">@color/divider</item>
         <item name="mvMatch">@color/match</item>
+        <item name="android:windowAnimationStyle">@style/MVSms.ScreenAnimation</item>
     </style>
 
     <!-- Settings > High contrast: plain black and white, solid bubbles with outlines. -->
@@ -49,5 +50,12 @@
     <style name="ShapeCircle">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="MVSms.ScreenAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/screen_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/screen_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_close_exit</item>
     </style>
 </resources>

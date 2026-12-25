@@ -20,6 +20,7 @@ class ConversationAdapter(private val listener: Listener) :
         fun onMarkRead(row: ConversationRow)
         fun onCall(row: ConversationRow)
         fun onPin(row: ConversationRow)
+        fun onCopyCode(code: String)
     }
 
     class Holder(val ui: ItemConversationBinding) : RecyclerView.ViewHolder(ui.root) {
@@ -79,6 +80,10 @@ class ConversationAdapter(private val listener: Listener) :
             ui.unreadBadge.visibility = View.GONE
         }
         ui.root.isActivated = isSelected
+        // A one-time code in the newest message gets its own Copy code button, hidden while selecting.
+        val code = if (c.lastIsIncoming && !selecting) TextTools.oneTimeCode(c.snippet) else null
+        ui.codeButton.visibility = if (code != null) View.VISIBLE else View.GONE
+        ui.codeButton.setOnClickListener { code?.let { listener.onCopyCode(it) } }
 
         ui.root.contentDescription = buildString {
             if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
@@ -106,6 +111,7 @@ class ConversationAdapter(private val listener: Listener) :
 
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggle(row) })
+        if (code != null) actions.add(ctx.getString(R.string.copy_code_short) to { listener.onCopyCode(code) })
         if (c.unread > 0) actions.add(ctx.getString(R.string.mark_read) to { listener.onMarkRead(row) })
         actions.add(ctx.getString(if (row.pinned) R.string.unpin else R.string.pin) to { listener.onPin(row) })
         if (!TextTools.isNamedSender(c.address)) actions.add(ctx.getString(R.string.call) to { listener.onCall(row) })

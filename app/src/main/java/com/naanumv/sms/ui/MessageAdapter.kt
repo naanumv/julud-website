@@ -42,6 +42,9 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
         /** Shows a received picture in [view]. */
         fun loadPicture(part: StoredPart, view: ImageView)
+
+        fun onCopyCode(code: String)
+        fun onOpenLink(link: String)
     }
 
     private sealed class Row {
@@ -57,6 +60,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         val attachments: LinearLayout = view.findViewById(R.id.attachments)
         val body: TextView = view.findViewById(R.id.body)
         val meta: TextView = view.findViewById(R.id.meta)
+        val quick: LinearLayout = view.findViewById(R.id.quick_actions)
         val actionIds = mutableListOf<Int>()
     }
 
@@ -147,6 +151,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
         h.body.visibility = if (m.body.isEmpty() && m.parts.isNotEmpty()) View.GONE else View.VISIBLE
         bindAttachments(h, m)
+        bindQuickActions(h, m, selecting)
         h.meta.text = listOfNotNull(status, time, sim).joinToString(" · ")
         StatusStyle.apply(h.meta, m.state)
         h.itemView.isActivated = isSelected
@@ -209,6 +214,31 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
             h.attachments.addView(view)
         }
     }
+
+    /**
+     * Copy code and Open link buttons under the bubble. They sit in the list like any button, so
+     * TalkBack reaches them with a swipe and they never cover the screen.
+     */
+    private fun bindQuickActions(h: MessageHolder, m: Message, selecting: Boolean) {
+        h.quick.removeAllViews()
+        val code = if (selecting) null else TextTools.oneTimeCode(m.body)
+        val links = if (selecting) emptyList() else TextTools.links(m.body)
+        h.quick.visibility = if (code == null && links.isEmpty()) View.GONE else View.VISIBLE
+        val ctx = h.itemView.context
+        code?.let { c -> h.quick.addView(quickButton(h.quick, ctx.getString(R.string.copy_code_short), R.drawable.ic_copy) { listener.onCopyCode(c) }) }
+        links.forEach { link ->
+            h.quick.addView(
+                quickButton(h.quick, ctx.getString(R.string.open_link_button, TextTools.linkHost(link)), R.drawable.ic_link) { listener.onOpenLink(link) }
+            )
+        }
+    }
+
+    private fun quickButton(parent: ViewGroup, label: String, icon: Int, onClick: () -> Unit): MaterialButton =
+        (LayoutInflater.from(parent.context).inflate(R.layout.item_quick_button, parent, false) as MaterialButton).apply {
+            text = label
+            setIconResource(icon)
+            setOnClickListener { onClick() }
+        }
 
     private fun highlighted(view: TextView, m: Message): CharSequence {
         val starts = TextTools.matches(m.body, highlight)

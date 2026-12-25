@@ -64,6 +64,10 @@
     <string name="copy_code">Copy code %1$s</string>
     <string name="code_copied">Code %1$s copied</string>
     <string name="open_link">Open link %1$s</string>
+    <string name="copy_code_short">Copy code</string>
+    <string name="open_link_button">Open link: %1$s</string>
+    <string name="copy_link">Copy link %1$s</string>
+    <string name="link_copied">Link copied</string>
     <string name="call_number">Call %1$s</string>
     <string name="quote_format">\"%1$s\"</string>
     <string name="quote_added">Quote added: %1$s. Delete it if you don\'t want it, as it counts toward the SMS length.</string>

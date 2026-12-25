@@ -55,4 +55,13 @@
             android:paddingEnd="6dp"
             android:textAppearance="?attr/textAppearanceLabelSmall" />
     </LinearLayout>
+
+    <!-- Copy code and Open link buttons: real buttons TalkBack can reach. -->
+    <LinearLayout
+        android:id="@+id/quick_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="start"
+        android:orientation="vertical"
+        android:visibility="gone" />
 </LinearLayout>
