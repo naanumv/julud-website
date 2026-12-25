@@ -12,10 +12,12 @@ object Prefs {
     const val KEY_TEXT_SIZE = "text_size"
     const val KEY_HIGH_CONTRAST = "high_contrast"
     const val KEY_QUICK_REPLIES = "quick_replies"
+    const val KEY_SPAM_ENABLED = "spam_enabled"
     const val KEY_READ_ALOUD = "read_aloud"
     const val KEY_READ_ALOUD_CONTENT = "read_aloud_content"
     const val KEY_READ_ALOUD_WHEN = "read_aloud_when"
     private const val KEY_ASKED_DEFAULT = "asked_default_app"
+    private const val KEY_WELCOME_SEEN = "welcome_seen"
     private const val KEY_PINNED = "pinned_threads"
     private const val PERSON_SIM_PREFIX = "person_sim_"
 
@@ -33,6 +35,9 @@ object Prefs {
 
     fun vibration(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VIBRATION, true)
+
+    /** Settings > Spam and blocked. On by default; it only acts on chats the person moved to Spam. */
+    fun spamEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SPAM_ENABLED, true)
 
     /** Settings > Reading aloud. Off unless the person turns it on. */
     fun readAloud(context: Context): Boolean = prefs(context).getBoolean(KEY_READ_ALOUD, false)
@@ -74,6 +79,12 @@ object Prefs {
         val now = pinned(context).toMutableSet()
         if (pin) now.add(threadId) else now.remove(threadId)
         prefs(context).edit().putStringSet(KEY_PINNED, now.map { it.toString() }.toSet()).apply()
+    }
+
+    fun welcomeSeen(context: Context): Boolean = prefs(context).getBoolean(KEY_WELCOME_SEEN, false)
+
+    fun setWelcomeSeen(context: Context) {
+        prefs(context).edit().putBoolean(KEY_WELCOME_SEEN, true).apply()
     }
 
     /** True only the first time it is called, so the app asks once on its own to become the default SMS app. */

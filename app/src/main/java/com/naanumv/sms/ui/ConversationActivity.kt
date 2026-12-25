@@ -31,6 +31,7 @@ import com.naanumv.sms.data.Message
 import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.data.Spam
 import com.naanumv.sms.databinding.ActivityConversationBinding
 import com.naanumv.sms.mms.MmsMedia
 import com.naanumv.sms.mms.MmsPart
@@ -365,6 +366,9 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         )
         menu.findItem(R.id.action_call)?.isVisible = !isGroup && !TextTools.isNamedSender(address)
         menu.findItem(R.id.action_contact)?.isVisible = !isGroup
+        menu.findItem(R.id.action_spam)?.setTitle(
+            if (recipients.isNotEmpty() && Spam.find(this, recipients) != null) R.string.not_spam else R.string.move_to_spam
+        )
     }
 
     /** Senders such as banks use a name, not a number, and can't receive replies. */
@@ -592,6 +596,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         when (item.itemId) {
             R.id.action_call -> caller.call(address)
             R.id.action_info -> openInfo()
+            R.id.action_spam -> toggleSpam()
             R.id.action_search_chat -> openSearch()
             R.id.action_contact -> openContact()
             R.id.action_delete_thread -> confirmDeleteThread()
@@ -635,6 +640,28 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             Toast.makeText(ctx, R.string.marked_unread, Toast.LENGTH_SHORT).show()
             finish()
         }
+    }
+
+    /** Moves this chat to Spam after asking (then back to the list), or brings it back. */
+    private fun toggleSpam() {
+        if (recipients.isEmpty()) return
+        val entry = Spam.find(this, recipients)
+        if (entry != null) {
+            Spam.remove(this, entry.key)
+            say(resources.getQuantityString(R.plurals.back_from_spam, 1, 1))
+            updateTitle()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.spam_confirm_one, name))
+            .setMessage(if (contact.name != null) R.string.spam_confirm_contact else R.string.spam_confirm_text)
+            .setPositiveButton(R.string.move_to_spam) { _, _ ->
+                Spam.add(this, recipients, name, blocked = false)
+                Toast.makeText(this, resources.getQuantityString(R.plurals.moved_to_spam, 1, 1), Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     /** The chat's profile: Call, notification sound and saved SIM. */

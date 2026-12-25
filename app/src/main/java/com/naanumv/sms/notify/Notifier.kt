@@ -57,6 +57,11 @@ object Notifier {
         }
         val address = unread.last().address
         val people = SmsRepository.recipientsOf(context, threadId)
+        // Chats the person moved to Spam stay quiet; their messages wait in the Spam filter.
+        if (com.naanumv.sms.data.Spam.isSpam(context, people.ifEmpty { listOf(address) })) {
+            cancel(context, threadId)
+            return
+        }
         // Its type's sound, or the chat's own exception; null when this chat's notifications are off.
         val channel = ChatAlerts.channelFor(context, people.ifEmpty { listOf(address) }) ?: run {
             cancel(context, threadId)

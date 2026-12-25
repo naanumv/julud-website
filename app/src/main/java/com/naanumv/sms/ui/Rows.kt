@@ -11,6 +11,8 @@ data class ConversationRow(
     val pinned: Boolean,
     /** True when the number is saved in the phone's contacts. */
     val known: Boolean,
+    /** True when the person moved this chat to Spam (and Spam is on). */
+    val spam: Boolean = false,
 ) {
     val isGroup: Boolean get() = conversation.addresses.size > 1
     val isBusiness: Boolean get() = !isGroup && TextTools.isBusinessSender(conversation.address)

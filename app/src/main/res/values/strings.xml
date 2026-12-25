@@ -473,4 +473,65 @@
     <string name="about_p4">We combine accessibility with a premium, modern experience, so every user enjoys technology that is simple, reliable and smart.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_summary">Who makes MV SMS</string>
+
+    <!-- Spam and blocked -->
+    <string name="filter_spam">Spam</string>
+    <string name="move_to_spam">Move to Spam</string>
+    <string name="not_spam">Not spam</string>
+    <string name="block_number">Block number</string>
+    <string name="unblock_number">Unblock number</string>
+    <string name="spam_section">Spam</string>
+    <string name="spam_confirm_one">Move %1$s to Spam?</string>
+    <string name="block_confirm">Block %1$s?</string>
+    <plurals name="spam_confirm_many">
+        <item quantity="one">Move %d chat to Spam?</item>
+        <item quantity="other">Move %d chats to Spam?</item>
+    </plurals>
+    <string name="spam_confirm_text">You won\'t get notifications from it. Its messages are kept in the Spam filter, and Not spam brings it back any time.</string>
+    <string name="spam_confirm_contact">This is a saved contact. You won\'t get notifications from them. Their messages are kept in the Spam filter, and Not spam brings them back any time.</string>
+    <plurals name="moved_to_spam">
+        <item quantity="one">Moved to Spam</item>
+        <item quantity="other">%d chats moved to Spam</item>
+    </plurals>
+    <plurals name="back_from_spam">
+        <item quantity="one">Back in your chats</item>
+        <item quantity="other">%d chats back in your chats</item>
+    </plurals>
+    <string name="blocked_done">%1$s blocked. Messages go to Spam</string>
+    <string name="restored_from_spam">%1$s is back in your chats</string>
+    <string name="spam_in_summary">In Spam: no notifications, messages kept</string>
+    <string name="spam_out_summary">Not in Spam</string>
+    <string name="spam_blocked">Blocked</string>
+    <string name="spam_marked">Marked as spam</string>
+    <string name="page_spam">Spam and blocked</string>
+    <string name="page_spam_summary">Blocked numbers and chats you moved to Spam</string>
+    <string name="pref_spam">Use Spam</string>
+    <string name="pref_spam_summary">Chats you block or move to Spam wait in the Spam filter without notifications. Turn off to show them all as normal.</string>
+    <string name="pref_spam_note">MV SMS never decides on its own what is spam. Only chats you choose go there, nothing is deleted, and other apps can still read their codes.</string>
+    <string name="spam_list_title">Blocked and spam chats</string>
+    <string name="spam_list_empty">You haven\'t blocked anyone or moved any chats to Spam.</string>
+    <string name="spam_list_empty_short">None</string>
+    <plurals name="spam_list_count">
+        <item quantity="one">%d chat</item>
+        <item quantity="other">%d chats</item>
+    </plurals>
+
+    <!-- About: contact -->
+    <string name="about_contact">Contact us</string>
+    <string name="about_contact_line">Contact us on Telegram: %1$s</string>
+    <string name="about_open_telegram">Open in Telegram</string>
+    <string name="about_copy_telegram">Copy Telegram name</string>
+    <string name="about_telegram_copied">%1$s copied</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Welcome to MV SMS</string>
+    <string name="welcome_subtitle">Smart messaging, made for everyone.</string>
+    <string name="welcome_h1_title">Long messages, sent right</string>
+    <string name="welcome_h1_text">Your full message goes as SMS, never broken into MMS.</string>
+    <string name="welcome_h2_title">Built for everyone</string>
+    <string name="welcome_h2_text">Fully accessible with TalkBack, large text and high contrast.</string>
+    <string name="welcome_h3_title">Smart and simple</string>
+    <string name="welcome_h3_text">Copy codes in one tap, choose your SIM per person, and search and filter your chats.</string>
+    <string name="welcome_by">By MNS Technologies.</string>
+    <string name="welcome_start">Get started</string>
 </resources>

@@ -100,6 +100,15 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/filter_unknown" />
+
+                <!-- Shown only when the person has moved chats to Spam. -->
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_spam"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/filter_spam"
+                    android:visibility="gone" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 

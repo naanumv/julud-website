@@ -13,6 +13,7 @@ import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.Sim
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.data.Spam
 import com.naanumv.sms.databinding.ActivityPageBinding
 import com.naanumv.sms.notify.ChatAlerts
 import com.naanumv.sms.util.Prefs
@@ -110,6 +111,23 @@ class ChatInfoActivity : BaseActivity() {
             page.row(getString(R.string.notify_change_own_sound), null, getString(R.string.notify_change_sound)) { openChannel(own.ownChannel) }
         }
 
+        // Spam: chosen only by the person; nothing is deleted.
+        val spamEntry = Spam.find(this, people)
+        val asNumber = single && !TextTools.isNamedSender(people[0])
+        page.heading(getString(R.string.spam_section))
+        page.row(
+            getString(
+                when {
+                    spamEntry != null && asNumber -> R.string.unblock_number
+                    spamEntry != null -> R.string.not_spam
+                    asNumber -> R.string.block_number
+                    else -> R.string.move_to_spam
+                }
+            ),
+            getString(if (spamEntry != null) R.string.spam_in_summary else R.string.spam_out_summary),
+            getString(R.string.action_change),
+        ) { toggleSpam(spamEntry, asNumber) }
+
         // SIM: one person's saved SIM, or each person's in a group.
         val sims = Sims.active(this)
         if (sims.size > 1) {
@@ -181,6 +199,27 @@ class ChatInfoActivity : BaseActivity() {
                     if (saved.mode == ChatAlerts.Mode.OWN_SOUND) openChannel(saved.ownChannel)
                 }
                 binding.root.announceForAccessibility(getString(R.string.notify_saved, name, labels[which]))
+                build()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun toggleSpam(entry: Spam.Entry?, asNumber: Boolean) {
+        if (entry != null) {
+            Spam.remove(this, entry.key)
+            binding.root.announceForAccessibility(resources.getQuantityString(R.plurals.back_from_spam, 1, 1))
+            build()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(if (asNumber) R.string.block_confirm else R.string.spam_confirm_one, name))
+            .setMessage(if (contactUri != null) R.string.spam_confirm_contact else R.string.spam_confirm_text)
+            .setPositiveButton(if (asNumber) R.string.block_number else R.string.move_to_spam) { _, _ ->
+                Spam.add(this, people, name, blocked = asNumber)
+                binding.root.announceForAccessibility(
+                    if (asNumber) getString(R.string.blocked_done, name) else resources.getQuantityString(R.plurals.moved_to_spam, 1, 1)
+                )
                 build()
             }
             .setNegativeButton(R.string.cancel, null)

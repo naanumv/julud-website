@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round, softly lit badge behind the logo on the welcome screen. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:angle="315"
+        android:endColor="@color/out_end"
+        android:startColor="@color/out_start"
+        android:type="linear" />
+</shape>

@@ -24,10 +24,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.naanumv.sms.R
 import com.naanumv.sms.data.Contacts
 import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.data.Spam
 import com.naanumv.sms.databinding.ActivityMainBinding
 import com.naanumv.sms.mms.MmsStore
 import com.naanumv.sms.notify.Notifier
 import com.naanumv.sms.util.Prefs
+import com.naanumv.sms.util.Recipients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -37,6 +39,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private lateinit var binding: ActivityMainBinding
     private val adapter = ConversationAdapter(this)
+    private var setupAfterWelcome = false
     private val caller = Caller(this)
     private val handler = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { reload() }
@@ -93,10 +96,11 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         onBackPressedDispatcher.addCallback(this, backCallback)
         showNormalToolbar()
 
-        if (!DefaultSms.isDefault(this) && Prefs.firstDefaultAsk(this)) {
-            roleLauncher.launch(DefaultSms.requestIntent(this))
-        } else {
-            askPermissions()
+        // A new person sees the welcome screen first; the default-app question follows when they come back.
+        if (Prefs.welcomeSeen(this)) firstSetup()
+        else {
+            setupAfterWelcome = true
+            startActivity(Intent(this, WelcomeActivity::class.java))
         }
     }
 
@@ -130,6 +134,22 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
     }
 
+    private fun firstSetup() {
+        if (!DefaultSms.isDefault(this) && Prefs.firstDefaultAsk(this)) {
+            roleLauncher.launch(DefaultSms.requestIntent(this))
+        } else {
+            askPermissions()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (setupAfterWelcome && Prefs.welcomeSeen(this)) {
+            setupAfterWelcome = false
+            firstSetup()
+        }
+    }
+
     private fun updateDefaultCard() {
         binding.defaultCard.visibility = if (DefaultSms.isDefault(this)) View.GONE else View.VISIBLE
     }
@@ -140,11 +160,13 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         loadJob = lifecycleScope.launch {
             val rows = withContext(Dispatchers.IO) {
                 val pinned = Prefs.pinned(ctx)
+                val spam = Spam.keys(ctx)
                 SmsRepository.conversations(ctx).map {
                     val contact = Contacts.lookup(ctx, it.address)
                     ConversationRow(
                         it, Contacts.groupName(ctx, it.addresses), contact.photoUri,
                         it.threadId in pinned, known = contact.name != null,
+                        spam = Recipients.groupKey(it.addresses.ifEmpty { listOf(it.address) }) in spam,
                     )
                 }.sortedByDescending { it.pinned }
             }
@@ -153,7 +175,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         }
     }
 
-    private fun passes(row: ConversationRow): Boolean = when (filter) {
+    /** Spam chats show only in the Spam filter; every other filter leaves them out. */
+    private fun passes(row: ConversationRow): Boolean = if (filter == R.id.chip_spam) row.spam else !row.spam && when (filter) {
         R.id.chip_unread -> row.conversation.unread > 0
         R.id.chip_groups -> row.isGroup
         R.id.chip_business -> row.isBusiness
@@ -163,16 +186,21 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     /** Shows the conversations that pass the filter, and how many each filter holds. */
     private fun showRows() {
+        val spamCount = allRows.count { it.spam }
+        binding.filters.findViewById<Chip>(R.id.chip_spam).visibility = if (spamCount > 0) View.VISIBLE else View.GONE
+        if (spamCount == 0 && filter == R.id.chip_spam) binding.filters.check(R.id.chip_all)
         val rows = allRows.filter { passes(it) }
+        val normal = allRows.filter { !it.spam }
         adapter.submit(rows)
         fun label(id: Int, text: Int, count: Int) {
             binding.filters.findViewById<Chip>(id).text =
                 if (count > 0 && id != R.id.chip_all) getString(R.string.filter_count, getString(text), count) else getString(text)
         }
-        label(R.id.chip_unread, R.string.filter_unread, allRows.count { it.conversation.unread > 0 })
-        label(R.id.chip_groups, R.string.filter_groups, allRows.count { it.isGroup })
-        label(R.id.chip_business, R.string.filter_business, allRows.count { it.isBusiness })
-        label(R.id.chip_unknown, R.string.filter_unknown, allRows.count { it.isUnknown })
+        label(R.id.chip_unread, R.string.filter_unread, normal.count { it.conversation.unread > 0 })
+        label(R.id.chip_groups, R.string.filter_groups, normal.count { it.isGroup })
+        label(R.id.chip_business, R.string.filter_business, normal.count { it.isBusiness })
+        label(R.id.chip_unknown, R.string.filter_unknown, normal.count { it.isUnknown })
+        label(R.id.chip_spam, R.string.filter_spam, spamCount)
         val canRead = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
             PackageManager.PERMISSION_GRANTED
         binding.emptyView.setText(
@@ -219,6 +247,9 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         binding.toolbar.menu.findItem(R.id.action_select_all)?.setTitle(
             if (count == adapter.items.size) R.string.unselect_all else R.string.select_all
         )
+        binding.toolbar.menu.findItem(R.id.action_spam)?.setTitle(
+            if (filter == R.id.chip_spam) R.string.not_spam else R.string.move_to_spam
+        )
         backCallback.isEnabled = true
     }
 
@@ -252,6 +283,10 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             R.id.action_mark_unread -> markUnread(adapter.selected.toList())
             R.id.action_select_unread -> selectUnread()
             R.id.action_delete -> confirmDelete(adapter.selected.toList())
+            R.id.action_spam -> {
+                val chosen = adapter.items.filter { it.conversation.threadId in adapter.selected }
+                if (filter == R.id.chip_spam) notSpam(chosen) else confirmSpam(chosen)
+            }
             else -> return false
         }
         return true
@@ -358,6 +393,40 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     override fun onCall(row: ConversationRow) = caller.call(row.conversation.address)
 
     override fun onCopyCode(code: String) = MessageActions.copyCode(this, code)
+
+    override fun onSpam(row: ConversationRow) = if (row.spam) notSpam(listOf(row)) else confirmSpam(listOf(row))
+
+    /**
+     * Moves chats to Spam after asking. Nothing is deleted; their new messages are still saved,
+     * without notifications, and Not spam brings them back.
+     */
+    private fun confirmSpam(rows: List<ConversationRow>) {
+        if (rows.isEmpty()) return
+        val title = rows.singleOrNull()?.let { getString(R.string.spam_confirm_one, it.name) }
+            ?: resources.getQuantityString(R.plurals.spam_confirm_many, rows.size, rows.size)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(if (rows.any { it.known }) R.string.spam_confirm_contact else R.string.spam_confirm_text)
+            .setPositiveButton(R.string.move_to_spam) { _, _ ->
+                rows.forEach { r ->
+                    val people = r.conversation.addresses.ifEmpty { listOf(r.conversation.address) }
+                    Spam.add(this, people, r.name, blocked = false)
+                    Notifier.cancel(this, r.conversation.threadId)
+                }
+                if (adapter.selected.isNotEmpty()) adapter.selected.clear()
+                binding.list.announceForAccessibility(resources.getQuantityString(R.plurals.moved_to_spam, rows.size, rows.size))
+                reload()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun notSpam(rows: List<ConversationRow>) {
+        rows.forEach { r -> Spam.remove(this, Recipients.groupKey(r.conversation.addresses.ifEmpty { listOf(r.conversation.address) })) }
+        if (adapter.selected.isNotEmpty()) adapter.selected.clear()
+        binding.list.announceForAccessibility(resources.getQuantityString(R.plurals.back_from_spam, rows.size, rows.size))
+        reload()
+    }
 
     override fun onPin(row: ConversationRow) {
         val pin = !row.pinned

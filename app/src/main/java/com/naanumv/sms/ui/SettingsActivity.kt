@@ -11,6 +11,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.naanumv.sms.R
 import com.naanumv.sms.data.Sims
+import com.naanumv.sms.data.Spam
 import com.naanumv.sms.databinding.ActivitySettingsBinding
 import com.naanumv.sms.notify.ReadAloud
 import com.naanumv.sms.util.Prefs
@@ -25,6 +26,7 @@ class SettingsActivity : BaseActivity() {
         SENDING(R.xml.prefs_sending, R.string.page_sending),
         READING(R.xml.prefs_reading, R.string.page_reading),
         DISPLAY(R.xml.prefs_display, R.string.page_display),
+        SPAM(R.xml.prefs_spam, R.string.page_spam),
     }
 
     companion object {
@@ -63,11 +65,16 @@ class SettingsActivity : BaseActivity() {
                 "page_sending" to Section.SENDING,
                 "page_reading" to Section.READING,
                 "page_display" to Section.DISPLAY,
+                "page_spam" to Section.SPAM,
             ).forEach { (key, target) ->
                 findPreference<Preference>(key)?.setOnPreferenceClickListener {
                     startActivity(intent(ctx, target))
                     true
                 }
+            }
+            findPreference<Preference>("spam_list")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, SpamListActivity::class.java))
+                true
             }
             findPreference<Preference>("page_about")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, AboutActivity::class.java))
@@ -114,6 +121,9 @@ class SettingsActivity : BaseActivity() {
         override fun onResume() {
             super.onResume()
             updateDefault()
+            findPreference<Preference>("spam_list")?.summary = Spam.all(requireContext()).size.let {
+                if (it == 0) getString(R.string.spam_list_empty_short) else resources.getQuantityString(R.plurals.spam_list_count, it, it)
+            }
         }
 
         private fun updateDefault() {

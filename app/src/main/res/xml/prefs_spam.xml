@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:iconSpaceReserved="false"
+        app:key="spam_enabled"
+        app:summary="@string/pref_spam_summary"
+        app:title="@string/pref_spam" />
+    <Preference
+        app:dependency="spam_enabled"
+        app:iconSpaceReserved="false"
+        app:key="spam_list"
+        app:title="@string/spam_list_title" />
+    <Preference
+        app:iconSpaceReserved="false"
+        app:key="spam_note"
+        app:selectable="false"
+        app:summary="@string/pref_spam_note" />
+</PreferenceScreen>

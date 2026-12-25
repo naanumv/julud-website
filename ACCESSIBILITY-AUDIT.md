@@ -116,6 +116,14 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Sounds | 23, 26 | Pass: chosen in the phone's own accessible picker, where Coral and Nightfall are listed by name |
 | About MNS Technologies | 9, 10, 19, 21 | Pass: title read on opening, two headings, four paragraphs that wrap at any size, version line; reached from Settings and the More menu |
 
+## Round 6 audit (spam, welcome, About contact)
+| Feature | Rules checked | Result |
+|---|---|---|
+| Spam and blocked | 1, 7, 8, 11, 25 | Pass: Move to Spam / Not spam in actions, menus and profile, wording changes with state; asks first, warns for saved contacts; results spoken |
+| Spam filter | 5, 13 | Pass: appears only when used, with its count; other filters never include spam chats |
+| Welcome screen | 9, 10, 15, 19, 20, 22 | Pass: title is a heading and gets TalkBack focus; each highlight read as one sentence; scrolls at large text; white on the gradient 5.3:1 or more; animations skipped when Remove animations is on |
+| About contact | 1, 19 | Pass: Open in Telegram (56 dp) and Copy buttons with clear names; Telegram name read in the contact line |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).

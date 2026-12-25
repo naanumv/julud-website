@@ -29,6 +29,9 @@ object Recipients {
         return if (isNumber) digits.takeLast(7) else address.trim().lowercase()
     }
 
+    /** One key for a whole chat: the same people give the same key in any order. */
+    fun groupKey(addresses: List<String>): String = addresses.map { key(it) }.distinct().sorted().joinToString(",")
+
     /** True when the text can be dialled as a phone number. */
     fun looksLikeNumber(text: String): Boolean {
         val t = text.trim()

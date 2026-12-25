@@ -55,7 +55,7 @@ object ChatAlerts {
     fun typeOf(addresses: List<String>): Type =
         if (addresses.size == 1 && TextTools.isBusinessSender(addresses[0])) Type.SERVICE else Type.PERSONAL
 
-    fun keyOf(addresses: List<String>): String = addresses.map { Recipients.key(it) }.distinct().sorted().joinToString(",")
+    fun keyOf(addresses: List<String>): String = Recipients.groupKey(addresses)
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)

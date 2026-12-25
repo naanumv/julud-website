@@ -22,6 +22,7 @@ class ConversationAdapter(private val listener: Listener) :
         fun onCall(row: ConversationRow)
         fun onPin(row: ConversationRow)
         fun onCopyCode(code: String)
+        fun onSpam(row: ConversationRow)
     }
 
     class Holder(val ui: ItemConversationBinding) : RecyclerView.ViewHolder(ui.root) {
@@ -117,6 +118,7 @@ class ConversationAdapter(private val listener: Listener) :
         else actions.add(ctx.getString(R.string.mark_unread) to { listener.onMarkUnread(row) })
         actions.add(ctx.getString(if (row.pinned) R.string.unpin else R.string.pin) to { listener.onPin(row) })
         if (!TextTools.isNamedSender(c.address)) actions.add(ctx.getString(R.string.call) to { listener.onCall(row) })
+        actions.add(ctx.getString(if (row.spam) R.string.not_spam else R.string.move_to_spam) to { listener.onSpam(row) })
         actions.add(ctx.getString(R.string.delete_conversation) to { listener.onDelete(row) })
         A11y.setActions(ui.root, holder.actionIds, actions)
     }

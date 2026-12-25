@@ -16,6 +16,11 @@
         app:summary="@string/page_notifications_summary"
         app:title="@string/notifications" />
     <Preference
+        app:icon="@drawable/ic_block"
+        app:key="page_spam"
+        app:summary="@string/page_spam_summary"
+        app:title="@string/page_spam" />
+    <Preference
         app:icon="@drawable/ic_volume"
         app:key="page_reading"
         app:summary="@string/page_reading_summary"
