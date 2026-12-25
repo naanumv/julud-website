@@ -27,13 +27,12 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: mv-sms-debug-keystore
-      - name: Make the signing key if there is none
+      # A build never makes a new key: a new key would not install over the app on the phone.
+      - name: Check the signing key is there
         run: |
-          mkdir -p ~/.android
           if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android \
-              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "::error::The signing key is missing from the build cache. A new key would not install over the app on the phone, so the build stops."
+            exit 1
           fi
       - name: Run tests
         run: ./gradlew --no-daemon testDebugUnitTest
@@ -49,6 +48,22 @@ jobs:
         with:
           name: MV-SMS-debug-apk
           path: MV-SMS-debug.apk
+      # The new APK must have the same signer as the one already published, or it wouldn't
+      # install over it. Checked before anything is published.
+      - name: Check the APK has the same signer as the last one
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          NEW=$("$APKSIGNER" verify --print-certs MV-SMS-debug.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          echo "New APK signer: $NEW"
+          if git fetch -q --depth 1 origin sms-app-apk 2>/dev/null && git show FETCH_HEAD:MV-SMS.apk > /tmp/old.apk 2>/dev/null; then
+            OLD=$("$APKSIGNER" verify --print-certs /tmp/old.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+            echo "Published APK signer: $OLD"
+            if [ "$NEW" != "$OLD" ]; then
+              echo "::error::The signing key changed; this APK would not install over the one on the phone."
+              exit 1
+            fi
+            echo "Same signer: installs over the current app."
+          fi
       - name: Put the APK on the sms-app-apk branch
         run: |
           mkdir apk-out
