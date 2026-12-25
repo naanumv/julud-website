@@ -28,7 +28,11 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                SmsRepository.insertIncoming(context, address, body, sentAt, subId)
+                // Saved once; if the phone's message store is busy (just after a restart), try again shortly.
+                if (SmsRepository.insertIncoming(context, address, body, sentAt, subId) == null) {
+                    Thread.sleep(RETRY_MS)
+                    SmsRepository.insertIncoming(context, address, body, sentAt, subId)
+                }
                 val thread = SmsRepository.threadIdFor(context, address)
                 if (ConversationActivity.visibleThreadId == thread) {
                     // The conversation is on screen: it reads the message out itself.
@@ -40,5 +44,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }.start()
+    }
+
+    private companion object {
+        const val RETRY_MS = 600L
     }
 }

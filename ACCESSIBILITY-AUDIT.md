@@ -109,6 +109,13 @@ No new problems found in this round.
 
 Later the same night: Notifications now has two sections, Personal chats and Service messages; group chats follow Personal. The screen is built from the list of sections, so no empty heading, gap or extra divider is left; reading order is heading, sound, exceptions, Add exception, for each section. Earlier group exceptions now show under Personal chats and keep their settings.
 
+## Round 5 audit (Dec 25 night: two-section Notifications, sounds, About)
+| Feature | Rules checked | Result |
+|---|---|---|
+| Notifications, two sections | 9, 10, 19, 26 | Pass: headings Personal chats and Service messages; no empty section or extra divider; sound rows say the sound by name ("Coral") |
+| Sounds | 23, 26 | Pass: chosen in the phone's own accessible picker, where Coral and Nightfall are listed by name |
+| About MNS Technologies | 9, 10, 19, 21 | Pass: title read on opening, two headings, four paragraphs that wrap at any size, version line; reached from Settings and the More menu |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).

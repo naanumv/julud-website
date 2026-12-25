@@ -25,6 +25,23 @@ class MmsWapPushReceiver : BroadcastReceiver() {
             "android.telephony.extra.SUBSCRIPTION_INDEX",
             intent.getIntExtra("subscription", Sims.NONE)
         )
+        // Networks sometimes send the same notice twice; download each message once.
+        if (!firstTime(context, location)) return
         MmsTransport.download(context, location, notice.from, subId)
+    }
+
+    @Synchronized
+    private fun firstTime(context: Context, location: String): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val seen = prefs.getString(KEY_SEEN, "").orEmpty().split('\n').filter { it.isNotEmpty() }
+        if (location in seen) return false
+        prefs.edit().putString(KEY_SEEN, (seen + location).takeLast(MAX_SEEN).joinToString("\n")).apply()
+        return true
+    }
+
+    private companion object {
+        const val PREFS = "mms_notices"
+        const val KEY_SEEN = "seen"
+        const val MAX_SEEN = 50
     }
 }

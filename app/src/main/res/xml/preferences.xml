@@ -25,4 +25,9 @@
         app:key="page_display"
         app:summary="@string/page_display_summary"
         app:title="@string/page_display" />
+    <Preference
+        app:icon="@drawable/ic_info"
+        app:key="page_about"
+        app:summary="@string/about_summary"
+        app:title="@string/about_title" />
 </PreferenceScreen>

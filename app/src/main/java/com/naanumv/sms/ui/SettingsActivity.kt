@@ -69,6 +69,10 @@ class SettingsActivity : BaseActivity() {
                     true
                 }
             }
+            findPreference<Preference>("page_about")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, AboutActivity::class.java))
+                true
+            }
             findPreference<Preference>("page_notifications")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, NotificationSettingsActivity::class.java))
                 true

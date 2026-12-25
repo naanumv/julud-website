@@ -124,6 +124,12 @@
             android:parentActivityName=".ui.SettingsActivity" />
 
         <activity
+            android:name=".ui.AboutActivity"
+            android:exported="false"
+            android:label="@string/about_title"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.ChatInfoActivity"
             android:exported="false"
             android:label="@string/profile_and_settings"

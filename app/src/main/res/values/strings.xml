@@ -405,6 +405,8 @@
     <string name="notifications">Notifications</string>
     <string name="notify_intro">Personal chats and service messages each have their own sound. Group chats follow Personal chats. Add exceptions to give one person, group or sender their own sound, or make them silent or off.</string>
     <string name="notify_personal">Personal chats</string>
+    <string name="sound_coral">Coral</string>
+    <string name="sound_nightfall">Nightfall</string>
     <string name="notify_service">Service messages</string>
     <string name="notify_group_types">Kinds of chat</string>
     <string name="notify_group_own">Chats with their own sound</string>
@@ -461,4 +463,14 @@
     <string name="read_aloud_in_group">%1$s in %2$s</string>
     <string name="read_aloud_sample_sender">Ahmed</string>
     <string name="read_aloud_sample_text">See you at 5.</string>
+
+    <!-- About -->
+    <string name="about_title">About MNS Technologies</string>
+    <string name="about_company">MNS Technologies</string>
+    <string name="about_p1">MNS Technologies is a Maldives-based technology company that builds smart, practical applications to make everyday life easier for everyone.</string>
+    <string name="about_p2">We design solutions for real problems people face, from everyday communication to tools that help organisations manage their work.</string>
+    <string name="about_p3">Inclusion is at the heart of everything we create. Following universal design principles, our products are fully accessible to persons with disabilities, work with screen readers and large text, and support Dhivehi and Thaana, reflecting the spirit of reasonable accommodation and equal access.</string>
+    <string name="about_p4">We combine accessibility with a premium, modern experience, so every user enjoys technology that is simple, reliable and smart.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_summary">Who makes MV SMS</string>
 </resources>

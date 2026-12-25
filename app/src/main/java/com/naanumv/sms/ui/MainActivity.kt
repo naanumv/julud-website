@@ -235,6 +235,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             R.id.action_groups -> startActivity(Intent(this, GroupsActivity::class.java))
             R.id.action_pin -> pinSelected()
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.action_about -> startActivity(Intent(this, AboutActivity::class.java))
             R.id.action_mark_all_read -> markRead(null)
             R.id.action_select_all -> {
                 val all = adapter.items.map { it.conversation.threadId }

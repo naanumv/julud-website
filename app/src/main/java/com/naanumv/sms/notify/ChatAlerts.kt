@@ -3,7 +3,10 @@ package com.naanumv.sms.notify
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
+import android.content.ContentResolver
 import android.content.Context
+import android.media.AudioAttributes
+import android.net.Uri
 import android.content.Intent
 import android.media.RingtoneManager
 import android.provider.Settings
@@ -21,9 +24,10 @@ import org.json.JSONObject
  * here is the one record; the Notifications screen and each chat's profile both read and change it.
  */
 object ChatAlerts {
-    enum class Type(val channel: String, val title: Int) {
-        PERSONAL("chat_personal", R.string.notify_personal),
-        SERVICE("chat_service", R.string.notify_service),
+    /** Each type starts with its own MV SMS sound: Coral for personal chats, Nightfall for service messages. */
+    enum class Type(val channel: String, val title: Int, val sound: Int, val soundName: Int) {
+        PERSONAL("personal_v2", R.string.notify_personal, R.raw.sound_coral, R.string.sound_coral),
+        SERVICE("service_v2", R.string.notify_service, R.raw.sound_nightfall, R.string.sound_nightfall),
     }
 
     enum class Mode(val label: Int) {
@@ -42,7 +46,8 @@ object ChatAlerts {
     private const val GROUP_TYPES = "types"
     private const val GROUP_OWN = "own"
     /** Channels from earlier versions, removed when the app starts. */
-    private val OLD_CHANNELS = listOf("messages", "chat_groups")
+    // Android keeps a channel's first sound for good, so the channels made before the MV SMS sounds are replaced.
+    private val OLD_CHANNELS = listOf("messages", "chat_groups", "chat_personal", "chat_service")
     private const val FILE = "chat_alerts"
     private const val KEY_LIST = "exceptions"
 
@@ -62,6 +67,8 @@ object ChatAlerts {
                 NotificationChannel(type.channel, context.getString(type.title), NotificationManager.IMPORTANCE_HIGH).apply {
                     group = GROUP_TYPES
                     setShowBadge(true)
+                    setSound(soundUri(context, type.sound), notificationAudio)
+                    enableVibration(true)
                 }
             )
         }
@@ -74,6 +81,14 @@ object ChatAlerts {
             }
         )
     }
+
+    private val notificationAudio: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    fun soundUri(context: Context, raw: Int): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$raw")
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -152,12 +167,13 @@ object ChatAlerts {
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
 
-    /** "Chime", "Silent" or "Off", for the Notifications screen. */
+    /** "Coral", "Chime", "Silent" or "Off", for the Notifications screen. */
     fun soundName(context: Context, channel: String): String {
         val c = context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)
             ?: return context.getString(R.string.notify_sound_default)
         if (c.importance == NotificationManager.IMPORTANCE_NONE) return context.getString(R.string.notify_mode_off)
         val sound = c.sound ?: return context.getString(R.string.notify_mode_silent)
+        Type.entries.firstOrNull { soundUri(context, it.sound) == sound }?.let { return context.getString(it.soundName) }
         return try {
             RingtoneManager.getRingtone(context, sound)?.getTitle(context) ?: context.getString(R.string.notify_sound_default)
         } catch (e: Exception) {

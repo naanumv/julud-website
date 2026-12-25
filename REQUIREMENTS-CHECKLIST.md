@@ -54,4 +54,7 @@ Nothing here has been run on a real phone yet.
 | 45 | Jump to first unread and to newest | Checked; phone test | A chat with unread messages opens at the first unread one, under an "Unread messages" line (a heading for TalkBack), with TalkBack focus on that message. The floating button says "Jump to newest" when reading further up it says "Jump to newest", or "3 new messages" when more arrive. |
 | 46 | Which SIM each message used | Checked; phone test | With two SIMs: "SIM 1 (Dhiraagu)" under each message, said as "Received on ..." or "Sent from ..."; notifications say which SIM it came to. |
 | 47 | Message counts in the chat profile | Checked | "245 messages: 120 sent, 125 received" at the top of the profile. |
-| 43 | About MNS Technologies | On hold | Waiting for the approved text and contact details. |
+| 43 | About MNS Technologies | Checked | Settings > About MNS Technologies and the main screen's More menu; the approved text and the app version. No contact line yet. |
+| 48 | MV SMS sounds | Checked; phone test | Coral is the default for personal chats, Nightfall for service messages; on Android 10 and later both are also in the phone's sound picker by name. |
+| 49 | Receiving checked end to end | Checked; phone test | Each SMS (long ones joined) saved once, retried once if the phone's store is busy; MMS notices handled once even if the network repeats them; delivery reports never shown as messages. |
+| 50 | No spam filter or blocking | Checked | The app never hides, blocks or filters any number or message. |

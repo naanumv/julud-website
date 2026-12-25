@@ -2,10 +2,12 @@ package com.naanumv.sms
 
 import android.app.Application
 import com.naanumv.sms.notify.Notifier
+import com.naanumv.sms.notify.SoundLibrary
 
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
+        SoundLibrary.addOnce(this)
     }
 }
