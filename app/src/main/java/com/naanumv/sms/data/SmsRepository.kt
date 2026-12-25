@@ -309,6 +309,26 @@ object SmsRepository {
         update(context, MmsStore.CONTENT_URI, values, "thread_id=? AND read=0", args)
     }
 
+    /** Marks a conversation unread again: its newest received message becomes unread. */
+    fun markThreadUnread(context: Context, threadId: Long) {
+        messages(context, threadId).lastOrNull { it.isIncoming }?.let { setRead(context, listOf(it.id), false) }
+    }
+
+    /** Marks [message] and every message received after it in the chat as unread. */
+    fun markUnreadFrom(context: Context, threadId: Long, message: Message) {
+        val ids = messages(context, threadId).filter { it.isIncoming && it.date >= message.date }.map { it.id }
+        setRead(context, ids, false)
+    }
+
+    /** SMS have positive ids, MMS negative ones. */
+    private fun setRead(context: Context, ids: Collection<Long>, read: Boolean) {
+        val values = ContentValues().apply { put(Sms.READ, if (read) 1 else 0) }
+        ids.forEach { id ->
+            if (id >= 0) update(context, Sms.CONTENT_URI, values, "${Sms._ID}=?", arrayOf(id.toString()))
+            else update(context, MmsStore.CONTENT_URI, values, "_id=?", arrayOf((-id).toString()))
+        }
+    }
+
     fun markAllRead(context: Context) {
         val values = ContentValues().apply { put(Sms.READ, 1); put(Sms.SEEN, 1) }
         update(context, Sms.CONTENT_URI, values, "${Sms.READ}=0", null)

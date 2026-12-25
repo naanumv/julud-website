@@ -248,10 +248,40 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                 }
             }
             R.id.action_mark_read -> markRead(adapter.selected.toList())
+            R.id.action_mark_unread -> markUnread(adapter.selected.toList())
+            R.id.action_select_unread -> selectUnread()
             R.id.action_delete -> confirmDelete(adapter.selected.toList())
             else -> return false
         }
         return true
+    }
+
+    /** Selects every unread chat in the list, ready to mark read, delete or pin. */
+    private fun selectUnread() {
+        val unread = adapter.items.filter { it.conversation.unread > 0 }.map { it.conversation.threadId }
+        if (unread.isEmpty()) {
+            binding.list.announceForAccessibility(getString(R.string.no_unread_chats))
+            android.widget.Toast.makeText(this, R.string.no_unread_chats, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        adapter.selected.clear()
+        adapter.selected.addAll(unread)
+        adapter.refreshSelection()
+        updateSelectionUi()
+        binding.list.announceForAccessibility(binding.toolbar.title)
+    }
+
+    private fun markUnread(threadIds: List<Long>) {
+        if (!DefaultSms.isDefault(this)) {
+            DefaultSms.explain(this, roleLauncher)
+            return
+        }
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { threadIds.forEach { SmsRepository.markThreadUnread(ctx, it) } }
+            if (adapter.selected.isNotEmpty()) clearSelection()
+            binding.list.announceForAccessibility(getString(R.string.marked_unread))
+        }
     }
 
     /** Marks the given conversations read, or all of them when [threadIds] is null. */
@@ -321,6 +351,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     override fun onDelete(row: ConversationRow) = confirmDelete(listOf(row.conversation.threadId))
 
     override fun onMarkRead(row: ConversationRow) = markRead(listOf(row.conversation.threadId))
+
+    override fun onMarkUnread(row: ConversationRow) = markUnread(listOf(row.conversation.threadId))
 
     override fun onCall(row: ConversationRow) = caller.call(row.conversation.address)
 

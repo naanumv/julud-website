@@ -50,4 +50,6 @@ Nothing here has been run on a real phone yet.
 | 40 | Chat profile with Call | Checked; phone test | Tap the chat name: Call (from the saved SIM on Android 11+), contact, this chat's notifications, saved SIM; groups list each person. |
 | 41 | Read new messages aloud | Checked; phone test | Off by default. Who sent it, or with the message; always or only with the screen off. Quiet on silent/vibrate, calls, Do Not Disturb, silent chats. |
 | 42 | Settings organised in sections | Checked | Sending and SIMs, Notifications, Reading aloud, Text and display. |
+| 44 | Mark chats read or unread | Checked; phone test | Selection (one or many) and the chat's actions; More > Select unread chats, then Mark as read. In a chat: Mark as unread from here, which goes back to the list. |
+| 45 | Jump to first unread and to newest | Checked; phone test | Floating button: "12 unread" goes up to an "Unread messages" line (a heading for TalkBack); when reading further up it says "Jump to newest", or "3 new messages" when more arrive. |
 | 43 | About MNS Technologies | On hold | Waiting for the approved text and contact details. |

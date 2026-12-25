@@ -12,6 +12,10 @@
         android:title="@string/mark_read"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_mark_unread"
+        android:title="@string/mark_unread"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_pin"
         android:icon="@drawable/ic_pin"
         android:title="@string/pin_unpin"

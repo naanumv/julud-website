@@ -49,6 +49,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
     private sealed class Row {
         data class Day(val key: Int, val label: String) : Row()
+        data class Unread(val label: String) : Row()
         data class Msg(val message: Message) : Row()
     }
 
@@ -75,6 +76,9 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     /** Message text size in sp. */
     var textSize: Float = 16f
 
+    /** The first message that was unread when the chat opened; an "Unread messages" line goes above it. */
+    var unreadFromId: Long = Long.MIN_VALUE
+
     /** Words being searched for in this chat, marked in each message; [currentMatchId] is the one in focus. */
     var highlight: String = ""
     var currentMatchId: Long = -1L
@@ -95,6 +99,7 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
                 built.add(Row.Day(day, Format.dayHeading(context, m.date)))
                 lastDay = day
             }
+            if (m.id == unreadFromId) built.add(Row.Unread(context.getString(R.string.unread_divider)))
             built.add(Row.Msg(m))
         }
         rows = built
@@ -111,11 +116,12 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
     override fun getItemId(position: Int): Long = when (val r = rows[position]) {
         is Row.Day -> Long.MIN_VALUE + r.key
+        is Row.Unread -> Long.MIN_VALUE + 1
         is Row.Msg -> r.message.id
     }
 
     override fun getItemViewType(position: Int): Int = when (val r = rows[position]) {
-        is Row.Day -> TYPE_DAY
+        is Row.Day, is Row.Unread -> TYPE_DAY
         is Row.Msg -> if (r.message.isIncoming) TYPE_IN else TYPE_OUT
     }
 
@@ -131,6 +137,11 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val r = rows[position]) {
             is Row.Day -> {
+                val h = holder as DayHolder
+                h.label.text = r.label
+                ViewCompat.setAccessibilityHeading(h.label, true)
+            }
+            is Row.Unread -> {
                 val h = holder as DayHolder
                 h.label.text = r.label
                 ViewCompat.setAccessibilityHeading(h.label, true)

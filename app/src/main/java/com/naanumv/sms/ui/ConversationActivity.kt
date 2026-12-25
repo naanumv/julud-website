@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.naanumv.sms.R
 import com.naanumv.sms.data.ContactInfo
@@ -98,6 +99,13 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     private var matchIndex = -1
     private var jumpToMessage = -1L
 
+    /** The first unread message when the chat opened, and how many were unread; cleared once visited. */
+    private var firstUnreadId = Long.MIN_VALUE
+    private var unreadOnOpen = 0
+
+    /** Messages that came in while the person was reading further up. */
+    private var newWhileUp = 0
+
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             handler.removeCallbacks(reloadTask)
@@ -126,6 +134,10 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
+        binding.list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateJumpButton()
+        })
+        binding.jumpButton.setOnClickListener { jump() }
         caller = Caller(this)
         composer = ComposerController(this, binding.composer, { if (isGroup) recipients else listOfNotNull(address.takeIf { it.isNotBlank() }) }, separate = false) { text, subId, files ->
             send(text, subId, files)
@@ -150,7 +162,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         super.onResume()
         visibleThreadId = threadId
         isResumedNow = true
-        markRead()
+        if (loadedOnce) markRead()
     }
 
     override fun onPause() {
@@ -205,6 +217,15 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             adapter.groupChat = isGroup
 
             val atBottom = !binding.list.canScrollVertically(1)
+            val firstLoad = !loadedOnce
+            if (firstLoad) {
+                val unread = messages.filter { it.isIncoming && !it.read }
+                unreadOnOpen = unread.size
+                firstUnreadId = unread.firstOrNull()?.id ?: Long.MIN_VALUE
+                adapter.unreadFromId = firstUnreadId
+            } else if (!atBottom) {
+                newWhileUp += messages.count { it.isIncoming && it.id !in knownStates }
+            }
             val newOwn = announceChanges(messages)
             adapter.submit(ctx, messages)
             if (binding.searchBar.visibility == View.VISIBLE) refreshMatches(keepPosition = true)
@@ -216,6 +237,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
                 atBottom || newOwn -> binding.list.scrollToPosition(adapter.itemCount - 1)
             }
             updateSelectionUi()
+            binding.list.post { updateJumpButton() }
             if (isResumedNow && messages.any { it.isIncoming && !it.read }) markRead()
         }
     }
@@ -256,6 +278,52 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     }
 
     private fun say(text: String) = binding.list.announceForAccessibility(text)
+
+    /**
+     * The floating button: "12 unread" jumps up to the first unread message when it isn't on screen;
+     * otherwise, when reading further up, it jumps back to the newest message.
+     */
+    private fun updateJumpButton() {
+        val lm = binding.list.layoutManager as? LinearLayoutManager ?: return
+        val unreadPos = if (firstUnreadId != Long.MIN_VALUE) adapter.positionOf(firstUnreadId) else -1
+        val firstShown = lm.findFirstVisibleItemPosition()
+        val atBottom = !binding.list.canScrollVertically(1)
+        if (atBottom) newWhileUp = 0
+        val b = binding.jumpButton
+        when {
+            unreadPos >= 0 && firstShown > unreadPos -> {
+                b.text = resources.getQuantityString(R.plurals.jump_unread, unreadOnOpen, unreadOnOpen)
+                b.contentDescription = resources.getQuantityString(R.plurals.jump_unread_description, unreadOnOpen, unreadOnOpen)
+                b.setIconResource(R.drawable.ic_arrow_up)
+                b.visibility = View.VISIBLE
+            }
+            !atBottom && binding.list.canScrollVertically(1) && lm.findLastVisibleItemPosition() < adapter.itemCount - 2 -> {
+                val label = if (newWhileUp > 0) resources.getQuantityString(R.plurals.jump_bottom_new, newWhileUp, newWhileUp)
+                else getString(R.string.jump_bottom)
+                b.text = label
+                b.contentDescription = label
+                b.setIconResource(R.drawable.ic_arrow_down)
+                b.visibility = View.VISIBLE
+            }
+            else -> b.visibility = View.GONE
+        }
+    }
+
+    private fun jump() {
+        val lm = binding.list.layoutManager as LinearLayoutManager
+        val unreadPos = if (firstUnreadId != Long.MIN_VALUE) adapter.positionOf(firstUnreadId) else -1
+        if (unreadPos >= 0 && lm.findFirstVisibleItemPosition() > unreadPos) {
+            // Land with the "Unread messages" line at the top, then forget it, so the button turns to Jump to newest.
+            lm.scrollToPositionWithOffset((unreadPos - 1).coerceAtLeast(0), 0)
+            firstUnreadId = Long.MIN_VALUE
+            say(getString(R.string.at_first_unread))
+        } else {
+            binding.list.scrollToPosition(adapter.itemCount - 1)
+            newWhileUp = 0
+            say(getString(R.string.at_newest))
+        }
+        binding.list.post { updateJumpButton() }
+    }
 
     private fun goToMessage(id: Long) {
         val pos = adapter.positionOf(id)
@@ -534,6 +602,22 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         return true
     }
 
+    /** Marks this message and the ones after it unread, then goes back to the chat list, as mail apps do. */
+    private fun markUnreadFrom(message: Message) {
+        if (!DefaultSms.isDefault(this)) {
+            DefaultSms.explain(this, roleLauncher)
+            return
+        }
+        val ctx = applicationContext
+        val thread = threadId
+        isResumedNow = false
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { SmsRepository.markUnreadFrom(ctx, thread, message) }
+            Toast.makeText(ctx, R.string.marked_unread, Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
     /** The chat's profile: Call, notification sound and saved SIM. */
     private fun openInfo() {
         if (recipients.isNotEmpty()) startActivity(ChatInfoActivity.intent(this, recipients))
@@ -577,6 +661,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             list.add(getString(R.string.call_number, number) to { MessageActions.dial(this, number) })
         }
         if (message.state == MessageState.FAILED) list.add(getString(R.string.try_again) to { resend(message) })
+        if (message.isIncoming) list.add(getString(R.string.mark_unread_from_here) to { markUnreadFrom(message) })
         list.add(getString(R.string.delete) to { confirmDelete(listOf(message)) })
         return list
     }

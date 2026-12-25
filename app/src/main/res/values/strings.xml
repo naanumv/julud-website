@@ -56,6 +56,27 @@
     <string name="delete_conversation">Delete conversation</string>
     <string name="mark_read">Mark as read</string>
     <string name="marked_read">Marked as read</string>
+    <string name="mark_unread">Mark as unread</string>
+    <string name="marked_unread">Marked as unread</string>
+    <string name="mark_unread_from_here">Mark as unread from here</string>
+    <string name="select_unread">Select unread chats</string>
+    <string name="no_unread_chats">No unread chats</string>
+    <string name="unread_divider">Unread messages</string>
+    <string name="jump_bottom">Jump to newest</string>
+    <plurals name="jump_bottom_new">
+        <item quantity="one">%d new message, jump to newest</item>
+        <item quantity="other">%d new messages, jump to newest</item>
+    </plurals>
+    <plurals name="jump_unread">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <plurals name="jump_unread_description">
+        <item quantity="one">Jump to the first unread message. %d unread</item>
+        <item quantity="other">Jump to the first unread message. %d unread</item>
+    </plurals>
+    <string name="at_first_unread">First unread message</string>
+    <string name="at_newest">Newest message</string>
     <string name="try_again">Try sending again</string>
     <string name="select_more">Select more messages</string>
     <string name="details">Details</string>

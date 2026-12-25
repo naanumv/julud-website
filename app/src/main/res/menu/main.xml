@@ -12,6 +12,10 @@
         android:title="@string/groups"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_select_unread"
+        android:title="@string/select_unread"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_mark_all_read"
         android:title="@string/mark_all_read"
         app:showAsAction="never" />
