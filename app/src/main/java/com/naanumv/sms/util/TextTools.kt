@@ -4,7 +4,8 @@ import android.util.Patterns
 
 /** Finds things in a message that the person may want to act on. */
 object TextTools {
-    private val codePattern = Regex("(?<![\\d.,])\\d{4,8}(?![\\d.,])")
+    // 4 to 8 digits on their own; a full stop after the code is fine, but not a decimal like 12.50.
+    private val codePattern = Regex("(?<!\\d)(?<!\\d[.,])\\d{4,8}(?!\\d)(?![.,]\\d)")
     private val codeWords = Regex("(?i)code|otp|pin|password|verification|verify|kod|ކޯޑ")
 
     /** A one-time code such as 482913, when the message reads like a verification message. */
