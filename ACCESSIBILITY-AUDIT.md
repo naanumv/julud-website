@@ -96,6 +96,17 @@ Checked against WCAG 2.2 AA, EN 301 549 (clause 11, software), Section 508 and A
 5. Settings rows drew their ripple as a background over the page background (Lint overdraw); now a foreground ripple, same look.
 6. Read aloud's Try it was greyed out until the switch was on, so you couldn't hear it before choosing. It now works any time.
 
+## Round 4 audit (Dec 25 evening, the whole app against ACCESSIBILITY-RULES.md)
+| Feature | Rules checked | Result |
+|---|---|---|
+| Open at first unread | 9, 15, 16 | Pass: lands under the "Unread messages" heading with TalkBack focus on the first unread message; only on opening |
+| SIM on each message | 3, 14 | Pass: "Received on SIM 1 (Dhiraagu)" / "Sent from ..." at the end of the message; only with two SIMs; notifications too |
+| Profile message counts | 5, 19 | Pass: "245 messages: 120 sent, 125 received" as one sentence, wraps at any size |
+| All layouts | 2, 18, 19 | Pass: every image is labelled or hidden from TalkBack; no text in dp; no fixed-height text; single-line text only in search boxes and the chat name, whose full name is in the row's spoken text |
+| All screens | 10, 11 | Pass: each screen has a title; the chat title's profile action is removed while selecting |
+
+No new problems found in this round.
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).
