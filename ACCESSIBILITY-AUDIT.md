@@ -81,7 +81,7 @@ Checked against WCAG 2.2 AA, EN 301 549 (clause 11, software), Section 508 and A
 | Chat profile and Call | Tap or double tap the chat name; "Call Ali" button 56 dp; menu item "Profile and settings" for those who don't find the title; result of each change spoken | Pass after fix 1 |
 | Read aloud | Off by default so it never talks over TalkBack unasked; quiet on silent, calls, Do Not Disturb; Try it works before turning it on | Pass after fix 6 |
 | Mark read / unread | Menu items and TalkBack actions on each chat; result spoken ("Marked as unread") | Pass |
-| Jump buttons | Floating button 56 dp with full spoken label ("Jump to the first unread message. 12 unread"); the "Unread messages" line is a heading, so TalkBack's heading navigation finds it; result spoken ("First unread message", "Newest message") | Pass |
+| Jump buttons | Chat opens at the first unread message with TalkBack focus on it; floating button 56 dp with full spoken label ("Jump to the first unread message. 12 unread"); the "Unread messages" line is a heading, so TalkBack's heading navigation finds it; result spoken ("First unread message", "Newest message") | Pass |
 | Settings sections | Four short screens with icons and summaries; every screen has its own title said on opening | Pass |
 | App icon badge | Each chat's notification carries its unread count | Pass (launcher decides how it shows) |
 | Animations | Skipped when Remove animations is on (window and list) | Pass |

@@ -234,6 +234,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
                     if (matchIds.isNotEmpty()) focusMatch() else goToMessage(jumpToMessage)
                     jumpToMessage = -1L
                 }
+                firstLoad && firstUnreadId != Long.MIN_VALUE -> openAtFirstUnread()
                 atBottom || newOwn -> binding.list.scrollToPosition(adapter.itemCount - 1)
             }
             updateSelectionUi()
@@ -306,6 +307,24 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
                 b.visibility = View.VISIBLE
             }
             else -> b.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Opens the chat where the unread messages start, like other messaging apps: the "Unread messages"
+     * line at the top, and TalkBack's focus on the first unread message, so none are missed.
+     */
+    private fun openAtFirstUnread() {
+        val pos = adapter.positionOf(firstUnreadId)
+        if (pos < 0) return
+        firstUnreadId = Long.MIN_VALUE
+        val lm = binding.list.layoutManager as LinearLayoutManager
+        lm.scrollToPositionWithOffset((pos - 1).coerceAtLeast(0), 0)
+        binding.list.post {
+            lm.findViewByPosition(pos)?.let { view ->
+                view.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            }
+            updateJumpButton()
         }
     }
 
