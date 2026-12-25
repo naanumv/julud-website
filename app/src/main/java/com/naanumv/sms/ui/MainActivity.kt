@@ -324,7 +324,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     override fun onCall(row: ConversationRow) = caller.call(row.conversation.address)
 
-    override fun onCopyCode(code: String) = MessageActions.copy(this, code, getString(R.string.code_copied, code))
+    override fun onCopyCode(code: String) = MessageActions.copyCode(this, code)
 
     override fun onPin(row: ConversationRow) {
         val pin = !row.pinned

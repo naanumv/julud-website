@@ -478,6 +478,9 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             binding.toolbar.setNavigationOnClickListener { clearSelection() }
             binding.toolbar.setOnClickListener(null)
             binding.toolbar.isClickable = false
+            androidx.core.view.ViewCompat.removeAccessibilityAction(
+                binding.toolbar, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_CLICK
+            )
             binding.toolbar.subtitle = null
         }
         binding.toolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
@@ -561,7 +564,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         list.add(getString(R.string.copy_text) to { copy(listOf(message)) })
         TextTools.oneTimeCode(message.body)?.let { code ->
             list.add(getString(R.string.copy_code, code) to {
-                MessageActions.copy(this, code, getString(R.string.code_copied, code))
+                MessageActions.copyCode(this, code)
             })
         }
         list.add(getString(R.string.share) to { MessageActions.share(this, message.body) })
@@ -578,7 +581,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         return list
     }
 
-    override fun onCopyCode(code: String) = MessageActions.copy(this, code, getString(R.string.code_copied, code))
+    override fun onCopyCode(code: String) = MessageActions.copyCode(this, code)
 
     override fun onOpenLink(link: String) = MessageActions.openLink(this, link)
 

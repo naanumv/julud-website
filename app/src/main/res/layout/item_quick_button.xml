@@ -6,6 +6,5 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="2dp"
     android:maxWidth="300dp"
-    android:maxLines="2"
     android:minHeight="48dp"
     android:textAllCaps="false" />

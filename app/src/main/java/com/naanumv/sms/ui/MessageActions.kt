@@ -17,6 +17,17 @@ object MessageActions {
         Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Copies a one-time code. With TalkBack on, the confirmation spells the digits ("4 8 2 9 1 3")
+     * so they are not read as one big number.
+     */
+    fun copyCode(context: Context, code: String) {
+        val talkBack = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            ?.isTouchExplorationEnabled == true
+        val said = if (talkBack) code.toCharArray().joinToString(" ") else code
+        copy(context, code, context.getString(R.string.code_copied, said))
+    }
+
     fun share(context: Context, text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))

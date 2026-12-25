@@ -65,14 +65,41 @@ No real-phone or user testing has been done yet. Testing by blind, low-vision, d
 7. Check mark and pin icons were not marked decorative (Lint): hidden from TalkBack, as the row says Selected / Pinned.
 8. A one-time code followed by a full stop wasn't found (unit test): fixed.
 
-## Round 3 additions
-- Copy code and Open link are real buttons under the message, each its own TalkBack stop, never covering the screen; also in the actions menu.
-- Settings pages use headings for each section, two-line rows read as one item with "double tap to change", and the phone's own accessible sound picker for sounds.
-- Every choice dialog (SIM, notification mode) announces the result, e.g. "SIM 1 saved for Ali".
-- Read aloud is off by default, so it never surprises a TalkBack user with a second voice.
-- Animations are skipped when Remove animations is on.
+## Round 3 audit (Dec 25, features added after the first audit)
+Checked against WCAG 2.2 AA, EN 301 549 (clause 11, software), Section 508 and Android's accessibility guidelines (the checks Accessibility Scanner makes: labels, touch targets, contrast, text scaling).
+
+| Feature | What was checked | Result |
+|---|---|---|
+| Select all on the top bar | Label, icon with text, announced count, Unselect all | Pass |
+| Status on chats and messages | Said in words first ("You, delivered: ..."), icon is decorative, colour never the only sign; status colours 4.5:1 or more | Pass |
+| Retry per person and for all | Each person's line says the state and "double tap to send again"; button names the count | Pass |
+| Filters | Chips are checkable and say "selected"; counts in the label; "Showing N chats" spoken; Select all works inside a filter | Pass |
+| In-app contact list | Rows say "ticked"/"not ticked"; Add button for a typed number; keyboard Done adds; Back keeps ticks | Pass |
+| Copy code / Open link | Real buttons, own TalkBack stop, 48 dp, never cover the screen; also in the actions menu and message options | Pass after fix 2 and 3 |
+| SIM per person | SIM button says the SIM and whether it's saved for this person; dialog buttons say "Always for Ali" / "Just this message"; result spoken | Pass after fix 4 |
+| Notification settings | Section headings marked as headings; two-line rows read as one item with "double tap to change"; sounds use the phone's own accessible sound screen; add/remove spoken | Pass after fix 5 |
+| Chat profile and Call | Tap or double tap the chat name; "Call Ali" button 56 dp; menu item "Profile and settings" for those who don't find the title; result of each change spoken | Pass after fix 1 |
+| Read aloud | Off by default so it never talks over TalkBack unasked; quiet on silent, calls, Do Not Disturb; Try it works before turning it on | Pass after fix 6 |
+| Settings sections | Four short screens with icons and summaries; every screen has its own title said on opening | Pass |
+| App icon badge | Each chat's notification carries its unread count | Pass (launcher decides how it shows) |
+| Animations | Skipped when Remove animations is on (window and list) | Pass |
+| Contrast of new text | Section headings: 5.4:1 light, 9.6:1 dark, 13:1 high contrast | Pass |
+| Large text | All new rows and buttons wrap instead of cutting text | Pass after fix 2 |
+
+### Fixed in this round
+1. In selection mode the chat title still said "double tap to open profile". The action is now removed while selecting.
+2. Open link buttons were limited to two lines, which could cut long addresses at the largest text size. They now wrap fully.
+3. "Code 482913 copied" was read as one big number. With TalkBack on it now says "Code 4 8 2 9 1 3 copied" (chat, chat list and notification).
+4. The SIM button's short text "Own SIMs" was unclear; it now says "Per person".
+5. Settings rows drew their ripple as a background over the page background (Lint overdraw); now a foreground ripple, same look.
+6. Read aloud's Try it was greyed out until the switch was on, so you couldn't hear it before choosing. It now works any time.
 
 ## Needs a real phone
+- Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
+- How the app icon badge shows the number (some launchers show only a dot).
+- Calling from the saved SIM (Android 11 and later; older phones ask which SIM).
+- TalkBack wording of the new screens on his own phone.
+
 - TalkBack: speech order and wording on Android 10 to 15, with Google and Samsung TalkBack.
 - Switch Access and a hardware keyboard.
 - Largest font plus largest display size on a small screen.

@@ -106,7 +106,7 @@
     <string name="choose_sim">Send from which SIM?</string>
     <string name="sim_chosen">%1$s chosen</string>
     <string name="sim_button_saved_description">Sending from %1$s, saved for this person. Change SIM</string>
-    <string name="sim_each_short">Own SIMs</string>
+    <string name="sim_each_short">Per person</string>
     <string name="sim_each_description">Sending from each person\'s saved SIM. Change SIM</string>
     <string name="sim_each_option">Each person\'s saved SIM</string>
     <string name="sim_always_for">Always for %1$s</string>

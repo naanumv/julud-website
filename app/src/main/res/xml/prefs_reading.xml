@@ -25,7 +25,6 @@
         app:title="@string/pref_read_aloud_when"
         app:useSimpleSummaryProvider="true" />
     <Preference
-        app:dependency="read_aloud"
         app:iconSpaceReserved="false"
         app:key="read_aloud_try"
         app:summary="@string/pref_read_aloud_try_summary"

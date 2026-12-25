@@ -58,7 +58,7 @@ class Page(private val content: LinearLayout) {
             clickLabel?.let { A11y.setClickLabel(view, it) }
         } else {
             view.isClickable = false
-            view.background = null
+            view.foreground = null
         }
         if (actions.isNotEmpty()) A11y.setActions(view, mutableListOf(), actions)
         content.addView(view)

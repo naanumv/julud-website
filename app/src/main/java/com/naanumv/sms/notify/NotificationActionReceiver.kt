@@ -36,7 +36,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         if (threadId < 0) return
         if (intent.action == ACTION_COPY_CODE) {
             val code = intent.getStringExtra(EXTRA_CODE) ?: return
-            MessageActions.copy(context, code, context.getString(R.string.code_copied, code))
+            MessageActions.copyCode(context, code)
             return
         }
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.KEY_REPLY)?.toString()
