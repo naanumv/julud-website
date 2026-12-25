@@ -40,7 +40,7 @@
 
     <!-- Actions -->
     <string name="call">Call</string>
-    <string name="copy">Copy text</string>
+    <string name="copy_text">Copy text</string>
     <string name="forward">Forward</string>
     <string name="delete">Delete</string>
     <string name="delete_conversation">Delete conversation</string>
@@ -149,8 +149,7 @@
     <string name="voice_finished">Voice message finished</string>
 
     <!-- New message -->
-    <string name="to">To</string>
-    <string name="name_or_number">Name or number</string>
+    <string name="name_or_number">To: name or number</string>
     <string name="choose_contact">Choose from contacts</string>
     <string name="chip_text">%1$s (%2$s)</string>
     <string name="remove_recipient">Remove %1$s</string>
@@ -185,9 +184,6 @@
     <string name="group_message_spoken">You to the group: %1$s. %2$s. %3$s</string>
     <string name="group_delivered">Delivered to %1$d of %2$d</string>
     <string name="group_sent">Sent to %1$d of %2$d</string>
-    <string name="group_waiting">%1$d waiting</string>
-    <string name="group_failed">%1$d not sent</string>
-    <string name="group_unknown">%1$d not tracked</string>
     <string name="person_status">%1$s: %2$s</string>
     <string name="status_unknown">Not tracked (MV SMS wasn\'t the default SMS app)</string>
     <string name="action_show_delivery">show who got it</string>
@@ -295,6 +291,18 @@
     <plurals name="mms_counter">
         <item quantity="one">Picture message (MMS): %1$d attachment, %2$d KB</item>
         <item quantity="other">Picture message (MMS): %1$d attachments, %2$d KB</item>
+    </plurals>
+    <plurals name="group_waiting">
+        <item quantity="one">%d waiting</item>
+        <item quantity="other">%d waiting</item>
+    </plurals>
+    <plurals name="group_failed">
+        <item quantity="one">%d not sent</item>
+        <item quantity="other">%d not sent</item>
+    </plurals>
+    <plurals name="group_unknown">
+        <item quantity="one">%d not tracked</item>
+        <item quantity="other">%d not tracked</item>
     </plurals>
     <plurals name="people_count">
         <item quantity="one">%d person</item>

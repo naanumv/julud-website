@@ -176,13 +176,13 @@ class GroupActivity : BaseActivity() {
         if (Prefs.deliveryReports(this)) {
             parts.add(getString(R.string.group_delivered, d.delivered, d.total))
             val waiting = d.sent + d.sending
-            if (waiting > 0) parts.add(getString(R.string.group_waiting, waiting))
+            if (waiting > 0) parts.add(resources.getQuantityString(R.plurals.group_waiting, waiting, waiting))
         } else {
             parts.add(getString(R.string.group_sent, d.delivered + d.sent, d.total))
-            if (d.sending > 0) parts.add(getString(R.string.group_waiting, d.sending))
+            if (d.sending > 0) parts.add(resources.getQuantityString(R.plurals.group_waiting, d.sending, d.sending))
         }
-        if (d.failed > 0) parts.add(getString(R.string.group_failed, d.failed))
-        if (d.unknown > 0) parts.add(getString(R.string.group_unknown, d.unknown))
+        if (d.failed > 0) parts.add(resources.getQuantityString(R.plurals.group_failed, d.failed, d.failed))
+        if (d.unknown > 0) parts.add(resources.getQuantityString(R.plurals.group_unknown, d.unknown, d.unknown))
         return parts.joinToString(" · ")
     }
 
@@ -207,7 +207,7 @@ class GroupActivity : BaseActivity() {
                 send(text, composer.subId, to = failed)
             })
         }
-        list.add(getString(R.string.copy) to { MessageActions.copy(this, text, resources.getQuantityString(R.plurals.copied, 1, 1)) })
+        list.add(getString(R.string.copy_text) to { MessageActions.copy(this, text, resources.getQuantityString(R.plurals.copied, 1, 1)) })
         list.add(getString(R.string.share) to { MessageActions.share(this, text) })
         list.add(getString(R.string.forward) to { MessageActions.forward(this, text) })
         list.add(getString(R.string.remove_from_list) to {

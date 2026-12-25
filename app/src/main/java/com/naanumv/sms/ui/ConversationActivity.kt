@@ -536,7 +536,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             list.add(label to { onOpenPart(message, part) })
         }
         if (isGroup || !TextTools.isNamedSender(address)) list.add(getString(R.string.reply) to { composer.quote(message.body) })
-        list.add(getString(R.string.copy) to { copy(listOf(message)) })
+        list.add(getString(R.string.copy_text) to { copy(listOf(message)) })
         TextTools.oneTimeCode(message.body)?.let { code ->
             list.add(getString(R.string.copy_code, code) to {
                 MessageActions.copy(this, code, getString(R.string.code_copied, code))

@@ -36,6 +36,7 @@
         <item name="mvBubbleOutStart">@color/hc_out</item>
         <item name="mvBubbleOutEnd">@color/hc_out</item>
         <item name="mvBubbleStroke">@color/hc_text</item>
+        <item name="colorOutline">@color/hc_text</item>
         <item name="mvDivider">@color/hc_text</item>
         <item name="mvMatch">@color/hc_match</item>
     </style>

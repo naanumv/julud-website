@@ -3,6 +3,7 @@ package com.naanumv.sms.receive
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.provider.Telephony
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.mms.MmsTransport
 import com.naanumv.sms.mms.Pdu
@@ -10,6 +11,7 @@ import com.naanumv.sms.mms.Pdu
 /** The network says an MMS is waiting: download it straight away. */
 class MmsWapPushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION) return
         val data = intent.getByteArrayExtra("data") ?: return
         val notice = try {
             Pdu.parse(data)

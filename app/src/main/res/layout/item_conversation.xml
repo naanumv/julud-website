@@ -6,6 +6,7 @@
     android:background="@drawable/bg_row"
     android:clickable="true"
     android:focusable="true"
+    android:baselineAligned="false"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:minHeight="76dp"
@@ -47,6 +48,7 @@
             android:layout_height="22dp"
             android:layout_gravity="bottom|end"
             android:background="@drawable/bg_check"
+            android:importantForAccessibility="no"
             android:padding="3dp"
             android:src="@drawable/ic_check"
             android:visibility="gone"
@@ -83,6 +85,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_marginStart="6dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_pin"
                 android:visibility="gone"
                 app:tint="?attr/colorPrimary" />

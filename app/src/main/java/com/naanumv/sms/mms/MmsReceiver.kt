@@ -1,6 +1,9 @@
 package com.naanumv.sms.mms
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -85,7 +88,9 @@ class MmsReceiver : BroadcastReceiver() {
 
     /** This phone's own numbers, where the SIM shares them. */
     @Suppress("DEPRECATION")
-    private fun ownNumbers(context: Context): List<String> = try {
+    private fun ownNumbers(context: Context): List<String> = if (
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED
+    ) emptyList() else try {
         context.getSystemService(SubscriptionManager::class.java)
             ?.activeSubscriptionInfoList.orEmpty()
             .mapNotNull { it.number?.takeIf { n -> n.isNotBlank() } }
