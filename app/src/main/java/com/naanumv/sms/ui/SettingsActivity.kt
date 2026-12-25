@@ -1,8 +1,8 @@
 package com.naanumv.sms.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.text.InputType
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.EditTextPreference
@@ -12,17 +12,39 @@ import androidx.preference.PreferenceFragmentCompat
 import com.naanumv.sms.R
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.databinding.ActivitySettingsBinding
+import com.naanumv.sms.notify.ReadAloud
 import com.naanumv.sms.util.Prefs
 
+/**
+ * Settings, in sections: the first screen lists Sending and SIMs, Notifications, Reading aloud
+ * and Text and display; each opens its own screen, so no screen is long.
+ */
 class SettingsActivity : BaseActivity() {
+    enum class Section(val xml: Int, val title: Int) {
+        MAIN(R.xml.preferences, R.string.settings),
+        SENDING(R.xml.prefs_sending, R.string.page_sending),
+        READING(R.xml.prefs_reading, R.string.page_reading),
+        DISPLAY(R.xml.prefs_display, R.string.page_display),
+    }
+
+    companion object {
+        private const val EXTRA_SECTION = "section"
+
+        fun intent(context: Context, section: Section = Section.MAIN): Intent =
+            Intent(context, SettingsActivity::class.java).putExtra(EXTRA_SECTION, section.name)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        val section = Section.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SECTION) } ?: Section.MAIN
+        binding.toolbar.setTitle(section.title)
+        title = getString(section.title)
         binding.toolbar.setNavigationOnClickListener { finish() }
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.settings_container, SettingsFragment())
+                .replace(R.id.settings_container, SettingsFragment().apply { arguments = Bundle().apply { putString(EXTRA_SECTION, section.name) } })
                 .commit()
         }
     }
@@ -32,8 +54,29 @@ class SettingsActivity : BaseActivity() {
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { updateDefault() }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-            setPreferencesFromResource(R.xml.preferences, rootKey)
+            val section = Section.entries.firstOrNull { it.name == arguments?.getString(EXTRA_SECTION) } ?: Section.MAIN
+            setPreferencesFromResource(section.xml, rootKey)
             val ctx = requireContext()
+
+            // First screen: each row opens its section.
+            mapOf(
+                "page_sending" to Section.SENDING,
+                "page_reading" to Section.READING,
+                "page_display" to Section.DISPLAY,
+            ).forEach { (key, target) ->
+                findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                    startActivity(intent(ctx, target))
+                    true
+                }
+            }
+            findPreference<Preference>("page_notifications")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, NotificationSettingsActivity::class.java))
+                true
+            }
+            findPreference<Preference>("default_app")?.setOnPreferenceClickListener {
+                if (!DefaultSms.isDefault(ctx)) roleLauncher.launch(DefaultSms.requestIntent(ctx))
+                true
+            }
 
             findPreference<ListPreference>(Prefs.KEY_DEFAULT_SIM)?.let { pref ->
                 val sims = Sims.active(ctx)
@@ -58,15 +101,8 @@ class SettingsActivity : BaseActivity() {
                 activity?.recreate()
                 true
             }
-            findPreference<Preference>("default_app")?.setOnPreferenceClickListener {
-                if (!DefaultSms.isDefault(ctx)) roleLauncher.launch(DefaultSms.requestIntent(ctx))
-                true
-            }
-            findPreference<Preference>("notifications")?.setOnPreferenceClickListener {
-                startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                )
+            findPreference<Preference>("read_aloud_try")?.setOnPreferenceClickListener {
+                ReadAloud.announce(ctx, getString(R.string.read_aloud_sample_sender), getString(R.string.read_aloud_sample_text), force = true)
                 true
             }
         }

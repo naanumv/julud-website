@@ -46,6 +46,9 @@ class RecipientPicker(
         if (picked != null) applyPicked(picked)
     }
 
+    /** Called after people are added or removed, e.g. to pick each person's saved SIM. */
+    var onChanged: () -> Unit = {}
+
     val members: List<Member> get() = recipients.map { Member(it.key, it.value) }
     val numbers: List<String> get() = recipients.keys.toList()
     val isEmpty: Boolean get() = recipients.isEmpty()
@@ -95,6 +98,7 @@ class RecipientPicker(
         ui.chips.visibility = View.VISIBLE
         ui.recipientInput.setText("")
         suggestions.submit(emptyList())
+        onChanged()
         if (announce) {
             ui.recipientInput.announceForAccessibility(
                 activity.getString(R.string.recipient_added, name) + " " + countText()
@@ -110,6 +114,7 @@ class RecipientPicker(
         chips.remove(key)
         ui.chips.removeView(chip)
         if (recipients.isEmpty()) ui.chips.visibility = View.GONE
+        onChanged()
         ui.recipientInput.requestFocus()
         ui.recipientInput.announceForAccessibility(activity.getString(R.string.recipient_removed, name))
     }

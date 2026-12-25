@@ -45,7 +45,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         Thread {
             try {
                 if (intent.action == ACTION_REPLY && !reply.isNullOrBlank() && !address.isNullOrBlank()) {
-                    SmsSender.send(context, listOf(address), reply, Sims.forThread(context, threadId))
+                    SmsSender.send(context, listOf(address), reply, Sims.forPerson(context, address))
                 }
                 SmsRepository.markThreadRead(context, threadId)
                 Notifier.cancel(context, threadId)

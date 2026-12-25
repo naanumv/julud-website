@@ -21,6 +21,7 @@ import com.naanumv.sms.data.Group
 import com.naanumv.sms.data.GroupDelivery
 import com.naanumv.sms.data.Groups
 import com.naanumv.sms.data.MessageState
+import com.naanumv.sms.data.Sims
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.databinding.ActivityGroupBinding
 import com.naanumv.sms.mms.MmsPart
@@ -106,7 +107,7 @@ class GroupActivity : BaseActivity() {
         }
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
-        composer = ComposerController(this, binding.composer, { null }) { text, subId, files -> send(text, subId, files) }
+        composer = ComposerController(this, binding.composer, { group?.members?.map { it.number }.orEmpty() }) { text, subId, files -> send(text, subId, files) }
     }
 
     override fun onStart() {
@@ -229,11 +230,15 @@ class GroupActivity : BaseActivity() {
      */
     private fun showDelivery(row: Row) {
         val people = row.broadcast.sent.zip(row.delivery.people)
+        val sims = Sims.active(this)
         val labels = people.map { (sent, person) ->
             val (name, state) = person
             val status = state?.let { MessageAdapter.statusText(this, it) } ?: getString(R.string.status_unknown)
-            if (state == MessageState.FAILED || state == MessageState.NOT_DELIVERED) getString(R.string.person_status_retry, name, status)
+            val line = if (state == MessageState.FAILED || state == MessageState.NOT_DELIVERED) getString(R.string.person_status_retry, name, status)
             else getString(R.string.person_status, name, status)
+            // With two SIMs, say which SIM each person's message went from.
+            val sim = sims.takeIf { it.size > 1 }?.firstOrNull { it.subId == sent.subId }
+            if (sim != null) getString(R.string.person_status_sim, line, sim.shortLabel(this)) else line
         }.toTypedArray()
         val options = actionsFor(row)
         val failed = failedAddresses(row)

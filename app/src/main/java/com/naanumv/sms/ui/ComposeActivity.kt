@@ -14,7 +14,6 @@ import com.naanumv.sms.mms.MmsPart
 import com.naanumv.sms.mms.MmsTransport
 import com.naanumv.sms.send.SmsSender
 import com.naanumv.sms.util.DocumentText
-import com.naanumv.sms.util.Prefs
 import com.naanumv.sms.util.Recipients
 import com.naanumv.sms.util.SegmentCounter
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +37,8 @@ class ComposeActivity : BaseActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         picker = RecipientPicker(this, binding.recipients, binding.suggestions, allowGroups = true)
-        composer = ComposerController(this, binding.composer, { null }) { text, subId, files -> sendNow(text, subId, files) }
+        composer = ComposerController(this, binding.composer, { picker.numbers }) { text, subId, files -> sendNow(text, subId, files) }
+        picker.onChanged = { composer.peopleChanged() }
         if (savedInstanceState == null) handleIntent(intent)
     }
 
@@ -112,7 +112,6 @@ class ComposeActivity : BaseActivity() {
                 if (list.size == 1) SmsRepository.threadIdFor(ctx, list[0]) else -1L
             }
             if (thread >= 0) {
-                Prefs.setThreadSim(ctx, thread, subId)
                 startActivity(ConversationActivity.intent(ctx, thread, list[0]))
             } else {
                 Toast.makeText(

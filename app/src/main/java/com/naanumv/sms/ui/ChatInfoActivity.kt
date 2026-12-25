@@ -1,0 +1,200 @@
+package com.naanumv.sms.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.ContactsContract
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.naanumv.sms.R
+import com.naanumv.sms.data.Contacts
+import com.naanumv.sms.data.Sim
+import com.naanumv.sms.data.Sims
+import com.naanumv.sms.data.SmsRepository
+import com.naanumv.sms.databinding.ActivityPageBinding
+import com.naanumv.sms.notify.ChatAlerts
+import com.naanumv.sms.util.Prefs
+import com.naanumv.sms.util.TextTools
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * A chat's profile, opened from its title: Call, the contact card, this chat's notification sound
+ * (the same exception list as Settings > Notifications) and the SIM saved for each person.
+ */
+class ChatInfoActivity : BaseActivity() {
+    companion object {
+        private const val EXTRA_PEOPLE = "people"
+
+        fun intent(context: Context, people: List<String>): Intent =
+            Intent(context, ChatInfoActivity::class.java).putExtra(EXTRA_PEOPLE, people.toTypedArray())
+    }
+
+    private lateinit var binding: ActivityPageBinding
+    private lateinit var page: Page
+    private lateinit var caller: Caller
+    private var people: List<String> = emptyList()
+    private var name = ""
+    private var contactUri: android.net.Uri? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityPageBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        binding.toolbar.setNavigationOnClickListener { finish() }
+        page = Page(binding.content)
+        caller = Caller(this)
+        people = intent.getStringArrayExtra(EXTRA_PEOPLE).orEmpty().toList()
+        if (people.isEmpty()) finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            val (title, uri) = withContext(Dispatchers.IO) {
+                if (people.size > 1) Contacts.groupName(ctx, people) to null
+                else Contacts.lookup(ctx, people[0]).let { (it.name ?: people[0]) to it.lookupUri }
+            }
+            name = title
+            contactUri = uri
+            build()
+        }
+    }
+
+    private val single get() = people.size == 1
+    private val canCall get() = single && !TextTools.isNamedSender(people[0])
+
+    private fun build() {
+        binding.toolbar.title = name
+        binding.toolbar.subtitle = if (single) people[0].takeIf { it != name }
+        else resources.getQuantityString(R.plurals.people_count, people.size, people.size)
+        title = getString(R.string.profile_title, name)
+        page.clear()
+
+        if (canCall) {
+            page.button(getString(R.string.call_person, name), R.drawable.ic_call) { caller.call(people[0]) }
+            page.button(
+                getString(if (contactUri != null) R.string.open_contact else R.string.add_contact), R.drawable.ic_person, tonal = true,
+            ) { openContact() }
+        }
+
+        // Notifications: this chat follows its type, or is an exception.
+        val type = ChatAlerts.typeOf(people)
+        val rule = ChatAlerts.find(this, people)
+        page.heading(getString(R.string.notifications))
+        page.row(
+            getString(R.string.notify_this_chat),
+            rule?.let { NotificationSettingsActivity.describe(this, it) }
+                ?: getString(R.string.notify_follows, getString(type.title), ChatAlerts.soundName(this, type.channel)),
+            getString(R.string.action_change),
+        ) { chooseNotification(type, rule) }
+        rule?.takeIf { it.mode == ChatAlerts.Mode.OWN_SOUND }?.let { own ->
+            page.row(getString(R.string.notify_change_own_sound), null, getString(R.string.notify_change_sound)) { openChannel(own.ownChannel) }
+        }
+
+        // SIM: one person's saved SIM, or each person's in a group.
+        val sims = Sims.active(this)
+        if (sims.size > 1) {
+            page.heading(getString(if (single) R.string.sim_section_one else R.string.sim_section_people))
+            if (single) {
+                page.row(getString(R.string.sim_for_person), simSummary(people[0], sims), getString(R.string.action_change)) {
+                    chooseSim(people[0], name, sims)
+                }
+            } else {
+                page.note(getString(R.string.sim_group_note))
+            }
+        }
+        if (!single) {
+            if (sims.size <= 1) page.heading(getString(R.string.sim_section_people))
+            people.forEach { number ->
+                val person = Contacts.displayName(this, number)
+                val summary = listOfNotNull(number.takeIf { it != person }, if (sims.size > 1) simSummary(number, sims) else null).joinToString(" · ")
+                val actions = mutableListOf<Pair<String, () -> Unit>>(
+                    getString(R.string.open_chat) to { openChat(number) },
+                )
+                if (!TextTools.isNamedSender(number)) actions.add(getString(R.string.call_person, person) to { caller.call(number) })
+                if (sims.size > 1) actions.add(getString(R.string.sim_for_person) to { chooseSim(number, person, sims) })
+                page.row(person, summary, getString(R.string.action_person_options), actions) {
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(person)
+                        .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** "SIM 1 (Dhiraagu), saved" or "Default: SIM 2 (Ooredoo)". */
+    private fun simSummary(number: String, sims: List<Sim>): String {
+        val saved = Sims.savedFor(this, number, sims)
+        if (saved != null) return getString(R.string.sim_saved_summary, saved.label(this))
+        val def = sims.firstOrNull { it.subId == Sims.defaultSim(this, sims) }
+        return getString(R.string.sim_default_summary, def?.label(this) ?: getString(R.string.sim_phone_default))
+    }
+
+    private fun chooseSim(number: String, person: String, sims: List<Sim>) {
+        val labels = listOf(getString(R.string.sim_use_default)) + sims.map { it.label(this) }
+        val current = Sims.savedFor(this, number, sims)?.let { s -> sims.indexOf(s) + 1 } ?: 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.sim_for_name, person))
+            .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
+                dialog.dismiss()
+                Prefs.setPersonSim(this, number, if (which == 0) -1 else sims[which - 1].subId)
+                binding.root.announceForAccessibility(getString(R.string.sim_saved_for, labels[which], person))
+                build()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun chooseNotification(type: ChatAlerts.Type, rule: ChatAlerts.ChatRule?) {
+        val modes = ChatAlerts.Mode.entries
+        val labels = listOf(getString(R.string.notify_follow_type, getString(type.title))) + modes.map { getString(it.label) }
+        val current = rule?.let { modes.indexOf(it.mode) + 1 } ?: 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.notify_for_name, name))
+            .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
+                dialog.dismiss()
+                if (which == 0) {
+                    rule?.let { ChatAlerts.remove(this, it.key) }
+                } else {
+                    val saved = ChatAlerts.set(this, people, name, modes[which - 1])
+                    if (saved.mode == ChatAlerts.Mode.OWN_SOUND) openChannel(saved.ownChannel)
+                }
+                binding.root.announceForAccessibility(getString(R.string.notify_saved, name, labels[which]))
+                build()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openChannel(channel: String) = open(ChatAlerts.settingsIntent(this, channel))
+
+    private fun openChat(number: String) {
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            val thread = withContext(Dispatchers.IO) { SmsRepository.threadIdFor(ctx, number) }
+            startActivity(ConversationActivity.intent(ctx, thread, number))
+        }
+    }
+
+    private fun openContact() = open(
+        contactUri?.let { Intent(Intent.ACTION_VIEW, it) }
+            ?: Intent(Intent.ACTION_INSERT_OR_EDIT)
+                .setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                .putExtra(ContactsContract.Intents.Insert.PHONE, people[0])
+    )
+
+    private fun open(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_app_for_this, Toast.LENGTH_SHORT).show()
+        }
+    }
+}

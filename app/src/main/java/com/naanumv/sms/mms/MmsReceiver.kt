@@ -77,7 +77,7 @@ class MmsReceiver : BroadcastReceiver() {
             if (parsed.dateSeconds > 0) parsed.dateSeconds * 1000 else System.currentTimeMillis(), subId, read = false,
         )
         if (ConversationActivity.visibleThreadId == thread) Feedback.vibrate(context, Feedback.Kind.RECEIVED)
-        else Notifier.showIncoming(context, thread)
+        else Notifier.showIncoming(context, thread, announce = true)
     }
 
     private fun same(a: String, b: String): Boolean {

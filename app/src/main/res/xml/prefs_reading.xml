@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        app:defaultValue="false"
+        app:iconSpaceReserved="false"
+        app:key="read_aloud"
+        app:summary="@string/pref_read_aloud_summary"
+        app:title="@string/pref_read_aloud" />
+    <ListPreference
+        app:defaultValue="sender"
+        app:dependency="read_aloud"
+        app:entries="@array/read_aloud_content_names"
+        app:entryValues="@array/read_aloud_content_values"
+        app:iconSpaceReserved="false"
+        app:key="read_aloud_content"
+        app:title="@string/pref_read_aloud_content"
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference
+        app:defaultValue="always"
+        app:dependency="read_aloud"
+        app:entries="@array/read_aloud_when_names"
+        app:entryValues="@array/read_aloud_when_values"
+        app:iconSpaceReserved="false"
+        app:key="read_aloud_when"
+        app:title="@string/pref_read_aloud_when"
+        app:useSimpleSummaryProvider="true" />
+    <Preference
+        app:dependency="read_aloud"
+        app:iconSpaceReserved="false"
+        app:key="read_aloud_try"
+        app:summary="@string/pref_read_aloud_try_summary"
+        app:title="@string/pref_read_aloud_try" />
+    <Preference
+        app:iconSpaceReserved="false"
+        app:key="read_aloud_note"
+        app:selectable="false"
+        app:summary="@string/pref_read_aloud_note" />
+</PreferenceScreen>

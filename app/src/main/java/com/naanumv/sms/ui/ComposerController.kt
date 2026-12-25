@@ -37,9 +37,15 @@ import com.naanumv.sms.util.SegmentCounter
 class ComposerController(
     private val activity: AppCompatActivity,
     private val ui: LayoutComposerBinding,
-    private val threadId: () -> Long?,
+    /** Who the message goes to, so each person's saved SIM can be picked. */
+    private val people: () -> List<String>,
+    /** False in a group chat, where one MMS goes to everyone from one SIM. */
+    private val separate: Boolean = true,
     private val onSend: (text: String, subId: Int, attachments: List<MmsPart>) -> Boolean,
 ) {
+    private fun autoSim(): Int =
+        if (separate) Sims.forPeople(activity, people(), sims) else Sims.forMms(activity, people(), Sims.EACH_PERSON)
+
     private val attachments = ArrayList<MmsPart>()
     private val pickFile = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { addAttachment(it) }
@@ -50,6 +56,10 @@ class ComposerController(
     private var sims: List<Sim> = emptyList()
     var subId: Int = Sims.NONE
         private set
+
+    /** True once the SIM was picked by hand here; [oneOff] when only for the next message. */
+    private var manual = false
+    private var oneOff = false
     private var lastParts = 0
 
     var text: String
@@ -82,7 +92,10 @@ class ComposerController(
     /** Call when the screen comes back: SIMs and the text size may have changed. */
     fun refresh() {
         sims = Sims.active(activity)
-        if (sims.none { it.subId == subId }) subId = Sims.forThread(activity, threadId())
+        if (!manual || (subId != Sims.EACH_PERSON && sims.none { it.subId == subId })) {
+            manual = false
+            subId = autoSim()
+        }
         ui.simButton.visibility = if (sims.size > 1) View.VISIBLE else View.GONE
         updateSimButton()
         ui.messageInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.textSize(activity))
@@ -100,27 +113,66 @@ class ComposerController(
         ui.messageInput.announceForAccessibility(activity.getString(R.string.quote_added, short))
     }
 
-    private fun updateSimButton() {
-        val sim = sims.firstOrNull { it.subId == subId } ?: return
-        ui.simButton.text = sim.shortLabel(activity)
-        ui.simButton.contentDescription = activity.getString(R.string.sim_button_description, sim.label(activity))
+    /** Call when people are added or removed: picks their saved SIM unless one was chosen by hand. */
+    fun peopleChanged() {
+        if (manual) return
+        subId = autoSim()
+        updateSimButton()
     }
 
+    private fun updateSimButton() {
+        if (subId == Sims.EACH_PERSON) {
+            ui.simButton.text = activity.getString(R.string.sim_each_short)
+            ui.simButton.contentDescription = activity.getString(R.string.sim_each_description)
+            return
+        }
+        val sim = sims.firstOrNull { it.subId == subId } ?: return
+        ui.simButton.text = sim.shortLabel(activity)
+        val person = people().singleOrNull()
+        val saved = person != null && Sims.savedFor(activity, person, sims)?.subId == subId
+        ui.simButton.contentDescription = activity.getString(
+            if (saved) R.string.sim_button_saved_description else R.string.sim_button_description, sim.label(activity)
+        )
+    }
+
+    /**
+     * For one person: use a SIM always for them, or just for this message. For several people:
+     * each person's own saved SIM, or one SIM for everyone in this send.
+     */
     private fun chooseSim() {
         if (sims.size < 2) return
-        val labels = sims.map { it.label(activity) }.toTypedArray()
-        val checked = sims.indexOfFirst { it.subId == subId }
-        MaterialAlertDialogBuilder(activity)
+        val to = people()
+        val person = to.singleOrNull()
+        val choices = (if (to.size > 1 && separate) listOf(Sims.EACH_PERSON) else emptyList()) + sims.map { it.subId }
+        val labels = choices.map { id ->
+            if (id == Sims.EACH_PERSON) activity.getString(R.string.sim_each_option)
+            else sims.first { it.subId == id }.label(activity)
+        }.toTypedArray()
+        var picked = choices.indexOf(subId).coerceAtLeast(0)
+        val use = { which: Int, remember: Boolean ->
+            subId = choices[which]
+            manual = true
+            oneOff = person != null && !remember
+            if (person != null && remember) Prefs.setPersonSim(activity, person, subId)
+            updateSimButton()
+            val name = person?.let { com.naanumv.sms.data.Contacts.displayName(activity, it) }
+            say(
+                if (person != null && remember) activity.getString(R.string.sim_saved_for, labels[which], name)
+                else activity.getString(R.string.sim_chosen, labels[which])
+            )
+        }
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.choose_sim)
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                subId = sims[which].subId
-                threadId()?.let { Prefs.setThreadSim(activity, it, subId) }
-                updateSimButton()
-                ui.simButton.announceForAccessibility(activity.getString(R.string.sim_chosen, labels[which]))
-                dialog.dismiss()
-            }
+            .setSingleChoiceItems(labels, picked) { _, which -> picked = which }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+        if (person != null) {
+            val name = com.naanumv.sms.data.Contacts.displayName(activity, person)
+            dialog.setPositiveButton(activity.getString(R.string.sim_always_for, name)) { _, _ -> use(picked, true) }
+            dialog.setNeutralButton(R.string.sim_just_this) { _, _ -> use(picked, false) }
+        } else {
+            dialog.setPositiveButton(R.string.sim_use) { _, _ -> use(picked, false) }
+        }
+        dialog.show()
     }
 
     private fun chooseQuickReply() {
@@ -159,7 +211,7 @@ class ComposerController(
 
     private fun addAttachment(uri: Uri) {
         val ctx = activity.applicationContext
-        val room = MmsMedia.maxMessageSize(ctx, subId) - attachments.sumOf { it.data.size } - 2048
+        val room = MmsMedia.maxMessageSize(ctx, Sims.forMms(ctx, people(), subId)) - attachments.sumOf { it.data.size } - 2048
         activity.lifecycleScope.launch {
             val prepared = withContext(Dispatchers.IO) { MmsMedia.prepare(ctx, uri, room) }
             val part = prepared.part
@@ -263,6 +315,13 @@ class ComposerController(
 
     private fun deliver(body: String) {
         if (!onSend(body, subId, attachments.toList())) return
+        if (oneOff) {
+            // "Just this message": the next one goes from the person's own SIM again.
+            oneOff = false
+            manual = false
+            subId = autoSim()
+            updateSimButton()
+        }
         ui.messageInput.setText("")
         attachments.clear()
         ui.attachments.removeAllViews()

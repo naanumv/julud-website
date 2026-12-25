@@ -23,7 +23,6 @@ import com.naanumv.sms.ui.MessageAdapter
 import com.naanumv.sms.util.TextTools
 
 object Notifier {
-    const val CHANNEL_MESSAGES = "messages"
     const val CHANNEL_ALERTS = "alerts"
     const val KEY_REPLY = "reply_text"
     private const val FAILED_OFFSET = 1_000_000
@@ -34,9 +33,7 @@ object Notifier {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH)
-        )
+        ChatAlerts.createChannels(context)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT)
         )
@@ -50,7 +47,7 @@ object Notifier {
     private fun mutableFlag(): Int = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
 
     /** Shows the unread messages of a conversation, with Reply and Mark as read. */
-    fun showIncoming(context: Context, threadId: Long) {
+    fun showIncoming(context: Context, threadId: Long, announce: Boolean = false) {
         if (!allowed(context)) return
         val allUnread = SmsRepository.messages(context, threadId).filter { it.isIncoming && !it.read }
         val unread = allUnread.takeLast(6)
@@ -60,6 +57,11 @@ object Notifier {
         }
         val address = unread.last().address
         val people = SmsRepository.recipientsOf(context, threadId)
+        // Its type's sound, or the chat's own exception; null when this chat's notifications are off.
+        val channel = ChatAlerts.channelFor(context, people.ifEmpty { listOf(address) }) ?: run {
+            cancel(context, threadId)
+            return
+        }
         val me = Person.Builder().setName(context.getString(R.string.you)).build()
         val style = NotificationCompat.MessagingStyle(me)
         if (people.size > 1) {
@@ -101,7 +103,7 @@ object Notifier {
             .setShowsUserInterface(false)
             .build()
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.out_start))
             .setStyle(style)
@@ -129,6 +131,14 @@ object Notifier {
         }
         builder.addAction(reply).addAction(markRead)
         post(context, id, builder.build())
+        // Read aloud, if turned on; silent chats stay silent.
+        if (announce && channel != ChatAlerts.CHANNEL_SILENT) {
+            val last = unread.last()
+            val sender = if (people.size > 1) context.getString(
+                R.string.read_aloud_in_group, Contacts.displayName(context, last.address), Contacts.groupName(context, people)
+            ) else Contacts.displayName(context, last.address)
+            ReadAloud.announce(context, sender, last.body)
+        }
     }
 
     fun showFailed(context: Context, threadId: Long, address: String) {

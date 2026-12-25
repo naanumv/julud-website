@@ -71,6 +71,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
     private lateinit var binding: ActivityConversationBinding
     private lateinit var composer: ComposerController
+    private lateinit var caller: Caller
     private val adapter = MessageAdapter(this)
     private val handler = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { reload() }
@@ -125,7 +126,8 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
         binding.list.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.list.adapter = adapter
-        composer = ComposerController(this, binding.composer, { threadId.takeIf { it >= 0 } }) { text, subId, files ->
+        caller = Caller(this)
+        composer = ComposerController(this, binding.composer, { if (isGroup) recipients else listOfNotNull(address.takeIf { it.isNotBlank() }) }, separate = false) { text, subId, files ->
             send(text, subId, files)
         }
         setUpSearch()
@@ -186,6 +188,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             if (people.isNotEmpty()) recipients = people
             if (address.isEmpty()) address = recipients.firstOrNull() ?: messages.lastOrNull()?.address.orEmpty()
             if (recipients.isEmpty() && address.isNotEmpty()) recipients = listOf(address)
+            composer.peopleChanged()
             val who = address
             val group = recipients
             val (info, groupName) = withContext(Dispatchers.IO) {
@@ -295,7 +298,6 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
      */
     private fun send(text: String, subId: Int, files: List<MmsPart>): Boolean {
         if (address.isBlank()) return false
-        if (threadId >= 0) Prefs.setThreadSim(this, threadId, subId)
         val ctx = applicationContext
         val to = if (isGroup) recipients else listOf(address)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -451,6 +453,9 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         binding.toolbar.setNavigationContentDescription(R.string.back)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
+        // Tapping the name opens the profile, as in other messaging apps.
+        binding.toolbar.setOnClickListener { openInfo() }
+        A11y.setClickLabel(binding.toolbar, getString(R.string.open_profile))
         updateTitle()
     }
 
@@ -471,6 +476,8 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             binding.toolbar.setNavigationIcon(R.drawable.ic_close)
             binding.toolbar.setNavigationContentDescription(R.string.cancel_selection)
             binding.toolbar.setNavigationOnClickListener { clearSelection() }
+            binding.toolbar.setOnClickListener(null)
+            binding.toolbar.isClickable = false
             binding.toolbar.subtitle = null
         }
         binding.toolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
@@ -493,7 +500,8 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
     private fun onMenuItem(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.action_call -> MessageActions.dial(this, address)
+            R.id.action_call -> caller.call(address)
+            R.id.action_info -> openInfo()
             R.id.action_search_chat -> openSearch()
             R.id.action_contact -> openContact()
             R.id.action_delete_thread -> confirmDeleteThread()
@@ -521,6 +529,11 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
             else -> return false
         }
         return true
+    }
+
+    /** The chat's profile: Call, notification sound and saved SIM. */
+    private fun openInfo() {
+        if (recipients.isNotEmpty()) startActivity(ChatInfoActivity.intent(this, recipients))
     }
 
     private fun openContact() {

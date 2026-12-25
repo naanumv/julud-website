@@ -14,4 +14,20 @@
         <item>24</item>
         <item>30</item>
     </string-array>
+    <string-array name="read_aloud_content_names">
+        <item>Who sent it</item>
+        <item>Who sent it, and the message</item>
+    </string-array>
+    <string-array name="read_aloud_content_values" translatable="false">
+        <item>sender</item>
+        <item>message</item>
+    </string-array>
+    <string-array name="read_aloud_when_names">
+        <item>Always</item>
+        <item>Only when the screen is off</item>
+    </string-array>
+    <string-array name="read_aloud_when_values" translatable="false">
+        <item>always</item>
+        <item>screen_off</item>
+    </string-array>
 </resources>

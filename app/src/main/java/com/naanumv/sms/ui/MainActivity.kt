@@ -37,6 +37,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private lateinit var binding: ActivityMainBinding
     private val adapter = ConversationAdapter(this)
+    private val caller = Caller(this)
     private val handler = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { reload() }
     private var loadJob: Job? = null
@@ -321,7 +322,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     override fun onMarkRead(row: ConversationRow) = markRead(listOf(row.conversation.threadId))
 
-    override fun onCall(row: ConversationRow) = MessageActions.dial(this, row.conversation.address)
+    override fun onCall(row: ConversationRow) = caller.call(row.conversation.address)
 
     override fun onCopyCode(code: String) = MessageActions.copy(this, code, getString(R.string.code_copied, code))
 

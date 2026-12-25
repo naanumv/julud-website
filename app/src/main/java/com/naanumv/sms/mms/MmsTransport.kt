@@ -52,8 +52,9 @@ object MmsTransport {
      * Sends one MMS to [recipients] (one person, or a group conversation) with [text] and
      * [attachments], from SIM [subId]. Runs on a background thread.
      */
-    fun send(context: Context, recipients: List<String>, text: String, attachments: List<MmsPart>, subId: Int): SentMessage? {
+    fun send(context: Context, recipients: List<String>, text: String, attachments: List<MmsPart>, sim: Int): SentMessage? {
         val app = context.applicationContext
+        val subId = Sims.forMms(app, recipients, sim)
         val parts = ArrayList(attachments)
         if (text.isNotBlank()) parts.add(MmsPart("text/plain", "text_0.txt", text.toByteArray(Charsets.UTF_8)))
         val pdu = Pdu.sendRequest(recipients, parts, "T" + System.currentTimeMillis().toString(16))
@@ -83,7 +84,7 @@ object MmsTransport {
             saved?.let { MmsStore.setBox(app, it, MmsStore.BOX_FAILED) }
             file.delete()
         }
-        return SentMessage(recipients.joinToString(","), saved)
+        return SentMessage(recipients.joinToString(","), saved, subId)
     }
 
     /** Asks the phone to download an MMS the network said is waiting at [location]. */

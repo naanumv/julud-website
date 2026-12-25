@@ -12,6 +12,11 @@
         android:title="@string/search_in_chat"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_info"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/profile_and_settings"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_contact"
         android:icon="@drawable/ic_person"
         android:title="@string/open_contact"

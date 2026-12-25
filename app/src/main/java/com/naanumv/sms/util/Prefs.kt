@@ -12,9 +12,12 @@ object Prefs {
     const val KEY_TEXT_SIZE = "text_size"
     const val KEY_HIGH_CONTRAST = "high_contrast"
     const val KEY_QUICK_REPLIES = "quick_replies"
+    const val KEY_READ_ALOUD = "read_aloud"
+    const val KEY_READ_ALOUD_CONTENT = "read_aloud_content"
+    const val KEY_READ_ALOUD_WHEN = "read_aloud_when"
     private const val KEY_ASKED_DEFAULT = "asked_default_app"
     private const val KEY_PINNED = "pinned_threads"
-    private const val THREAD_SIM_PREFIX = "thread_sim_"
+    private const val PERSON_SIM_PREFIX = "person_sim_"
 
     /** Value of [KEY_DEFAULT_SIM] meaning "use the phone's own default SIM". */
     const val SIM_PHONE_DEFAULT = "-1"
@@ -31,6 +34,16 @@ object Prefs {
     fun vibration(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VIBRATION, true)
 
+    /** Settings > Reading aloud. Off unless the person turns it on. */
+    fun readAloud(context: Context): Boolean = prefs(context).getBoolean(KEY_READ_ALOUD, false)
+
+    /** True to say the message as well as who sent it. */
+    fun readAloudMessage(context: Context): Boolean =
+        prefs(context).getString(KEY_READ_ALOUD_CONTENT, "sender") == "message"
+
+    fun readAloudScreenOffOnly(context: Context): Boolean =
+        prefs(context).getString(KEY_READ_ALOUD_WHEN, "always") == "screen_off"
+
     fun highContrast(context: Context): Boolean =
         prefs(context).getBoolean(KEY_HIGH_CONTRAST, false)
 
@@ -42,11 +55,16 @@ object Prefs {
         (prefs(context).getString(KEY_QUICK_REPLIES, null) ?: fallback)
             .lines().map { it.trim() }.filter { it.isNotEmpty() }
 
-    fun threadSim(context: Context, threadId: Long): Int =
-        prefs(context).getInt(THREAD_SIM_PREFIX + threadId, -1)
+    /** The SIM saved for one person or sender, or -1 when none is saved. */
+    fun personSim(context: Context, address: String): Int =
+        prefs(context).getInt(PERSON_SIM_PREFIX + Recipients.key(address), -1)
 
-    fun setThreadSim(context: Context, threadId: Long, subId: Int) {
-        prefs(context).edit().putInt(THREAD_SIM_PREFIX + threadId, subId).apply()
+    /** Saves the SIM for a person; -1 removes it, so the default SIM is used again. */
+    fun setPersonSim(context: Context, address: String, subId: Int) {
+        val edit = prefs(context).edit()
+        if (subId < 0) edit.remove(PERSON_SIM_PREFIX + Recipients.key(address))
+        else edit.putInt(PERSON_SIM_PREFIX + Recipients.key(address), subId)
+        edit.apply()
     }
 
     fun pinned(context: Context): Set<Long> =

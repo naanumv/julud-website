@@ -34,7 +34,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     // The conversation is on screen: it reads the message out itself.
                     Feedback.vibrate(context, Feedback.Kind.RECEIVED)
                 } else {
-                    Notifier.showIncoming(context, thread)
+                    Notifier.showIncoming(context, thread, announce = true)
                 }
             } finally {
                 pending.finish()

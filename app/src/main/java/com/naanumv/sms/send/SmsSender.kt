@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * ("multipart") SMS, the way older Nokia phones do. It is never turned into MMS.
  */
 /** One SMS handed to the phone: who it went to, and where it is saved. */
-data class SentMessage(val address: String, val uri: Uri?)
+data class SentMessage(val address: String, val uri: Uri?, val subId: Int = Sims.NONE)
 
 object SmsSender {
     const val ACTION_SENT = "com.naanumv.sms.SENT"
@@ -30,23 +30,29 @@ object SmsSender {
     private val requestCodes = AtomicInteger((System.currentTimeMillis() and 0xFFFFF).toInt())
 
     /**
-     * Sends [body] to each address as its own SMS, from SIM [subId]. Runs on a background thread.
-     * Returns each address with its saved message (null when the phone saved it, or it failed at once).
+     * Sends [body] to each address as its own SMS, from SIM [subId], or from each person's saved SIM
+     * when it is [Sims.EACH_PERSON]. Runs on a background thread. Returns each address with its saved
+     * message (null when the phone saved it, or it failed at once) and the SIM it went from.
      */
     fun send(context: Context, addresses: List<String>, body: String, subId: Int): List<SentMessage> {
         val app = context.applicationContext
-        val manager = try {
-            Sims.smsManager(app, subId)
-        } catch (e: Exception) {
-            return emptyList()
-        } ?: return emptyList()
-        val parts = manager.divideMessage(body)
+        val sims = Sims.active(app)
+        val managers = HashMap<Int, android.telephony.SmsManager?>()
         val saveHere = DefaultSms.isDefault(app)
         val reports = Prefs.deliveryReports(app)
         val results = ArrayList<SentMessage>()
         for (address in addresses.distinct()) {
+            val sim = Sims.resolve(app, address, subId, sims)
+            val manager = managers.getOrPut(sim) {
+                try {
+                    Sims.smsManager(app, sim)
+                } catch (e: Exception) {
+                    null
+                }
+            } ?: continue
+            val parts = manager.divideMessage(body)
             // As the default SMS app, this app must save its own sent messages.
-            val uri = if (saveHere) SmsRepository.insertOutgoing(app, address, body, subId) else null
+            val uri = if (saveHere) SmsRepository.insertOutgoing(app, address, body, sim) else null
             try {
                 val sent = ArrayList<PendingIntent>()
                 val delivered = ArrayList<PendingIntent>()
@@ -58,7 +64,7 @@ object SmsSender {
             } catch (e: Exception) {
                 uri?.let { SmsRepository.setType(app, it, Sms.MESSAGE_TYPE_FAILED) }
             }
-            results.add(SentMessage(address, uri))
+            results.add(SentMessage(address, uri, sim))
         }
         return results
     }

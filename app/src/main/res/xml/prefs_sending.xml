@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="@string/pref_group_sims">
+        <ListPreference
+            app:defaultValue="-1"
+            app:iconSpaceReserved="false"
+            app:key="default_sim"
+            app:title="@string/pref_default_sim"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="sim_people_note"
+            app:selectable="false"
+            app:summary="@string/pref_sim_people_note" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="@string/pref_group_messages">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="delivery_reports"
+            app:summary="@string/pref_delivery_summary"
+            app:title="@string/pref_delivery" />
+        <EditTextPreference
+            app:iconSpaceReserved="false"
+            app:key="quick_replies"
+            app:summary="@string/pref_quick_replies_summary"
+            app:title="@string/quick_replies" />
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="about"
+            app:selectable="false"
+            app:summary="@string/pref_about_summary"
+            app:title="@string/pref_about" />
+    </PreferenceCategory>
+</PreferenceScreen>

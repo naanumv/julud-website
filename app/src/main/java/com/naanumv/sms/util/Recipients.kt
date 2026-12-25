@@ -19,6 +19,16 @@ object Recipients {
             ?.let { Uri.decode(it.removePrefix("body=")) }
     }
 
+    /**
+     * The same person however the number is written: "+960 777-1234" and "7771234" give "7771234".
+     * Named senders like "BML" give their lower-case name.
+     */
+    fun key(address: String): String {
+        val digits = address.filter { it.isDigit() }
+        val isNumber = digits.isNotEmpty() && address.none { it.isLetter() }
+        return if (isNumber) digits.takeLast(7) else address.trim().lowercase()
+    }
+
     /** True when the text can be dialled as a phone number. */
     fun looksLikeNumber(text: String): Boolean {
         val t = text.trim()

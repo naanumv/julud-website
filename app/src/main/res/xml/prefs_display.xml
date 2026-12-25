@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <ListPreference
+        app:defaultValue="16"
+        app:entries="@array/text_size_names"
+        app:entryValues="@array/text_size_values"
+        app:iconSpaceReserved="false"
+        app:key="text_size"
+        app:title="@string/pref_text_size"
+        app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat
+        app:defaultValue="false"
+        app:iconSpaceReserved="false"
+        app:key="high_contrast"
+        app:summary="@string/pref_high_contrast_summary"
+        app:title="@string/pref_high_contrast" />
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:iconSpaceReserved="false"
+        app:key="vibration"
+        app:summary="@string/pref_vibration_summary"
+        app:title="@string/pref_vibration" />
+</PreferenceScreen>

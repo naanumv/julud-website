@@ -105,6 +105,15 @@
     <string name="sim_button_description">Sending from %1$s. Change SIM</string>
     <string name="choose_sim">Send from which SIM?</string>
     <string name="sim_chosen">%1$s chosen</string>
+    <string name="sim_button_saved_description">Sending from %1$s, saved for this person. Change SIM</string>
+    <string name="sim_each_short">Own SIMs</string>
+    <string name="sim_each_description">Sending from each person\'s saved SIM. Change SIM</string>
+    <string name="sim_each_option">Each person\'s saved SIM</string>
+    <string name="sim_always_for">Always for %1$s</string>
+    <string name="sim_just_this">Just this message</string>
+    <string name="sim_use">Use this SIM</string>
+    <string name="sim_saved_for">%1$s saved for %2$s</string>
+    <string name="person_status_sim">%1$s, %2$s</string>
 
     <!-- Search in a chat -->
     <string name="search_in_chat">Search in this chat</string>
@@ -220,7 +229,6 @@
     <string name="result_message_spoken">Message in conversation with %1$s. %2$s: %3$s. %4$s</string>
 
     <!-- Notifications -->
-    <string name="channel_messages">Messages</string>
     <string name="channel_alerts">Problems and notices</string>
     <string name="reply">Reply</string>
     <string name="reply_hint">Reply by SMS</string>
@@ -236,13 +244,10 @@
 
     <!-- Settings -->
     <string name="pref_group_messages">Messages</string>
-    <string name="pref_group_accessibility">Accessibility</string>
-    <string name="pref_group_about">About</string>
     <string name="pref_quick_replies_summary">One reply per line, offered by the quick reply button</string>
     <string name="pref_text_size">Message text size</string>
     <string name="pref_high_contrast">High contrast</string>
     <string name="pref_high_contrast_summary">Plain black and white with outlined messages</string>
-    <string name="pref_notifications_summary">Sound, vibration, pop-up and lock screen for new messages</string>
     <string name="pref_default_sim">Default SIM for new messages</string>
     <string name="sim_phone_default">Phone\'s default SIM</string>
     <string name="pref_delivery">Delivery reports</string>
@@ -252,7 +257,6 @@
     <string name="pref_default_app">Default SMS app</string>
     <string name="default_yes">MV SMS is your default SMS app.</string>
     <string name="default_no">Not the default yet. Double tap to set MV SMS as default.</string>
-    <string name="pref_notifications">Notification settings</string>
     <string name="pref_about">About long messages</string>
     <string name="pref_about_summary">Long messages are always sent as joined SMS, never as MMS. English fits 160 letters in one SMS (153 per part when joined). Dhivehi and emoji fit 70 (67 per part).</string>
 
@@ -352,4 +356,83 @@
         <item quantity="one">Length: %1$d characters, 1 SMS</item>
         <item quantity="other">Length: %1$d characters, joined SMS in %2$d parts</item>
     </plurals>
+
+    <!-- Chat profile, calls -->
+    <string name="profile_and_settings">Profile and settings</string>
+    <string name="profile_title">%1$s, profile and settings</string>
+    <string name="open_profile">open profile and settings</string>
+    <string name="call_person">Call %1$s</string>
+    <string name="open_chat">Open chat</string>
+    <string name="action_person_options">show options</string>
+    <string name="action_change">change</string>
+    <string name="sim_section_one">SIM</string>
+    <string name="sim_section_people">People</string>
+    <string name="sim_for_person">SIM for this person</string>
+    <string name="sim_for_name">SIM for %1$s</string>
+    <string name="sim_saved_summary">%1$s, saved</string>
+    <string name="sim_default_summary">Default: %1$s</string>
+    <string name="sim_use_default">Default SIM</string>
+    <string name="sim_group_note">A message in this group chat goes to everyone as one MMS, from one SIM. Each person below can have their own SIM for their own chat and for group lists.</string>
+
+    <!-- Notifications -->
+    <string name="notifications">Notifications</string>
+    <string name="notify_intro">Each kind of chat has its own sound. Add exceptions to give one person, group or sender their own sound, or make them silent or off.</string>
+    <string name="notify_personal">Personal chats</string>
+    <string name="notify_groups">Groups</string>
+    <string name="notify_service">Service messages</string>
+    <string name="notify_group_types">Kinds of chat</string>
+    <string name="notify_group_own">Chats with their own sound</string>
+    <string name="notify_silent_channel">Silent chats</string>
+    <string name="notify_own_channel_description">An exception to %1$s</string>
+    <string name="notify_mode_own">Own sound</string>
+    <string name="notify_mode_silent">Silent</string>
+    <string name="notify_mode_off">Off, no notifications</string>
+    <string name="notify_sound_default">Default sound</string>
+    <string name="notify_sound_row">Sound, vibration and pop-up</string>
+    <string name="notify_change_sound">change sound and vibration</string>
+    <string name="notify_exceptions">Exceptions</string>
+    <string name="notify_no_exceptions">None yet</string>
+    <plurals name="notify_exception_count">
+        <item quantity="one">%d chat with its own setting</item>
+        <item quantity="other">%d chats with their own setting</item>
+    </plurals>
+    <string name="notify_add_exception">Add exception</string>
+    <string name="notify_add_to">Add an exception to %1$s</string>
+    <string name="notify_from_contacts">Choose from contacts</string>
+    <string name="notify_no_chats">There are no %1$s chats to add yet.</string>
+    <string name="notify_remove_exception">Remove exception</string>
+    <string name="notify_change_mode">Own sound, silent or off</string>
+    <string name="notify_change_own_sound">Choose this chat\'s sound and vibration</string>
+    <string name="notify_own_sound_is">Own sound: %1$s</string>
+    <string name="notify_saved">%1$s: %2$s</string>
+    <string name="notify_removed">%1$s removed. It follows %2$s again</string>
+    <string name="notify_this_chat">Notifications for this chat</string>
+    <string name="notify_follows">Follows %1$s: %2$s</string>
+    <string name="notify_follow_type">Follow %1$s</string>
+    <string name="notify_for_name">Notifications for %1$s</string>
+
+    <!-- Settings sections -->
+    <string name="page_sending">Sending and SIMs</string>
+    <string name="page_sending_summary">Default SIM, delivery reports, quick replies</string>
+    <string name="page_notifications_summary">Personal chats, groups, service messages and exceptions</string>
+    <string name="page_reading">Reading aloud</string>
+    <string name="page_reading_summary">Hear who sent a new message, even with the screen off</string>
+    <string name="page_display">Text and display</string>
+    <string name="page_display_summary">Message text size, high contrast, vibration</string>
+    <string name="pref_group_sims">SIMs</string>
+    <string name="pref_sim_people_note">To always text a person from one SIM, open their chat, tap the SIM button and choose Always for them. You can also change it in their profile.</string>
+
+    <!-- Reading aloud -->
+    <string name="pref_read_aloud">Read new messages aloud</string>
+    <string name="pref_read_aloud_summary">The phone says who sent a new message in its own voice, even with TalkBack off and the screen locked</string>
+    <string name="pref_read_aloud_content">What to say</string>
+    <string name="pref_read_aloud_when">When</string>
+    <string name="pref_read_aloud_try">Try it</string>
+    <string name="pref_read_aloud_try_summary">Hear a sample now</string>
+    <string name="pref_read_aloud_note">It stays quiet when the phone is on silent or vibrate, during calls, with Do Not Disturb on, and for chats set to silent or off.</string>
+    <string name="read_aloud_sender_only">New message from %1$s</string>
+    <string name="read_aloud_with_text">Message from %1$s. %2$s</string>
+    <string name="read_aloud_in_group">%1$s in %2$s</string>
+    <string name="read_aloud_sample_sender">Ahmed</string>
+    <string name="read_aloud_sample_text">See you at 5.</string>
 </resources>

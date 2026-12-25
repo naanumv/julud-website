@@ -126,7 +126,11 @@ object Groups {
                 date = o.getLong("date"),
                 sent = (0 until sent.length()).map { j ->
                     val s = sent.getJSONObject(j)
-                    SentMessage(s.getString("address"), s.optString("uri").takeIf { it.isNotEmpty() }?.let(Uri::parse))
+                    SentMessage(
+                        s.getString("address"),
+                        s.optString("uri").takeIf { it.isNotEmpty() }?.let(Uri::parse),
+                        s.optInt("sub", Sims.NONE),
+                    )
                 },
             )
         }
@@ -136,7 +140,9 @@ object Groups {
         val array = JSONArray()
         list.forEach { b ->
             val sent = JSONArray()
-            b.sent.forEach { sent.put(JSONObject().put("address", it.address).put("uri", it.uri?.toString() ?: "")) }
+            b.sent.forEach {
+                sent.put(JSONObject().put("address", it.address).put("uri", it.uri?.toString() ?: "").put("sub", it.subId))
+            }
             array.put(
                 JSONObject().put("id", b.id).put("group", b.groupId).put("body", b.body)
                     .put("date", b.date).put("sent", sent)
