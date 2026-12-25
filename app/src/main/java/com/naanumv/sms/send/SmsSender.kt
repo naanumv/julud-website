@@ -32,7 +32,11 @@ object SmsSender {
      */
     fun send(context: Context, addresses: List<String>, body: String, subId: Int): Int {
         val app = context.applicationContext
-        val manager = Sims.smsManager(app, subId)
+        val manager = try {
+            Sims.smsManager(app, subId)
+        } catch (e: Exception) {
+            return 0
+        } ?: return 0
         val parts = manager.divideMessage(body)
         val saveHere = DefaultSms.isDefault(app)
         val reports = Prefs.deliveryReports(app)

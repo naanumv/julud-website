@@ -59,10 +59,11 @@ object Sims {
         return ids.firstOrNull() ?: NONE
     }
 
-    fun smsManager(context: Context, subId: Int): SmsManager {
+    /** Null on a device that can't send SMS. */
+    fun smsManager(context: Context, subId: Int): SmsManager? {
         val hasSub = subId != NONE
         return if (Build.VERSION.SDK_INT >= 31) {
-            val base = context.getSystemService(SmsManager::class.java)
+            val base: SmsManager = context.getSystemService(SmsManager::class.java) ?: return null
             if (hasSub) base.createForSubscriptionId(subId) else base
         } else {
             @Suppress("DEPRECATION")

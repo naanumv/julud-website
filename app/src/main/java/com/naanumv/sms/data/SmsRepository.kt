@@ -100,8 +100,12 @@ object SmsRepository {
         return list
     }
 
-    fun threadIdFor(context: Context, address: String): Long =
+    /** The conversation id for a number, or -1 if the phone can't give one. */
+    fun threadIdFor(context: Context, address: String): Long = try {
         Telephony.Threads.getOrCreateThreadId(context, address)
+    } catch (e: Exception) {
+        -1L
+    }
 
     fun insertOutgoing(context: Context, address: String, body: String, subId: Int): Uri? {
         val values = ContentValues().apply {
@@ -112,7 +116,6 @@ object SmsRepository {
             put(Sms.SEEN, 1)
             put(Sms.TYPE, Sms.MESSAGE_TYPE_OUTBOX)
             put(Sms.STATUS, Sms.STATUS_NONE)
-            put(Sms.THREAD_ID, threadIdFor(context, address))
         }
         return insert(context, values, subId)
     }
@@ -126,7 +129,6 @@ object SmsRepository {
             put(Sms.READ, 0)
             put(Sms.SEEN, 0)
             put(Sms.TYPE, Sms.MESSAGE_TYPE_INBOX)
-            put(Sms.THREAD_ID, threadIdFor(context, address))
         }
         return insert(context, values, subId)
     }
