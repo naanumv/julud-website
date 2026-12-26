@@ -46,6 +46,9 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     /** Every conversation; the list shows those that pass the chosen filter. */
     private var allRows: List<ConversationRow> = emptyList()
+
+    /** True once the list has been read from the phone's messages (not just the saved copy). */
+    private var freshLoaded = false
     /** The chosen filter, from the Filter chats drop-down. */
     private enum class Filter(val label: Int) {
         ALL(R.string.filter_all),
@@ -89,6 +92,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         binding.toolbar.setOnMenuItemClickListener { onMenuItem(it) }
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
+        showSavedList()
         // Rows fade in on first show, unless the phone's "Remove animations" setting is on.
         if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
             binding.list.layoutAnimation = android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.list_in)
@@ -184,7 +188,20 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                     )
                 }.sortedByDescending { it.pinned }
             }
+            freshLoaded = true
             allRows = rows
+            showRows()
+            withContext(Dispatchers.IO) { ChatListCache.save(ctx, rows) }
+        }
+    }
+
+    /** Shows the saved chat list at once on opening, unless the fresh one is already here. */
+    private fun showSavedList() {
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { ChatListCache.load(ctx) } ?: return@launch
+            if (freshLoaded || saved.isEmpty()) return@launch
+            allRows = saved
             showRows()
         }
     }

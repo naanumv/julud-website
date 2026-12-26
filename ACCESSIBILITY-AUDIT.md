@@ -143,6 +143,7 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Marking hundreds of chats read recounted the icon once per chat | Chats are marked read in a few database calls, and the icon is recounted once | Fixed |
 | Mark unread (chat or from a message) didn't raise the icon count | Icon recounted after marking unread | Fixed |
 | Opening a chat, Mark read and Mark all as read | Each lowers the icon count and the silent unread total straight away | Checked |
+| List shown at once on opening (saved copy, then fresh) | Rows keep their ids, so TalkBack focus stays where it is and the list isn't read out again when the fresh one arrives | Checked |
 
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
