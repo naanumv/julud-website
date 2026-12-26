@@ -577,7 +577,4 @@
         <item quantity="one">In %d chat. Tap to read.</item>
         <item quantity="other">In %d chats. Tap to read.</item>
     </plurals>
-    <string name="badge_row">Count on the app icon</string>
-    <string name="badge_all">Every unread message, like other messaging apps</string>
-    <string name="badge_new_only">Only messages with a notification</string>
 </resources>

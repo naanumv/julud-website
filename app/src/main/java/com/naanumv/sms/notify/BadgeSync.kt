@@ -10,7 +10,6 @@ import com.naanumv.sms.R
 import com.naanumv.sms.data.SmsRepository
 import com.naanumv.sms.data.Spam
 import com.naanumv.sms.ui.MainActivity
-import com.naanumv.sms.util.Prefs
 import com.naanumv.sms.util.Recipients
 
 /**
@@ -31,10 +30,6 @@ object BadgeSync {
     @Synchronized
     fun refresh(context: Context) {
         val notices = NotificationManagerCompat.from(context)
-        if (!Prefs.badgeAllUnread(context)) {
-            notices.cancel(ID)
-            return
-        }
         val recipients = SmsRepository.threadRecipients(context)
         val spam = Spam.keys(context)
         val showing = try {

@@ -14,7 +14,6 @@ object Prefs {
     const val KEY_QUICK_REPLIES = "quick_replies"
     const val KEY_SPAM_ENABLED = "spam_enabled"
     const val KEY_AUTO_UPDATE = "auto_update_check"
-    const val KEY_BADGE_ALL = "badge_all_unread"
     private const val KEY_UPDATE_NOTIFIED = "update_notified_code"
     const val KEY_READ_ALOUD = "read_aloud"
     const val KEY_READ_ALOUD_CONTENT = "read_aloud_content"
@@ -38,13 +37,6 @@ object Prefs {
 
     fun vibration(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VIBRATION, true)
-
-    /** Notifications > App icon count: every unread message (on), or only new notifications. */
-    fun badgeAllUnread(context: Context): Boolean = prefs(context).getBoolean(KEY_BADGE_ALL, true)
-
-    fun setBadgeAllUnread(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_BADGE_ALL, on).apply()
-    }
 
     /** Settings > Updates: look for a released update about once a day. On by default. */
     fun autoUpdateCheck(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_UPDATE, true)
