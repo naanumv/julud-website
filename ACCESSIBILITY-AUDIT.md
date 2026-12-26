@@ -145,6 +145,15 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Opening a chat, Mark read and Mark all as read | Each lowers the icon count and the silent unread total straight away | Checked |
 | List shown at once on opening (saved copy, then fresh) | Rows keep their ids, so TalkBack focus stays where it is and the list isn't read out again when the fresh one arrives | Checked |
 
+## Round 10 (drafts, scheduling, this chat's quick replies)
+| Check | Result |
+|---|---|
+| Draft and Scheduled labels in the list are in the row's spoken description, and stand out by colour and weight, not colour alone | Checked |
+| Countdown: focusable, read when focused, its words hold still while TalkBack is on it, no live region, so seconds are never read out | Checked |
+| Send now and Cancel on the row: 48dp, named with the person ("Cancel scheduled message to Ali"); Cancel asks first | Checked |
+| Schedule: long-press label "schedule send" on Send, plus a menu item; time typed in boxes (keyboard mode), a passed time asked again with a spoken reason | Checked |
+| Quick replies: headings "For this chat" / "For every chat" read as headings and can't be picked; reorder by Move up / Move down actions, no dragging | Checked |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).

@@ -71,9 +71,19 @@ object ScheduledSender {
 
     const val ACTION_SEND = "com.naanumv.sms.SEND_SCHEDULED"
 
+    private val HANDLED = setOf(
+        ACTION_SEND,
+        Intent.ACTION_BOOT_COMPLETED,
+        Intent.ACTION_TIME_CHANGED,
+        Intent.ACTION_TIMEZONE_CHANGED,
+        Intent.ACTION_MY_PACKAGE_REPLACED,
+        "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+    )
+
     /** The alarm, and the phone's restart, time change and app update. */
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action !in HANDLED) return
             val result = goAsync()
             Thread {
                 try {

@@ -45,10 +45,9 @@ class ConversationAdapter(private val listener: Listener) :
                 }
 
                 override fun sendAccessibilityEventUnchecked(host: android.view.View, event: android.view.accessibility.AccessibilityEvent) {
-                    when (event.eventType) {
-                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED -> heard = true
-                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED -> heard = false
-                    }
+                    val type = event.eventType
+                    if (type == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) heard = true
+                    if (type == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) heard = false
                     super.sendAccessibilityEventUnchecked(host, event)
                 }
             }

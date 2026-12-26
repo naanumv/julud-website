@@ -37,6 +37,7 @@ object Scheduled {
 
     fun forThread(context: Context, threadId: Long) = all(context).filter { it.threadId == threadId }
 
+    @android.annotation.SuppressLint("ApplySharedPref")
     @Synchronized
     private fun save(context: Context, items: List<ScheduledMessage>) {
         val a = JSONArray()
