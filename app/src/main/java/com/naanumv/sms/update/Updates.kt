@@ -4,50 +4,42 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Finds a newer released version of MV SMS and downloads it. Only releases whose tag starts with
- * [TAG_PREFIX] in the app's repository count; test builds and anything else are ignored.
- * Nothing installs by itself: the person chooses Install, and the phone's installer asks too.
+ * Finds a newer published version of MV SMS and downloads it. A published version is described by one small public
+ * file, sms/update.json in naanumv/mns-public, written only when the owner publishes from the MNS bot, as MNS TTS and
+ * NGO Manager are (owner, 2026-12-26: read from there, never GitHub's releases list, which allows a shared internet
+ * address only 60 checks an hour). Test builds are never in it. Nothing installs by itself: the person chooses
+ * Install, and the phone's installer asks too.
  */
 object Updates {
-    const val TAG_PREFIX = "mvsms-v"
-    private const val RELEASES = "https://api.github.com/repos/naanumv/julud-website/releases?per_page=30"
-    private const val ASSET = "MV-SMS.apk"
+    private const val UPDATE_URL = "https://raw.githubusercontent.com/naanumv/mns-public/main/sms/update.json"
 
-    data class Release(val versionName: String, val versionCode: Long, val notes: String, val apkUrl: String, val size: Long)
+    data class Release(val versionName: String, val versionCode: Long, val notes: String, val apkUrl: String, val size: Long,
+                       /** The file's SHA-256 fingerprint as published, checked before installing. */
+                       val sha256: String)
 
     fun installedCode(context: Context): Long = info(context, context.packageName)?.let { code(it) } ?: 0L
 
     fun installedName(context: Context): String = info(context, context.packageName)?.versionName.orEmpty()
 
-    /** The newest release, or null when there is none. Throws when the check can't be made. */
+    /** The published version, or null when there is none yet. Throws when the check can't be made. */
     fun latest(): Release? {
-        val json = get(RELEASES)
-        val array = JSONArray(json)
-        val found = ArrayList<Release>()
-        for (i in 0 until array.length()) {
-            val r = array.getJSONObject(i)
-            if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
-            val tag = r.optString("tag_name")
-            if (!tag.startsWith(TAG_PREFIX)) continue
-            val name = tag.removePrefix(TAG_PREFIX)
-            // "1.0.57" is version 57: the last part is the build number.
-            val code = name.substringAfterLast('.').toLongOrNull() ?: continue
-            val assets = r.optJSONArray("assets") ?: continue
-            for (j in 0 until assets.length()) {
-                val a = assets.getJSONObject(j)
-                if (a.optString("name") == ASSET) {
-                    found.add(Release(name, code, r.optString("body").trim(), a.getString("browser_download_url"), a.optLong("size")))
-                }
-            }
+        val json = try { get(UPDATE_URL) } catch (e: IllegalStateException) {
+            // Nothing published yet: the file does not exist.
+            if (e.message == "HTTP 404") return null else throw e
         }
-        return found.maxByOrNull { it.versionCode }
+        val o = JSONObject(json)
+        val url = o.optString("url")
+        // Only an https file on GitHub is taken, never any other address.
+        if (!url.startsWith("https://github.com/naanumv/mns-public/releases/download/")) return null
+        return Release(o.optString("versionName"), o.optLong("versionCode"), o.optString("notes").trim(), url, o.optLong("size"),
+            o.optString("sha256").lowercase())
     }
 
     /** The newest release if it is newer than this app. */
@@ -86,10 +78,12 @@ object Updates {
     }
 
     /**
-     * True when the downloaded file is MV SMS, newer than this app, and signed with the same key,
-     * so it installs over this one and can't be someone else's app.
+     * True when the downloaded file is the one published (its fingerprint), MV SMS, newer than this app, and signed with
+     * the same key, so it installs over this one and can't be someone else's app.
      */
     fun verify(context: Context, file: File, release: Release): Boolean {
+        // The very file that was published: its fingerprint as update.json gives it.
+        if (release.sha256.length != 64 || sha256(file) != release.sha256) return false
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
         val archive = archiveInfo(pm, file, flags) ?: return false
@@ -97,6 +91,15 @@ object Updates {
         if (code(archive) != release.versionCode || code(archive) <= installedCode(context)) return false
         val mine = info(context, context.packageName, flags) ?: return false
         return signers(mine).isNotEmpty() && signers(mine) == signers(archive)
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun signers(info: PackageInfo): Set<String> {
@@ -133,7 +136,7 @@ object Updates {
                 readTimeout = 30_000
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "MV-SMS")
-                setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream")
+                setRequestProperty("Accept", "application/json, application/octet-stream")
             }
             val status = c.responseCode
             if (status in 300..399) {
