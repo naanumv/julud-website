@@ -76,8 +76,12 @@ class MmsReceiver : BroadcastReceiver() {
             context, MmsStore.BOX_INBOX, thread, addresses, parsed.parts,
             if (parsed.dateSeconds > 0) parsed.dateSeconds * 1000 else System.currentTimeMillis(), subId, read = false,
         )
-        if (ConversationActivity.visibleThreadId == thread) Feedback.vibrate(context, Feedback.Kind.RECEIVED)
-        else Notifier.showIncoming(context, thread, announce = true)
+        if (ConversationActivity.visibleThreadId == thread) {
+            Feedback.vibrate(context, Feedback.Kind.RECEIVED)
+            com.naanumv.sms.util.InAppSounds.arrivedInOpenChat(context, people.toList())
+        } else {
+            Notifier.showIncoming(context, thread, announce = true)
+        }
     }
 
     private fun same(a: String, b: String): Boolean {

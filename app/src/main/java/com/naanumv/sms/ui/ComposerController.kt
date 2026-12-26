@@ -369,6 +369,7 @@ class ComposerController(
         updateCounter()
         updateSendButton()
         ui.sendButton.announceForAccessibility(activity.getString(R.string.status_sending))
+        com.naanumv.sms.util.InAppSounds.sent(activity)
         if (ValueAnimator.areAnimatorsEnabled()) {
             ui.sendButton.animate().scaleX(0.82f).scaleY(0.82f).setDuration(90).withEndAction {
                 ui.sendButton.animate().scaleX(1f).scaleY(1f).setDuration(140).start()

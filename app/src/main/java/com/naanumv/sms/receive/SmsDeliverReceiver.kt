@@ -35,8 +35,10 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 }
                 val thread = SmsRepository.threadIdFor(context, address)
                 if (ConversationActivity.visibleThreadId == thread) {
-                    // The conversation is on screen: it reads the message out itself.
+                    // The conversation is on screen: it reads the message out itself, with the in-chat
+                    // sound instead of a notification, so the message makes one sound only.
                     Feedback.vibrate(context, Feedback.Kind.RECEIVED)
+                    com.naanumv.sms.util.InAppSounds.arrivedInOpenChat(context, listOf(address))
                 } else {
                     Notifier.showIncoming(context, thread, announce = true)
                 }
