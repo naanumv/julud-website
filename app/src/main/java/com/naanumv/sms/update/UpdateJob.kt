@@ -24,7 +24,11 @@ class UpdateJob : JobService() {
         private const val JOB_ID = 4201
         private const val NOTICE_ID = 3_000_000
 
-        /** Starts or stops the daily check to match Settings > Updates. */
+        /**
+         * Starts or stops the daily check to match Settings > Updates. Called each time the app
+         * starts (also when a message arrives), so it carries on after a restart without needing
+         * permission to start at boot.
+         */
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
             if (!Prefs.autoUpdateCheck(context)) {
@@ -37,7 +41,6 @@ class UpdateJob : JobService() {
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setRequiresBatteryNotLow(true)
                     .setPeriodic(24L * 60 * 60 * 1000)
-                    .setPersisted(true)
                     .build()
             )
         }
