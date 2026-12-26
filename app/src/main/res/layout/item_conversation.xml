@@ -155,5 +155,47 @@
             android:text="@string/copy_code_short"
             android:visibility="gone"
             app:icon="@drawable/ic_copy" />
+
+        <!-- A scheduled message: time left, ticking each second while on screen, with Send now and Cancel. -->
+        <LinearLayout
+            android:id="@+id/schedule_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/schedule_countdown"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:drawablePadding="6dp"
+                android:focusable="true"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:textColor="?attr/colorPrimary"
+                app:drawableStartCompat="@drawable/ic_schedule"
+                app:drawableTint="?attr/colorPrimary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/schedule_send_now"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/scheduled_send_now" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/schedule_cancel"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:minHeight="48dp"
+                android:text="@string/scheduled_cancel" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

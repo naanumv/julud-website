@@ -24,6 +24,7 @@ import com.naanumv.sms.R
 import com.naanumv.sms.data.Sim
 import com.naanumv.sms.data.Sims
 import com.naanumv.sms.databinding.LayoutComposerBinding
+import com.naanumv.sms.data.ChatQuickReplies
 import com.naanumv.sms.util.Prefs
 import com.naanumv.sms.util.SegmentCounter
 
@@ -41,6 +42,10 @@ class ComposerController(
     private val people: () -> List<String>,
     /** False in a group chat, where one MMS goes to everyone from one SIM. */
     private val separate: Boolean = true,
+    /** Set in a chat: long-press Send (or the TalkBack action) schedules the text instead. */
+    private val onSchedule: ((text: String, subId: Int) -> Unit)? = null,
+    /** Set in a chat: opens where this chat's own quick replies are edited. */
+    private val onEditChatReplies: (() -> Unit)? = null,
     private val onSend: (text: String, subId: Int, attachments: List<MmsPart>) -> Boolean,
 ) {
     private fun autoSim(): Int =
@@ -81,6 +86,10 @@ class ComposerController(
             } else false
         }
         ui.sendButton.setOnClickListener { send() }
+        if (onSchedule != null) {
+            ui.sendButton.setOnLongClickListener { schedule(); true }
+            A11y.setLongClickLabel(ui.sendButton, activity.getString(R.string.schedule_send))
+        }
         ui.simButton.setOnClickListener { chooseSim() }
         ui.quickButton.setOnClickListener { chooseQuickReply() }
         ui.attachButton.setOnClickListener { chooseAttachment() }
@@ -175,17 +184,48 @@ class ComposerController(
         dialog.show()
     }
 
+    /** This chat's own quick replies first, under their heading, then the general list. */
     private fun chooseQuickReply() {
-        val replies = Prefs.quickReplies(activity, activity.getString(R.string.default_quick_replies))
-        MaterialAlertDialogBuilder(activity)
+        val general = Prefs.quickReplies(activity, activity.getString(R.string.default_quick_replies))
+        val own = if (onEditChatReplies != null) ChatQuickReplies.get(activity, people()) else emptyList()
+        val entries = ArrayList<QuickReplyList.Entry>()
+        if (own.isNotEmpty()) {
+            entries.add(QuickReplyList.Entry(activity.getString(R.string.quick_replies_this_chat), heading = true))
+            own.forEach { entries.add(QuickReplyList.Entry(it)) }
+            entries.add(QuickReplyList.Entry(activity.getString(R.string.quick_replies_general), heading = true))
+        }
+        general.forEach { entries.add(QuickReplyList.Entry(it)) }
+        val builder = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.quick_replies)
-            .setItems(replies.toTypedArray()) { _, which ->
+            .setAdapter(QuickReplyList(activity, entries)) { _, which ->
+                val chosen = entries[which]
+                if (chosen.heading) return@setAdapter
                 val current = text
-                text = if (current.isBlank()) replies[which] else current.trimEnd() + " " + replies[which]
+                text = if (current.isBlank()) chosen.text else current.trimEnd() + " " + chosen.text
                 focus()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+        onEditChatReplies?.let { edit -> builder.setNeutralButton(R.string.quick_replies_edit_chat) { _, _ -> edit() } }
+        builder.show()
+    }
+
+    /** True when files are attached; scheduling is for text only. */
+    val hasAttachments: Boolean get() = attachments.isNotEmpty()
+
+    private fun schedule() {
+        val body = text.trim()
+        when {
+            hasAttachments -> say(activity.getString(R.string.schedule_text_only))
+            body.isEmpty() -> say(activity.getString(R.string.schedule_type_first))
+            else -> onSchedule?.invoke(body, subId)
+        }
+    }
+
+    /** Empties the text box after the text was scheduled. */
+    fun clearText() {
+        ui.messageInput.setText("")
+        updateCounter()
+        updateSendButton()
     }
 
     private fun say(text: String) = ui.messageInput.announceForAccessibility(text)

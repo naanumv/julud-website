@@ -18,6 +18,12 @@
     <!-- Only to check MV SMS releases and download an update you choose to install. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Scheduled messages go on the minute: exact alarms (granted at install; no setting to change). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".App"
@@ -188,6 +194,19 @@
         <receiver
             android:name=".send.SmsStatusReceiver"
             android:exported="false" />
+
+        <!-- Sends scheduled messages; sets the alarm again after a restart, a time change or an update. -->
+        <receiver
+            android:name=".send.ScheduledSender$Receiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".notify.NotificationActionReceiver"

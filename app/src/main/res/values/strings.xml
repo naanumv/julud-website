@@ -577,4 +577,70 @@
         <item quantity="one">In %d chat. Tap to read.</item>
         <item quantity="other">In %d chats. Tap to read.</item>
     </plurals>
+
+    <!-- Drafts, scheduled messages and this chat's quick replies -->
+    <string name="draft_label">Draft</string>
+    <string name="schedule_send">schedule send</string>
+    <string name="schedule_message">Schedule message</string>
+    <string name="schedule_type_first">Type the message first, then schedule it.</string>
+    <string name="schedule_text_only">Scheduling is for text. Remove the attachment first.</string>
+    <string name="schedule_pick_day">Send on which day?</string>
+    <string name="schedule_pick_time">Send at what time?</string>
+    <string name="schedule_time_passed">That time has passed. Pick a later time.</string>
+    <string name="scheduled_for">Scheduled for %1$s</string>
+    <string name="scheduled_in">Sends in %1$s</string>
+    <string name="scheduled_one">Scheduled for %1$s: %2$s</string>
+    <plurals name="scheduled_many">
+        <item quantity="one">%1$d scheduled message, next %2$s</item>
+        <item quantity="other">%1$d scheduled messages, next %2$s</item>
+    </plurals>
+    <plurals name="scheduled_count">
+        <item quantity="one">%d scheduled message</item>
+        <item quantity="other">%d scheduled messages</item>
+    </plurals>
+    <string name="scheduled_open">open scheduled messages</string>
+    <string name="scheduled_title">Scheduled messages</string>
+    <string name="scheduled_item">%1$s: %2$s</string>
+    <string name="scheduled_send_now">Send now</string>
+    <string name="scheduled_send_now_for">Send now to %1$s</string>
+    <string name="scheduled_change_time">Change time</string>
+    <string name="scheduled_edit">Edit message</string>
+    <string name="scheduled_cancel">Cancel</string>
+    <string name="scheduled_cancel_for">Cancel scheduled message to %1$s</string>
+    <string name="scheduled_cancel_title">Cancel the scheduled message to %1$s?</string>
+    <string name="scheduled_keep">Keep it</string>
+    <string name="scheduled_cancelled">Scheduled message cancelled</string>
+    <string name="scheduled_moved_to_box">Message is back in the text box, no longer scheduled</string>
+    <string name="today_at">Today, %1$s</string>
+    <string name="sent_late_title">Scheduled message sent late</string>
+    <string name="sent_late_text">To %1$s. It was set for %2$s, when the phone was off.</string>
+    <plurals name="count_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="count_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="count_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="count_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="quick_replies_this_chat">For this chat</string>
+    <string name="quick_replies_general">For every chat</string>
+    <string name="quick_replies_edit_chat">Edit for this chat</string>
+    <string name="quick_replies_chat_note">Shown first when you tap Quick replies in this chat.</string>
+    <string name="quick_reply_add">Add quick reply</string>
+    <string name="quick_reply_edit">Edit quick reply</string>
+    <string name="quick_reply_hint">Quick reply text</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="quick_reply_removed">Quick reply removed</string>
+    <string name="quick_reply_saved">Quick reply saved</string>
 </resources>

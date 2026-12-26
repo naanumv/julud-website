@@ -1,5 +1,10 @@
 package com.naanumv.sms.ui
 
+import com.naanumv.sms.util.Format
+import com.naanumv.sms.send.ScheduledSender
+import com.naanumv.sms.data.Scheduled
+import com.naanumv.sms.data.Drafts
+import android.content.Context
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -186,7 +191,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                         it.threadId in pinned, known = contact.name != null,
                         spam = Recipients.groupKey(it.addresses.ifEmpty { listOf(it.address) }) in spam,
                     )
-                }.sortedByDescending { it.pinned }
+                }.sortedByDescending { it.pinned }.let { withExtras(ctx, it) }
             }
             freshLoaded = true
             allRows = rows
@@ -195,11 +200,56 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         }
     }
 
+    /** Adds each chat's draft and scheduled messages, which live in the app, not the phone's messages. */
+    private fun withExtras(ctx: Context, rows: List<ConversationRow>): List<ConversationRow> {
+        val drafts = Drafts.all(ctx)
+        val scheduled = Scheduled.all(ctx).groupBy { it.threadId }
+        return rows.map { r ->
+            val id = r.conversation.threadId
+            val waiting = scheduled[id].orEmpty()
+            r.copy(draft = drafts[id], scheduled = waiting.firstOrNull(), scheduledCount = waiting.size)
+        }
+    }
+
+    override fun onSendScheduledNow(row: ConversationRow) {
+        val item = row.scheduled ?: return
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                Scheduled.remove(ctx, listOf(item.id))
+                ScheduledSender.send(ctx, item)
+                ScheduledSender.reschedule(ctx)
+            }
+            binding.list.announceForAccessibility(getString(R.string.status_sending))
+            reload()
+        }
+    }
+
+    override fun onCancelScheduled(row: ConversationRow) {
+        val item = row.scheduled ?: return
+        val ctx = applicationContext
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.scheduled_cancel_title, row.name))
+            .setMessage(getString(R.string.scheduled_item, Format.scheduleTime(this, item.at), item.body))
+            .setPositiveButton(R.string.scheduled_cancel) { _, _ ->
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        Scheduled.remove(ctx, listOf(item.id))
+                        ScheduledSender.reschedule(ctx)
+                    }
+                    binding.list.announceForAccessibility(getString(R.string.scheduled_cancelled))
+                    reload()
+                }
+            }
+            .setNegativeButton(R.string.scheduled_keep, null)
+            .show()
+    }
+
     /** Shows the saved chat list at once on opening, unless the fresh one is already here. */
     private fun showSavedList() {
         val ctx = applicationContext
         lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) { ChatListCache.load(ctx) } ?: return@launch
+            val saved = withContext(Dispatchers.IO) { ChatListCache.load(ctx)?.let { withExtras(ctx, it) } } ?: return@launch
             if (freshLoaded || saved.isEmpty()) return@launch
             allRows = saved
             showRows()

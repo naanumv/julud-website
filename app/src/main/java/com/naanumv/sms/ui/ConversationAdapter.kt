@@ -1,6 +1,7 @@
 package com.naanumv.sms.ui
 
 import android.graphics.Typeface
+import com.google.android.material.color.MaterialColors
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -23,10 +24,57 @@ class ConversationAdapter(private val listener: Listener) :
         fun onPin(row: ConversationRow)
         fun onCopyCode(code: String)
         fun onSpam(row: ConversationRow)
+        fun onSendScheduledNow(row: ConversationRow)
+        fun onCancelScheduled(row: ConversationRow)
     }
 
     class Holder(val ui: ItemConversationBinding) : RecyclerView.ViewHolder(ui.root) {
         val actionIds = mutableListOf<Int>()
+
+        /** When the shown scheduled message goes; the countdown ticks only while the row is on screen. */
+        var scheduledAt = 0L
+
+        /** While TalkBack is on the countdown, its words hold still, so the seconds aren't read out. */
+        private var heard = false
+
+        init {
+            ui.scheduleCountdown.accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.text = countdownText()
+                }
+
+                override fun sendAccessibilityEventUnchecked(host: android.view.View, event: android.view.accessibility.AccessibilityEvent) {
+                    when (event.eventType) {
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED -> heard = true
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED -> heard = false
+                    }
+                    super.sendAccessibilityEventUnchecked(host, event)
+                }
+            }
+        }
+
+        private fun countdownText(): String {
+            val ctx = ui.root.context
+            return ctx.getString(com.naanumv.sms.R.string.scheduled_in, Format.countdown(ctx, scheduledAt - System.currentTimeMillis()))
+        }
+
+        val tick: Runnable = object : Runnable {
+            override fun run() {
+                if (scheduledAt == 0L) return
+                if (!heard || ui.scheduleCountdown.text.isNullOrEmpty()) ui.scheduleCountdown.text = countdownText()
+                if (ui.root.isAttachedToWindow) ui.root.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
+            }
+        }
+    }
+
+    override fun onViewAttachedToWindow(holder: Holder) {
+        holder.ui.root.removeCallbacks(holder.tick)
+        holder.tick.run()
+    }
+
+    override fun onViewDetachedFromWindow(holder: Holder) {
+        holder.ui.root.removeCallbacks(holder.tick)
     }
 
     var items: List<ConversationRow> = emptyList()
@@ -64,12 +112,44 @@ class ConversationAdapter(private val listener: Listener) :
         ui.selectedCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
         ui.pinIcon.visibility = if (row.pinned) View.VISIBLE else View.GONE
         ui.name.text = row.name
-        val snippet = if (c.lastIsIncoming) c.snippet else ctx.getString(R.string.you_prefix, c.snippet)
-        ui.snippet.text = snippet
-        StatusStyle.apply(ui.statusIcon, c.lastState)
+        val plainSnippet = if (c.lastIsIncoming) c.snippet else ctx.getString(R.string.you_prefix, c.snippet)
         // Said as "You, delivered: text", so the state comes before the words.
-        val spokenSnippet = MessageAdapter.statusText(ctx, c.lastState)
-            ?.let { ctx.getString(R.string.you_status_snippet, it.lowercase(), c.snippet) } ?: snippet
+        var spokenSnippet = MessageAdapter.statusText(ctx, c.lastState)
+            ?.let { ctx.getString(R.string.you_status_snippet, it.lowercase(), c.snippet) } ?: plainSnippet
+        val scheduled = row.scheduled
+        val accent = MaterialColors.getColor(ui.snippet, androidx.appcompat.R.attr.colorPrimary)
+        when {
+            // Unsent text in the box comes first: "Draft: see you at 5".
+            row.draft != null -> {
+                val label = ctx.getString(R.string.draft_label)
+                ui.snippet.text = labelled(label, row.draft.replace('\n', ' '), accent)
+                ui.statusIcon.visibility = View.GONE
+                spokenSnippet = "$label: ${row.draft}"
+            }
+            scheduled != null -> {
+                val label = ctx.getString(R.string.scheduled_for, Format.scheduleTime(ctx, scheduled.at))
+                ui.snippet.text = labelled(label, scheduled.body.replace('\n', ' '), accent)
+                ui.statusIcon.setImageResource(R.drawable.ic_schedule)
+                ui.statusIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                ui.statusIcon.visibility = View.VISIBLE
+                spokenSnippet = "$label: ${scheduled.body}"
+            }
+            else -> {
+                ui.snippet.text = plainSnippet
+                StatusStyle.apply(ui.statusIcon, c.lastState)
+            }
+        }
+        // Time left on the next scheduled message, with Send now and Cancel beside it.
+        holder.ui.root.removeCallbacks(holder.tick)
+        holder.scheduledAt = if (scheduled != null && !selecting) scheduled.at else 0L
+        ui.scheduleBar.visibility = if (holder.scheduledAt != 0L) View.VISIBLE else View.GONE
+        if (holder.scheduledAt != 0L) {
+            holder.tick.run()
+            ui.scheduleSendNow.setOnClickListener { listener.onSendScheduledNow(row) }
+            ui.scheduleCancel.setOnClickListener { listener.onCancelScheduled(row) }
+            ui.scheduleSendNow.contentDescription = ctx.getString(R.string.scheduled_send_now_for, row.name)
+            ui.scheduleCancel.contentDescription = ctx.getString(R.string.scheduled_cancel_for, row.name)
+        }
         val time = Format.shortTime(ctx, c.date)
         ui.time.text = time
         val bold = if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL
@@ -95,6 +175,7 @@ class ConversationAdapter(private val listener: Listener) :
                 append(ctx.resources.getQuantityString(R.plurals.unread_count, c.unread, c.unread)).append(". ")
             }
             append(spokenSnippet).append(". ").append(time)
+            if (row.scheduledCount > 1) append(". ").append(ctx.resources.getQuantityString(R.plurals.scheduled_count, row.scheduledCount, row.scheduledCount))
         }
 
         ui.root.setOnClickListener { if (selected.isNotEmpty()) listener.onToggle(row) else listener.onOpen(row) }
@@ -122,4 +203,12 @@ class ConversationAdapter(private val listener: Listener) :
         actions.add(ctx.getString(R.string.delete_conversation) to { listener.onDelete(row) })
         A11y.setActions(ui.root, holder.actionIds, actions)
     }
+
+    /** "Draft: text" with the label in the accent colour and bold, so it stands apart from a sent message. */
+    private fun labelled(label: String, text: String, color: Int): CharSequence =
+        android.text.SpannableStringBuilder().apply {
+            append(label, android.text.style.ForegroundColorSpan(color), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, label.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(": ").append(text)
+        }
 }

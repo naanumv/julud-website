@@ -27,6 +27,7 @@ object Notifier {
     const val CHANNEL_UPDATES = "updates"
     const val KEY_REPLY = "reply_text"
     private const val FAILED_OFFSET = 1_000_000
+    private const val LATE_OFFSET = 3_000_000
     private const val MMS_ID = 2_000_000
 
     /** SmsManager.MMS_ERROR_DATA_DISABLED, added in Android 11. */
@@ -182,6 +183,25 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
         post(context, FAILED_OFFSET + threadId.toInt(), notification)
+    }
+
+    /** A scheduled message went late because the phone was off (or asleep beyond reach) at its time. */
+    fun showSentLate(context: Context, threadId: Long, address: String, at: Long) {
+        if (!allowed(context)) return
+        val open = PendingIntent.getActivity(
+            context, LATE_OFFSET + threadId.toInt(), ConversationActivity.intent(context, threadId, address),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.sent_late_title))
+            .setContentText(
+                context.getString(R.string.sent_late_text, Contacts.displayName(context, address), com.naanumv.sms.util.Format.scheduleTime(context, at))
+            )
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        post(context, LATE_OFFSET + threadId.toInt(), notification)
     }
 
     /** Why an MMS couldn't be sent or downloaded, in words the person can act on. */

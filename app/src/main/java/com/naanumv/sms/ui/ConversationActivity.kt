@@ -27,6 +27,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.naanumv.sms.R
 import com.naanumv.sms.data.ContactInfo
 import com.naanumv.sms.data.Contacts
+import com.naanumv.sms.data.Drafts
+import com.naanumv.sms.data.Scheduled
+import com.naanumv.sms.send.ScheduledSender
 import com.naanumv.sms.data.Message
 import com.naanumv.sms.data.MessageState
 import com.naanumv.sms.data.Sims
@@ -140,9 +143,17 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         })
         binding.jumpButton.setOnClickListener { jump() }
         caller = Caller(this)
-        composer = ComposerController(this, binding.composer, { if (isGroup) recipients else listOfNotNull(address.takeIf { it.isNotBlank() }) }, separate = false) { text, subId, files ->
+        composer = ComposerController(
+            this, binding.composer, { if (isGroup) recipients else listOfNotNull(address.takeIf { it.isNotBlank() }) },
+            separate = false,
+            onSchedule = { text, subId -> schedule(text, subId) },
+            onEditChatReplies = { openInfo() },
+        ) { text, subId, files ->
             send(text, subId, files)
         }
+        // Whatever was left in the text box last time comes back.
+        if (composer.text.isEmpty()) Drafts.get(this, threadId)?.let { composer.text = it }
+        binding.scheduledButton.setOnClickListener { showScheduled() }
         setUpSearch()
         onBackPressedDispatcher.addCallback(this, backCallback)
         showNormalToolbar()
@@ -155,6 +166,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
         contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
         composer.refresh()
+        updateScheduledButton()
         adapter.textSize = Prefs.textSize(this)
         reload()
     }
@@ -168,6 +180,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
 
     override fun onPause() {
         super.onPause()
+        Drafts.set(applicationContext, threadId, composer.text)
         visibleThreadId = -1L
         isResumedNow = false
     }
@@ -597,6 +610,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         when (item.itemId) {
             R.id.action_call -> caller.call(address)
             R.id.action_info -> openInfo()
+            R.id.action_schedule -> schedule(composer.text.trim(), composer.subId)
             R.id.action_spam -> toggleSpam()
             R.id.action_search_chat -> openSearch()
             R.id.action_contact -> openContact()
@@ -667,6 +681,106 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
     }
 
     /** The chat's profile: Call, notification sound and saved SIM. */
+    // ---- Scheduled messages ----
+
+    private fun schedule(text: String, subId: Int) {
+        if (composer.hasAttachments) return say(getString(R.string.schedule_text_only))
+        if (text.isBlank()) return say(getString(R.string.schedule_type_first))
+        if (address.isBlank()) return
+        val to = if (isGroup) recipients else listOf(address)
+        SchedulePicker.pick(this, null) { at ->
+            val ctx = applicationContext
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    Scheduled.add(ctx, threadId, to, text, subId, at)
+                    ScheduledSender.reschedule(ctx)
+                }
+                composer.clearText()
+                Drafts.set(ctx, threadId, "")
+                updateScheduledButton()
+                say(getString(R.string.scheduled_for, Format.scheduleTime(ctx, at)))
+            }
+        }
+    }
+
+    private fun updateScheduledButton() {
+        val items = Scheduled.forThread(this, threadId)
+        binding.scheduledButton.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        if (items.isEmpty()) return
+        val next = Format.scheduleTime(this, items.first().at)
+        binding.scheduledButton.text = if (items.size == 1) getString(R.string.scheduled_one, next, items.first().body.replace('\n', ' '))
+        else resources.getQuantityString(R.plurals.scheduled_many, items.size, items.size, next)
+        A11y.setClickLabel(binding.scheduledButton, getString(R.string.scheduled_open))
+    }
+
+    /** The chat's scheduled messages: each can be sent now, moved to another time, edited or cancelled. */
+    private fun showScheduled() {
+        val items = Scheduled.forThread(this, threadId)
+        if (items.isEmpty()) return updateScheduledButton()
+        val labels = items.map { getString(R.string.scheduled_item, Format.scheduleTime(this, it.at), it.body) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.scheduled_title)
+            .setItems(labels.toTypedArray()) { _, which -> scheduledOptions(items[which]) }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun scheduledOptions(item: com.naanumv.sms.data.ScheduledMessage) {
+        val ctx = applicationContext
+        val options = listOf(
+            getString(R.string.scheduled_send_now) to {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        Scheduled.remove(ctx, listOf(item.id))
+                        ScheduledSender.send(ctx, item)
+                        ScheduledSender.reschedule(ctx)
+                    }
+                    updateScheduledButton()
+                    say(getString(R.string.status_sending))
+                }
+            },
+            getString(R.string.scheduled_change_time) to {
+                SchedulePicker.pick(this, item.at) { at ->
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            Scheduled.update(ctx, item.copy(at = at))
+                            ScheduledSender.reschedule(ctx)
+                        }
+                        updateScheduledButton()
+                        say(getString(R.string.scheduled_for, Format.scheduleTime(ctx, at)))
+                    }
+                }
+            },
+            getString(R.string.scheduled_edit) to {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        Scheduled.remove(ctx, listOf(item.id))
+                        ScheduledSender.reschedule(ctx)
+                    }
+                    composer.text = item.body
+                    composer.focus()
+                    updateScheduledButton()
+                    say(getString(R.string.scheduled_moved_to_box))
+                }
+            },
+            getString(R.string.scheduled_cancel) to {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        Scheduled.remove(ctx, listOf(item.id))
+                        ScheduledSender.reschedule(ctx)
+                    }
+                    updateScheduledButton()
+                    say(getString(R.string.scheduled_cancelled))
+                }
+            },
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.scheduled_item, Format.scheduleTime(this, item.at), item.body))
+            .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun openInfo() {
         if (recipients.isNotEmpty()) startActivity(ChatInfoActivity.intent(this, recipients))
     }

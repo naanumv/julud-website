@@ -1,5 +1,6 @@
 package com.naanumv.sms.ui
 
+import com.naanumv.sms.data.ChatQuickReplies
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -79,6 +80,60 @@ class ChatInfoActivity : BaseActivity() {
     private val single get() = people.size == 1
     private val canCall get() = single && !TextTools.isNamedSender(people[0])
 
+    /** The same choices as the TalkBack actions, for a tap: Edit, Move up, Move down, Delete. */
+    private fun chooseAction(title: String, actions: List<Pair<String, () -> Unit>>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Adds a quick reply ([index] -1) or edits one, in a text box. */
+    private fun editQuickReply(replies: List<String>, index: Int) {
+        val box = com.google.android.material.textfield.TextInputLayout(this).apply {
+            hint = getString(R.string.quick_reply_hint)
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val input = com.google.android.material.textfield.TextInputEditText(box.context).apply {
+            setText(replies.getOrNull(index).orEmpty())
+            minHeight = (48 * resources.displayMetrics.density).toInt()
+        }
+        box.addView(input)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (index < 0) R.string.quick_reply_add else R.string.quick_reply_edit)
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val text = input.text?.toString()?.trim().orEmpty()
+                if (text.isEmpty()) return@setPositiveButton
+                val list = replies.toMutableList()
+                if (index < 0) list.add(text) else list[index] = text
+                ChatQuickReplies.set(this, people, list)
+                binding.root.announceForAccessibility(getString(R.string.quick_reply_saved))
+                build()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        input.requestFocus()
+    }
+
+    private fun moveQuickReply(replies: List<String>, index: Int, by: Int) {
+        val list = replies.toMutableList()
+        val to = index + by
+        if (to !in list.indices) return
+        list.add(to, list.removeAt(index))
+        ChatQuickReplies.set(this, people, list)
+        binding.root.announceForAccessibility(getString(if (by < 0) R.string.move_up else R.string.move_down) + ": " + list[to])
+        build()
+    }
+
+    private fun removeQuickReply(replies: List<String>, index: Int) {
+        ChatQuickReplies.set(this, people, replies.filterIndexed { i, _ -> i != index })
+        binding.root.announceForAccessibility(getString(R.string.quick_reply_removed))
+        build()
+    }
+
     private fun build() {
         binding.toolbar.title = name
         binding.toolbar.subtitle = if (single) people[0].takeIf { it != name }
@@ -110,6 +165,19 @@ class ChatInfoActivity : BaseActivity() {
         rule?.takeIf { it.mode == ChatAlerts.Mode.OWN_SOUND }?.let { own ->
             page.row(getString(R.string.notify_change_own_sound), null, getString(R.string.notify_change_sound)) { openChannel(own.ownChannel) }
         }
+
+        // Quick replies that belong to this chat: shown first when Quick replies is tapped here.
+        val replies = ChatQuickReplies.get(this, people)
+        page.heading(getString(R.string.quick_replies_this_chat))
+        page.note(getString(R.string.quick_replies_chat_note))
+        replies.forEachIndexed { i, reply ->
+            val actions = mutableListOf(getString(R.string.quick_reply_edit) to { editQuickReply(replies, i) })
+            if (i > 0) actions.add(getString(R.string.move_up) to { moveQuickReply(replies, i, -1) })
+            if (i < replies.size - 1) actions.add(getString(R.string.move_down) to { moveQuickReply(replies, i, 1) })
+            actions.add(getString(R.string.delete) to { removeQuickReply(replies, i) })
+            page.row(reply, null, getString(R.string.action_person_options), actions) { chooseAction(reply, actions) }
+        }
+        page.button(getString(R.string.quick_reply_add), R.drawable.ic_add, tonal = true) { editQuickReply(replies, -1) }
 
         // Spam: chosen only by the person; nothing is deleted.
         val spamEntry = Spam.find(this, people)

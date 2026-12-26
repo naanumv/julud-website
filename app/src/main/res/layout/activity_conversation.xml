@@ -105,6 +105,19 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
+    <!-- Messages waiting to go at a set time; opens the list to send now, change or cancel. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/scheduled_button"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:minHeight="48dp"
+        android:gravity="start|center_vertical"
+        android:visibility="gone"
+        app:icon="@drawable/ic_schedule" />
+
     <include
         android:id="@+id/composer"
         layout="@layout/layout_composer" />
