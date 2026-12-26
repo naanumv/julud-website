@@ -20,3 +20,9 @@ repository (main, the website, other tags) is touched or read.
    it is MV SMS signed with the same key, and the phone's installer asks the person to install.
 
 A release never installs by itself, and the website's Netlify builds only from main, so it is not affected.
+
+## The signing key
+Every build is signed with the same key, so updates install over the app. The key is kept locked
+(AES-256) on the `sms-app-key` branch and opened during the build with the `MV_SMS_KEY_PASS`
+repository secret, which only the owner knows. Don't delete that branch or change that secret: a
+build that can't open the key stops instead of making a new one.
