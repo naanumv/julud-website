@@ -22,9 +22,17 @@ object BadgeSync {
     const val CHANNEL = "unread_count"
     private const val ID = 2_500_000
 
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val pending = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Many calls close together (marking hundreds of chats read) give one recount, not hundreds. */
     fun refreshAsync(context: Context) {
         val app = context.applicationContext
-        Thread { refresh(app) }.start()
+        if (!pending.compareAndSet(false, true)) return
+        worker.execute {
+            pending.set(false)
+            refresh(app)
+        }
     }
 
     @Synchronized

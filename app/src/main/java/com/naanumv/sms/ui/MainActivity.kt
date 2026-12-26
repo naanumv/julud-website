@@ -15,7 +15,6 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.animation.AnimationUtils
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -336,6 +335,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         val ctx = applicationContext
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { threadIds.forEach { SmsRepository.markThreadUnread(ctx, it) } }
+            com.naanumv.sms.notify.BadgeSync.refreshAsync(ctx)
             if (adapter.selected.isNotEmpty()) clearSelection()
             binding.list.announceForAccessibility(getString(R.string.marked_unread))
         }
@@ -351,10 +351,10 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 if (threadIds == null) SmsRepository.markAllRead(ctx)
-                else threadIds.forEach { SmsRepository.markThreadRead(ctx, it) }
+                else SmsRepository.markThreadsRead(ctx, threadIds)
             }
-            if (threadIds == null) NotificationManagerCompat.from(ctx).cancelAll()
-            else threadIds.forEach { Notifier.cancel(ctx, it) }
+            // The app icon count drops straight away.
+            Notifier.cancel(ctx, threadIds ?: allRows.map { it.conversation.threadId })
             if (adapter.selected.isNotEmpty()) clearSelection()
             binding.list.announceForAccessibility(getString(R.string.marked_read))
         }
@@ -374,7 +374,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                 val ctx = applicationContext
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) { SmsRepository.deleteThreads(ctx, threadIds) }
-                    threadIds.forEach { Notifier.cancel(ctx, it) }
+                    Notifier.cancel(ctx, threadIds)
                     adapter.selected.clear()
                     updateSelectionUi()
                     Toast.makeText(ctx, resources.getQuantityString(R.plurals.deleted_conversations, n, n), Toast.LENGTH_SHORT).show()

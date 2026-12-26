@@ -247,8 +247,12 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun cancel(context: Context, threadId: Long) {
-        NotificationManagerCompat.from(context).cancel(threadId.toInt())
+    fun cancel(context: Context, threadId: Long) = cancel(context, listOf(threadId))
+
+    /** Removes these chats' notifications, then recounts the app icon once. */
+    fun cancel(context: Context, threadIds: Collection<Long>) {
+        val notices = NotificationManagerCompat.from(context)
+        threadIds.forEach { notices.cancel(it.toInt()) }
         BadgeSync.refreshAsync(context)
     }
 

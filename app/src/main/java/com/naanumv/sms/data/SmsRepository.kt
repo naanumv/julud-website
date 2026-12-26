@@ -302,11 +302,17 @@ object SmsRepository {
     fun setStatus(context: Context, uri: Uri, status: Int) =
         update(context, uri, ContentValues().apply { put(Sms.STATUS, status) })
 
-    fun markThreadRead(context: Context, threadId: Long) {
+    fun markThreadRead(context: Context, threadId: Long) = markThreadsRead(context, listOf(threadId))
+
+    /** Marks many conversations read in a few database calls (hundreds of chats stay quick). */
+    fun markThreadsRead(context: Context, threadIds: Collection<Long>) {
         val values = ContentValues().apply { put(Sms.READ, 1); put(Sms.SEEN, 1) }
-        val args = arrayOf(threadId.toString())
-        update(context, Sms.CONTENT_URI, values, "${Sms.THREAD_ID}=? AND ${Sms.READ}=0", args)
-        update(context, MmsStore.CONTENT_URI, values, "thread_id=? AND read=0", args)
+        threadIds.chunked(200).forEach { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            val args = chunk.map { it.toString() }.toTypedArray()
+            update(context, Sms.CONTENT_URI, values, "${Sms.THREAD_ID} IN ($marks) AND ${Sms.READ}=0", args)
+            update(context, MmsStore.CONTENT_URI, values, "thread_id IN ($marks) AND read=0", args)
+        }
     }
 
     /** Marks a conversation unread again: its newest received message becomes unread. */

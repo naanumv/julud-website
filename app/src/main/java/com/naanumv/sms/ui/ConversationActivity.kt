@@ -638,6 +638,7 @@ class ConversationActivity : BaseActivity(), MessageAdapter.Listener {
         isResumedNow = false
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { SmsRepository.markUnreadFrom(ctx, thread, message) }
+            com.naanumv.sms.notify.BadgeSync.refreshAsync(ctx)
             Toast.makeText(ctx, R.string.marked_unread, Toast.LENGTH_SHORT).show()
             finish()
         }

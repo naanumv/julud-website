@@ -137,6 +137,13 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Filter chips were read one by one ("not checked, Unread, not checked, Service...") before reaching the list | One "Filter chats" drop-down: TalkBack reads "Filter chats, All, drop-down list, double tap to choose a filter: unread, service messages and more"; each choice says its count; "Showing N chats" spoken after choosing | Fixed |
 | App icon number lower than Google Messages showed | Unread messages that had no notification (from before MV SMS, or swiped away) were not counted. Now added up in one quiet notification, so the icon shows every unread message | Fixed |
 
+## Round 9 (his phone test: 1,000+ on the icon)
+| Finding | Fix | Result |
+|---|---|---|
+| Marking hundreds of chats read recounted the icon once per chat | Chats are marked read in a few database calls, and the icon is recounted once | Fixed |
+| Mark unread (chat or from a message) didn't raise the icon count | Icon recounted after marking unread | Fixed |
+| Opening a chat, Mark read and Mark all as read | Each lowers the icon count and the silent unread total straight away | Checked |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).
