@@ -643,4 +643,25 @@
     <string name="move_down">Move down</string>
     <string name="quick_reply_removed">Quick reply removed</string>
     <string name="quick_reply_saved">Quick reply saved</string>
+
+    <!-- Archive -->
+    <string name="archive">Archive</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="archived_title">Archived</string>
+    <string name="archived_open">open archived chats</string>
+    <string name="back_to_chats">Back to chats</string>
+    <string name="archived_opened">Archived chats, %1$d</string>
+    <string name="archived_closed">Back to all chats</string>
+    <plurals name="archived_chats">
+        <item quantity="one">Archived, %d chat</item>
+        <item quantity="other">Archived, %d chats</item>
+    </plurals>
+    <plurals name="archived_done">
+        <item quantity="one">%d chat archived. It comes back when a new message arrives.</item>
+        <item quantity="other">%d chats archived. Each comes back when a new message arrives.</item>
+    </plurals>
+    <plurals name="unarchived_done">
+        <item quantity="one">%d chat back in the main list</item>
+        <item quantity="other">%d chats back in the main list</item>
+    </plurals>
 </resources>

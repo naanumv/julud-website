@@ -1,5 +1,6 @@
 package com.naanumv.sms.ui
 
+import com.naanumv.sms.data.Archive
 import com.naanumv.sms.util.Format
 import com.naanumv.sms.send.ScheduledSender
 import com.naanumv.sms.data.Scheduled
@@ -54,6 +55,9 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     /** True once the list has been read from the phone's messages (not just the saved copy). */
     private var freshLoaded = false
+
+    /** True while the archived chats are shown instead of the main list. */
+    private var showingArchive = false
     /** The chosen filter, from the Filter chats drop-down. */
     private enum class Filter(val label: Int) {
         ALL(R.string.filter_all),
@@ -86,7 +90,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = clearSelection()
+        override fun handleOnBackPressed() = if (adapter.selected.isNotEmpty()) clearSelection() else showArchive(false)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,6 +109,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
         binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
+        binding.archivedButton.setOnClickListener { showArchive(true) }
+        A11y.setClickLabel(binding.archivedButton, getString(R.string.archived_open))
         binding.filterInput.setOnItemClickListener { _, _, position, _ ->
             filter = shownFilters.getOrElse(position) { Filter.ALL }
             adapter.selected.clear()
@@ -204,10 +210,11 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private fun withExtras(ctx: Context, rows: List<ConversationRow>): List<ConversationRow> {
         val drafts = Drafts.all(ctx)
         val scheduled = Scheduled.all(ctx).groupBy { it.threadId }
+        val archived = Archive.archived(ctx, rows.associate { it.conversation.threadId to it.conversation.date })
         return rows.map { r ->
             val id = r.conversation.threadId
             val waiting = scheduled[id].orEmpty()
-            r.copy(draft = drafts[id], scheduled = waiting.firstOrNull(), scheduledCount = waiting.size)
+            r.copy(draft = drafts[id], scheduled = waiting.firstOrNull(), scheduledCount = waiting.size, archived = id in archived)
         }
     }
 
@@ -256,8 +263,9 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         }
     }
 
-    /** Spam chats show only in the Spam filter; every other filter leaves them out. */
-    private fun passes(row: ConversationRow): Boolean = if (filter == Filter.SPAM) row.spam else !row.spam && when (filter) {
+    /** Archived chats show only in Archived; spam chats only in the Spam filter. */
+    private fun passes(row: ConversationRow): Boolean = if (showingArchive) row.archived && !row.spam
+    else if (filter == Filter.SPAM) row.spam else !row.spam && !row.archived && when (filter) {
         Filter.UNREAD -> row.conversation.unread > 0
         Filter.GROUPS -> row.isGroup
         Filter.BUSINESS -> row.isBusiness
@@ -269,8 +277,12 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private fun showRows() {
         val spamCount = allRows.count { it.spam }
         if (spamCount == 0 && filter == Filter.SPAM) filter = Filter.ALL
+        val archivedCount = allRows.count { it.archived && !it.spam }
+        if (archivedCount == 0 && showingArchive) showArchive(false)
         val rows = allRows.filter { passes(it) }
-        val normal = allRows.filter { !it.spam }
+        val normal = allRows.filter { !it.spam && !it.archived }
+        binding.archivedButton.visibility = if (archivedCount > 0 && !showingArchive) View.VISIBLE else View.GONE
+        binding.archivedButton.text = resources.getQuantityString(R.plurals.archived_chats, archivedCount, archivedCount)
         adapter.submit(rows)
         // Each choice says how many chats it holds: "Unread (5)".
         val counts = mapOf(
@@ -306,10 +318,48 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private fun showNormalToolbar() {
         binding.toolbar.menu.clear()
         binding.toolbar.inflateMenu(R.menu.main)
-        binding.toolbar.title = getString(R.string.app_name)
-        binding.toolbar.navigationIcon = null
+        if (showingArchive) {
+            binding.toolbar.title = getString(R.string.archived_title)
+            binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
+            binding.toolbar.setNavigationContentDescription(R.string.back_to_chats)
+            binding.toolbar.setNavigationOnClickListener { showArchive(false) }
+        } else {
+            binding.toolbar.title = getString(R.string.app_name)
+            binding.toolbar.navigationIcon = null
+        }
         binding.fabNew.show()
     }
+
+    /** Opens or leaves the archived chats; the filter drop-down belongs to the main list only. */
+    private fun showArchive(show: Boolean) {
+        if (showingArchive == show) return
+        showingArchive = show
+        adapter.selected.clear()
+        binding.filterBox.visibility = if (show) View.GONE else View.VISIBLE
+        showNormalToolbar()
+        showRows()
+        backCallback.isEnabled = show
+        binding.list.announceForAccessibility(
+            if (show) getString(R.string.archived_opened, adapter.itemCount) else getString(R.string.archived_closed)
+        )
+    }
+
+    /** Archives or unarchives chats; nothing is deleted. */
+    private fun archive(rows: List<ConversationRow>, archive: Boolean) {
+        if (rows.isEmpty()) return
+        Archive.set(this, rows.associate { it.conversation.threadId to it.conversation.date }, archive)
+        val n = rows.size
+        binding.list.announceForAccessibility(
+            resources.getQuantityString(if (archive) R.plurals.archived_done else R.plurals.unarchived_done, n, n)
+        )
+        if (adapter.selected.isNotEmpty()) {
+            adapter.selected.clear()
+            updateSelectionUi()
+        }
+        reload()
+    }
+
+    override fun onArchive(row: ConversationRow) = archive(listOf(row), !row.archived)
 
     private fun updateSelectionUi() {
         val count = adapter.selected.size
@@ -318,7 +368,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                 inSelection = false
                 showNormalToolbar()
             }
-            backCallback.isEnabled = false
+            backCallback.isEnabled = showingArchive
             return
         }
         if (!inSelection) {
@@ -337,6 +387,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         binding.toolbar.menu.findItem(R.id.action_spam)?.setTitle(
             if (filter == Filter.SPAM) R.string.not_spam else R.string.move_to_spam
         )
+        binding.toolbar.menu.findItem(R.id.action_archive)?.setTitle(if (showingArchive) R.string.unarchive else R.string.archive)
         backCallback.isEnabled = true
     }
 
@@ -352,6 +403,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             R.id.action_search -> startActivity(Intent(this, SearchActivity::class.java))
             R.id.action_groups -> startActivity(Intent(this, GroupsActivity::class.java))
             R.id.action_pin -> pinSelected()
+            R.id.action_archive -> archive(adapter.items.filter { it.conversation.threadId in adapter.selected }, !showingArchive)
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.action_about -> startActivity(Intent(this, AboutActivity::class.java))
             R.id.action_mark_all_read -> markRead(null)

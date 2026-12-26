@@ -18,6 +18,8 @@ data class ConversationRow(
     /** The next message scheduled in this chat, and how many are scheduled. */
     val scheduled: com.naanumv.sms.data.ScheduledMessage? = null,
     val scheduledCount: Int = 0,
+    /** Hidden from the main list until a new message comes, or it is unarchived. */
+    val archived: Boolean = false,
 ) {
     val isGroup: Boolean get() = conversation.addresses.size > 1
     val isBusiness: Boolean get() = !isGroup && TextTools.isBusinessSender(conversation.address)

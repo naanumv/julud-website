@@ -49,6 +49,19 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Archived chats: hidden from this list, never deleted; opens them. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/archived_button"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:gravity="start|center_vertical"
+            android:minHeight="56dp"
+            android:visibility="gone"
+            app:icon="@drawable/ic_archive" />
+
         <!-- One drop-down for filters: TalkBack reads "Filter chats, All, drop-down list". -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/filter_box"
