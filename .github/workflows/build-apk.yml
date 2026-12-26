@@ -25,17 +25,47 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      # One signing key for every build, so a new APK installs over the old one
-      # without uninstalling. (GitHub drops a cache that goes unused for 7 days.)
+      # One signing key for every build, so each new APK installs over the one on the phone.
+      # The key is kept locked (AES-256) on the sms-app-key branch; only the MV_SMS_KEY_PASS
+      # repository secret, which the owner made up and typed into GitHub, opens it. Until that
+      # copy exists, the key comes from the build cache it has lived in so far, and is locked and
+      # saved once the secret is there. A build never makes a new key: if the key can't be found,
+      # it stops and says so.
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: mv-sms-debug-keystore
-      # A build never makes a new key: a new key would not install over the app on the phone.
-      - name: Check the signing key is there
+      - name: Get the signing key
+        env:
+          KEY_PASS: ${{ secrets.MV_SMS_KEY_PASS }}
         run: |
-          if [ ! -f ~/.android/debug.keystore ]; then
-            echo "::error::The signing key is missing from the build cache. A new key would not install over the app on the phone, so the build stops."
+          mkdir -p ~/.android
+          if git fetch -q --depth 1 origin sms-app-key 2>/dev/null && git show FETCH_HEAD:debug.keystore.enc > /tmp/key.enc 2>/dev/null; then
+            if [ -z "$KEY_PASS" ]; then
+              echo "::error::The MV_SMS_KEY_PASS secret is missing, so the locked signing key can't be opened."
+              exit 1
+            fi
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in /tmp/key.enc -out ~/.android/debug.keystore -pass env:KEY_PASS \
+              || { echo "::error::The MV_SMS_KEY_PASS secret doesn't open the locked signing key."; exit 1; }
+            echo "Signing key opened from the locked copy."
+          elif [ -f ~/.android/debug.keystore ]; then
+            echo "Signing key found in the build cache."
+            if [ -n "$KEY_PASS" ]; then
+              openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in ~/.android/debug.keystore -out /tmp/key.enc -pass env:KEY_PASS
+              mkdir key-out && cp /tmp/key.enc key-out/debug.keystore.enc
+              cd key-out
+              git init -q -b sms-app-key
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add debug.keystore.enc
+              git commit -qm "MV SMS signing key, locked with the MV_SMS_KEY_PASS secret"
+              git push -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" sms-app-key
+              echo "Saved the locked copy of the signing key."
+            else
+              echo "::warning::Add the MV_SMS_KEY_PASS secret so the signing key is kept for good."
+            fi
+          else
+            echo "::error::The signing key is missing. A new key would not install over the app on the phone, so the build stops."
             exit 1
           fi
       - name: Run tests
