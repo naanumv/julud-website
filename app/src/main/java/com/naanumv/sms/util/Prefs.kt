@@ -13,6 +13,8 @@ object Prefs {
     const val KEY_HIGH_CONTRAST = "high_contrast"
     const val KEY_QUICK_REPLIES = "quick_replies"
     const val KEY_SPAM_ENABLED = "spam_enabled"
+    const val KEY_AUTO_UPDATE = "auto_update_check"
+    private const val KEY_UPDATE_NOTIFIED = "update_notified_code"
     const val KEY_READ_ALOUD = "read_aloud"
     const val KEY_READ_ALOUD_CONTENT = "read_aloud_content"
     const val KEY_READ_ALOUD_WHEN = "read_aloud_when"
@@ -35,6 +37,16 @@ object Prefs {
 
     fun vibration(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VIBRATION, true)
+
+    /** Settings > Updates: look for a released update about once a day. On by default. */
+    fun autoUpdateCheck(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_UPDATE, true)
+
+    /** The release already announced, so the same update isn't notified twice. */
+    fun updateNotified(context: Context): Long = prefs(context).getLong(KEY_UPDATE_NOTIFIED, 0L)
+
+    fun setUpdateNotified(context: Context, code: Long) {
+        prefs(context).edit().putLong(KEY_UPDATE_NOTIFIED, code).apply()
+    }
 
     /** Settings > Spam and blocked. On by default; it only acts on chats the person moved to Spam. */
     fun spamEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SPAM_ENABLED, true)

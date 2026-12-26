@@ -27,6 +27,7 @@ class SettingsActivity : BaseActivity() {
         READING(R.xml.prefs_reading, R.string.page_reading),
         DISPLAY(R.xml.prefs_display, R.string.page_display),
         SPAM(R.xml.prefs_spam, R.string.page_spam),
+        UPDATES(R.xml.prefs_updates, R.string.updates),
     }
 
     companion object {
@@ -66,11 +67,22 @@ class SettingsActivity : BaseActivity() {
                 "page_reading" to Section.READING,
                 "page_display" to Section.DISPLAY,
                 "page_spam" to Section.SPAM,
+                "page_updates" to Section.UPDATES,
             ).forEach { (key, target) ->
                 findPreference<Preference>(key)?.setOnPreferenceClickListener {
                     startActivity(intent(ctx, target))
                     true
                 }
+            }
+            findPreference<Preference>("update_version")?.summary = com.naanumv.sms.update.Updates.installedName(ctx)
+            findPreference<Preference>("update_check_now")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, UpdateActivity::class.java))
+                true
+            }
+            findPreference<Preference>(Prefs.KEY_AUTO_UPDATE)?.setOnPreferenceChangeListener { _, _ ->
+                // Applied after the switch saves its new value.
+                view?.post { com.naanumv.sms.update.UpdateJob.schedule(ctx) }
+                true
             }
             findPreference<Preference>("spam_list")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, SpamListActivity::class.java))

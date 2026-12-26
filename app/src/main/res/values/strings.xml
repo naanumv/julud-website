@@ -534,4 +534,34 @@
     <string name="welcome_h3_text">Copy codes in one tap, choose your SIM per person, and search and filter your chats.</string>
     <string name="welcome_by">By MNS Technologies.</string>
     <string name="welcome_start">Get started</string>
+
+    <!-- Updates -->
+    <string name="updates">Updates</string>
+    <string name="page_updates_summary">Check for a new version of MV SMS</string>
+    <string name="channel_updates">App updates</string>
+    <string name="update_this_version">This version</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_check_now_summary">Look for a newer released version</string>
+    <string name="pref_auto_update">Check for updates automatically</string>
+    <string name="pref_auto_update_summary">About once a day, when online and the battery isn\'t low. You always choose whether to install.</string>
+    <string name="update_current">You have version %1$s.</string>
+    <string name="update_checking">Checking for updates</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Check your internet connection and try again.</string>
+    <string name="update_none">You have the latest version.</string>
+    <string name="update_new_version">Version %1$s is available</string>
+    <string name="update_no_notes">Improvements and fixes.</string>
+    <string name="update_size">Download size: about %1$d MB</string>
+    <string name="update_download">Download and install</string>
+    <string name="update_downloading">Downloading, %1$d percent</string>
+    <string name="update_download_failed">The download stopped. Check your internet connection and try again.</string>
+    <string name="update_not_trusted">This download isn\'t signed by MV SMS, so it wasn\'t installed and was deleted.</string>
+    <string name="update_ready">Downloaded and checked. Your phone will ask you to install it.</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_failed">The update couldn\'t be installed. Try again from Settings, Updates.</string>
+    <string name="update_cancelled">Update not installed</string>
+    <string name="update_permission_title">Allow MV SMS to install its updates?</string>
+    <string name="update_permission_text">Android asks once. On the next screen, turn on Allow from this source, then come back here and the update continues.</string>
+    <string name="update_permission_open">Open settings</string>
+    <string name="update_available_title">MV SMS update available</string>
+    <string name="update_available_text">Version %1$s is ready. Tap to see what\'s new and install.</string>
 </resources>

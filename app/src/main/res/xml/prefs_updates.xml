@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <Preference
+        app:iconSpaceReserved="false"
+        app:key="update_version"
+        app:selectable="false"
+        app:title="@string/update_this_version" />
+    <Preference
+        app:iconSpaceReserved="false"
+        app:key="update_check_now"
+        app:summary="@string/update_check_now_summary"
+        app:title="@string/update_check_now" />
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:iconSpaceReserved="false"
+        app:key="auto_update_check"
+        app:summary="@string/pref_auto_update_summary"
+        app:title="@string/pref_auto_update" />
+</PreferenceScreen>

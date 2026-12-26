@@ -24,6 +24,7 @@ import com.naanumv.sms.util.TextTools
 
 object Notifier {
     const val CHANNEL_ALERTS = "alerts"
+    const val CHANNEL_UPDATES = "updates"
     const val KEY_REPLY = "reply_text"
     private const val FAILED_OFFSET = 1_000_000
     private const val MMS_ID = 2_000_000
@@ -34,6 +35,9 @@ object Notifier {
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         ChatAlerts.createChannels(context)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT)
+        )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT)
         )

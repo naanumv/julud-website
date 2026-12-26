@@ -11,8 +11,10 @@ android {
         applicationId = "com.naanumv.sms"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Each build gets the next number (the build workflow's run number), so the app can tell
+        // whether a released version is newer than the one installed.
+        versionCode = (System.getenv("MV_VERSION_CODE") ?: "1").toInt()
+        versionName = "1.0.$versionCode"
     }
 
     signingConfigs {

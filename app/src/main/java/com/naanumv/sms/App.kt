@@ -9,5 +9,6 @@ class App : Application() {
         super.onCreate()
         Notifier.createChannels(this)
         SoundLibrary.addOnce(this)
+        com.naanumv.sms.update.UpdateJob.schedule(this)
     }
 }

@@ -31,6 +31,11 @@
         app:summary="@string/page_display_summary"
         app:title="@string/page_display" />
     <Preference
+        app:icon="@drawable/ic_arrow_down"
+        app:key="page_updates"
+        app:summary="@string/page_updates_summary"
+        app:title="@string/updates" />
+    <Preference
         app:icon="@drawable/ic_info"
         app:key="page_about"
         app:summary="@string/about_summary"

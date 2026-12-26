@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+env:
+  # The app's version number: 1.0.<run number>. Released versions are compared by it.
+  MV_VERSION_CODE: ${{ github.run_number }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
