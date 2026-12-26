@@ -13,16 +13,26 @@ checks its version and signer, and makes the GitHub Release the app reads.
 
 1. Find the tested build: the newest successful "Build SMS app APK" run on `sms-app`. Its run number N gives the version
    `1.0.N`; its commit is the one to tag.
-2. Push an annotated tag `mvsms-v1.0.N` on that commit, its message being what's new in plain words (the app shows it on
-   the "Update available" screen):
-   ```
-   git fetch origin sms-app
-   git tag -a mvsms-v1.0.N <commit> -m "What's new, in plain words"
-   git push origin mvsms-v1.0.N
-   ```
-   Or, from Telegram: the MNS bot's admin panel, MV SMS, "Publish the newest build" does both steps.
-3. The "Publish MV SMS" run makes the release in about a minute. If the tag names the wrong commit or number, the run
-   stops and nothing is published; delete the tag (`git push origin :refs/tags/mvsms-v1.0.N`) and tag the right one.
+2. Start publishing in one of two ways:
+   - A Claude session (sessions may push branches but not tags): a branch `sms-publish` made from `sms-app`, with a file
+     `PUBLISH.txt` whose first line is the version and the lines after it what's new (the app shows it on the "Update
+     available" screen):
+     ```
+     git fetch origin sms-app
+     git checkout -B sms-publish origin/sms-app
+     printf '1.0.N\nWhat is new, in plain words\n' > PUBLISH.txt
+     git add PUBLISH.txt && git commit -m "Publish MV SMS 1.0.N"
+     git push -f origin sms-publish
+     ```
+   - Anyone who may push tags, or the MNS bot (admin panel, MV SMS, "Publish the newest build"): an annotated tag
+     `mvsms-v1.0.N` on build N's commit, its message being what's new:
+     ```
+     git tag -a mvsms-v1.0.N <commit> -m "What's new, in plain words"
+     git push origin mvsms-v1.0.N
+     ```
+3. The "Publish MV SMS" run makes the release in about a minute. If the version or commit is wrong, or it is already
+   published, the run stops and nothing is published. (The tag way: delete a wrong tag with
+   `git push origin :refs/tags/mvsms-v1.0.N` before tagging again.)
 4. Phones running an older MV SMS see "Update available", download it inside the app, MV SMS checks it is MV SMS
    signed with the same key, and the phone's installer asks the person to install.
 
