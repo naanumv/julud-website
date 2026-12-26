@@ -14,10 +14,4 @@
         app:key="high_contrast"
         app:summary="@string/pref_high_contrast_summary"
         app:title="@string/pref_high_contrast" />
-    <SwitchPreferenceCompat
-        app:defaultValue="true"
-        app:iconSpaceReserved="false"
-        app:key="vibration"
-        app:summary="@string/pref_vibration_summary"
-        app:title="@string/pref_vibration" />
 </PreferenceScreen>

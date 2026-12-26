@@ -6,9 +6,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/** Optional vibration feedback (Settings > Vibration feedback). */
+/** Optional vibration feedback (Notifications > Vibration feedback). */
 object Feedback {
-    enum class Kind { SENT, FAILED, RECEIVED }
+    enum class Kind { SENT, DELIVERED, FAILED, RECEIVED }
 
     fun vibrate(context: Context, kind: Kind) {
         if (!Prefs.vibration(context)) return
@@ -20,6 +20,7 @@ object Feedback {
         if (vibrator == null || !vibrator.hasVibrator()) return
         val effect = when (kind) {
             Kind.SENT -> VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE)
+            Kind.DELIVERED -> VibrationEffect.createWaveform(longArrayOf(0, 25, 60, 25), -1)
             Kind.RECEIVED -> VibrationEffect.createWaveform(longArrayOf(0, 60, 70, 60), -1)
             Kind.FAILED -> VibrationEffect.createWaveform(longArrayOf(0, 140, 90, 140, 90, 140), -1)
         }

@@ -9,6 +9,7 @@ object Prefs {
     const val KEY_DEFAULT_SIM = "default_sim"
     const val KEY_DELIVERY_REPORTS = "delivery_reports"
     const val KEY_VIBRATION = "vibration"
+    const val KEY_IN_APP_SOUNDS = "in_app_sounds"
     const val KEY_TEXT_SIZE = "text_size"
     const val KEY_HIGH_CONTRAST = "high_contrast"
     const val KEY_QUICK_REPLIES = "quick_replies"
@@ -37,6 +38,13 @@ object Prefs {
 
     fun vibration(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VIBRATION, true)
+
+    fun setVibration(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_VIBRATION, on).apply()
+
+    /** Notifications > Sounds in the app (Drift on send, Lift in the open chat). On by default. */
+    fun inAppSounds(context: Context): Boolean = prefs(context).getBoolean(KEY_IN_APP_SOUNDS, true)
+
+    fun setInAppSounds(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_IN_APP_SOUNDS, on).apply()
 
     /** Settings > Updates: look for a released update about once a day. On by default. */
     fun autoUpdateCheck(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_UPDATE, true)

@@ -28,7 +28,7 @@ class SmsStatusReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     SmsSender.ACTION_SENT -> onSent(context, uri, address, isLast, result == Activity.RESULT_OK)
-                    SmsSender.ACTION_DELIVERED -> onDelivered(context, uri, isLast, pdu, format)
+                    SmsSender.ACTION_DELIVERED -> onDelivered(context, uri, address, isLast, pdu, format)
                 }
             } finally {
                 pending.finish()
@@ -51,7 +51,7 @@ class SmsStatusReceiver : BroadcastReceiver() {
         Feedback.vibrate(context, Feedback.Kind.SENT)
     }
 
-    private fun onDelivered(context: Context, uri: Uri?, isLast: Boolean, pdu: ByteArray?, format: String?) {
+    private fun onDelivered(context: Context, uri: Uri?, address: String?, isLast: Boolean, pdu: ByteArray?, format: String?) {
         if (uri == null || pdu == null) return
         val tpStatus = SmsMessage.createFromPdu(pdu, format)?.status ?: return
         // TP-Status: below 0x20 delivered, 0x20 to 0x3F still trying, 0x40 and up failed.
@@ -62,8 +62,22 @@ class SmsStatusReceiver : BroadcastReceiver() {
         }
         if (status == Sms.STATUS_FAILED) {
             SmsRepository.setStatus(context, uri, Sms.STATUS_FAILED)
-        } else if (isLast && SmsRepository.statusOf(context, uri) != Sms.STATUS_FAILED) {
+        } else if (isLast) {
+            val before = SmsRepository.statusOf(context, uri)
+            if (before == Sms.STATUS_FAILED) return
             SmsRepository.setStatus(context, uri, status)
+            if (status == Sms.STATUS_COMPLETE && before != Sms.STATUS_COMPLETE) delivered(context, address)
+        }
+    }
+
+    /** A soft buzz and a short "Delivered to Ali" on screen (TalkBack reads it), only while MV SMS is in front. */
+    private fun delivered(context: Context, address: String?) {
+        Feedback.vibrate(context, Feedback.Kind.DELIVERED)
+        if (!com.naanumv.sms.App.inFront || address.isNullOrBlank()) return
+        com.naanumv.sms.util.InAppSounds.delivered(context)
+        val name = com.naanumv.sms.data.Contacts.displayName(context, address)
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context.applicationContext, context.getString(com.naanumv.sms.R.string.delivered_to, name), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -276,7 +276,7 @@
     <string name="pref_delivery">Delivery reports</string>
     <string name="pref_delivery_summary">Show Delivered when the other phone gets your message</string>
     <string name="pref_vibration">Vibration feedback</string>
-    <string name="pref_vibration_summary">Vibrate when a message is sent, fails or arrives while open</string>
+    <string name="pref_vibration_summary">A short buzz when a message is sent, delivered, fails, or arrives in the chat you have open.</string>
     <string name="pref_default_app">Default SMS app</string>
     <string name="default_yes">MV SMS is your default SMS app.</string>
     <string name="default_no">Not the default yet. Double tap to set MV SMS as default.</string>
@@ -292,8 +292,8 @@
         <item quantity="other">%d selected</item>
     </plurals>
     <plurals name="counter">
-        <item quantity="one">%1$d SMS · %2$d left</item>
-        <item quantity="other">%1$d SMS · %2$d left</item>
+        <item quantity="one">1 SMS, %2$d characters left</item>
+        <item quantity="other">Goes as %1$d SMS parts, %2$d characters left</item>
     </plurals>
     <plurals name="counter_spoken">
         <item quantity="one">%1$d SMS, %2$d characters left</item>
@@ -664,4 +664,10 @@
         <item quantity="one">%d chat back in the main list</item>
         <item quantity="other">%d chats back in the main list</item>
     </plurals>
+
+    <!-- Feedback switches and the Delivered alert -->
+    <string name="feedback_section">Sounds and vibration in the app</string>
+    <string name="pref_in_app_sounds">Sounds in the app</string>
+    <string name="pref_in_app_sounds_summary">A soft sound when you send a message, when it is delivered, and when one arrives in the chat you have open. Quiet when the phone is on silent.</string>
+    <string name="delivered_to">Delivered to %1$s</string>
 </resources>

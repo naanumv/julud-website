@@ -1,5 +1,6 @@
 package com.naanumv.sms.ui
 
+import com.naanumv.sms.util.Prefs
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.os.Bundle
@@ -71,6 +72,29 @@ class NotificationSettingsActivity : BaseActivity() {
             }
             page.button(getString(R.string.notify_add_exception), R.drawable.ic_add, tonal = true) { addException(type) }
         }
+        // Feedback inside the app, both on by default.
+        page.heading(getString(R.string.feedback_section))
+        switch(getString(R.string.pref_in_app_sounds), getString(R.string.pref_in_app_sounds_summary), Prefs.inAppSounds(this)) {
+            Prefs.setInAppSounds(this, it)
+        }
+        switch(getString(R.string.pref_vibration), getString(R.string.pref_vibration_summary), Prefs.vibration(this)) {
+            Prefs.setVibration(this, it)
+        }
+    }
+
+    /** A switch row: TalkBack reads its name, "switch" and on or off; the line under it explains it. */
+    private fun switch(title: String, summary: String, on: Boolean, onChange: (Boolean) -> Unit) {
+        val view = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = title
+            isChecked = on
+            minHeight = (56 * resources.displayMetrics.density).toInt()
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, 0, pad, 0)
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+            setOnCheckedChangeListener { _, checked -> onChange(checked) }
+        }
+        page.addView(view)
+        page.note(summary)
     }
 
     private fun openChannel(channel: String) {

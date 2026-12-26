@@ -154,6 +154,14 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Schedule: long-press label "schedule send" on Send, plus a menu item; time typed in boxes (keyboard mode), a passed time asked again with a spoken reason | Checked |
 | Quick replies: headings "For this chat" / "For every chat" read as headings and can't be picked; reorder by Move up / Move down actions, no dragging | Checked |
 
+## Round 11 (premium look check after drafts, scheduling, archive, sounds)
+| Screen | Check | Result |
+|---|---|---|
+| Chat list | One line of extra controls at most per row (Copy code, or the schedule countdown with Send now and Cancel); Draft and Scheduled share the snippet line instead of adding rows; Archived is one tonal button above the filter, hidden when empty | Checked |
+| Chat | Scheduled messages as one tonal button above the text box, hidden when none; the counter reads as a sentence, not symbols | Checked |
+| Notifications | Feedback switches grouped under one heading at the end, each with one plain line under it | Checked |
+| Chat profile | This chat's quick replies under one heading, one Add button; edit, move and delete live in each row's options and TalkBack actions, not as extra buttons | Checked |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).
