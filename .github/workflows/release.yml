@@ -1,0 +1,67 @@
+# Publishes a tested MV SMS build as an update (owner, 2026-12-26: nobody uploads an APK by hand).
+#
+# Started by a tag "mvsms-v1.0.N" on the sms-app commit that build N built, pushed by anyone allowed to push:
+# Claude (any session), the owner, or the MNS bot's "Publish the newest build". The tag's message is the "what's new"
+# text phones show. This takes the APK that build already made and tested (never a new build), checks it is version
+# 1.0.N signed with the same key as the test builds, and makes the GitHub Release the app reads.
+name: Publish MV SMS
+
+on:
+  push:
+    tags: ['mvsms-v*']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Find the tested build of this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#mvsms-v}"
+          NUMBER="${VERSION##*.}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # The successful build of this very commit whose run number is the version's last part.
+          RUN=$(gh api "repos/${{ github.repository }}/actions/workflows/build-apk.yml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=50" \
+            --jq ".workflow_runs[] | select(.run_number == ${NUMBER}) | .id" | head -1)
+          if [ -z "$RUN" ]; then
+            echo "::error::No successful build #${NUMBER} of commit ${GITHUB_SHA::7} was found. Tag the commit that build ${NUMBER} built."
+            exit 1
+          fi
+          gh run download "$RUN" -R "${{ github.repository }}" -n MV-SMS-debug-apk -D apk
+          mv apk/MV-SMS-debug.apk MV-SMS.apk
+      - name: Check its version and signer
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          NAME=$("$BUILD_TOOLS/aapt" dump badging MV-SMS.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          if [ "$NAME" != "$VERSION" ]; then
+            echo "::error::The APK is version $NAME, not $VERSION."
+            exit 1
+          fi
+          NEW=$("$BUILD_TOOLS/apksigner" verify --print-certs MV-SMS.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          git fetch -q --depth 1 origin sms-app-apk
+          git show FETCH_HEAD:MV-SMS.apk > /tmp/test.apk
+          OLD=$("$BUILD_TOOLS/apksigner" verify --print-certs /tmp/test.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          if [ "$NEW" != "$OLD" ]; then
+            echo "::error::The signing key differs from the test builds; this would not install over the app."
+            exit 1
+          fi
+          echo "MV SMS $NAME, signer $NEW."
+      - name: Make the release phones read
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The tag's own message is what's new; a tag without one gets a plain line.
+          NOTES=$(git tag -l --format='%(contents)' "$TAG")
+          [ -n "$(echo "$NOTES" | tr -d '[:space:]')" ] || NOTES="Improvements and fixes."
+          printf '%s\n' "$NOTES" > notes.txt
+          gh release create "$TAG" MV-SMS.apk -R "${{ github.repository }}" --title "MV SMS $VERSION" --notes-file notes.txt --verify-tag
