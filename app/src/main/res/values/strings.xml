@@ -564,4 +564,20 @@
     <string name="update_permission_open">Open settings</string>
     <string name="update_available_title">MV SMS update available</string>
     <string name="update_available_text">Version %1$s is ready. Tap to see what\'s new and install.</string>
+
+    <!-- Filter drop-down and app icon count -->
+    <string name="filter_label">Filter chats</string>
+    <string name="filter_hint">choose a filter: unread, service messages and more</string>
+    <string name="channel_unread_count">Unread count</string>
+    <plurals name="badge_unread_title">
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
+    </plurals>
+    <plurals name="badge_unread_text">
+        <item quantity="one">In %d chat. Tap to read.</item>
+        <item quantity="other">In %d chats. Tap to read.</item>
+    </plurals>
+    <string name="badge_row">Count on the app icon</string>
+    <string name="badge_all">Every unread message, like other messaging apps</string>
+    <string name="badge_new_only">Only messages with a notification</string>
 </resources>

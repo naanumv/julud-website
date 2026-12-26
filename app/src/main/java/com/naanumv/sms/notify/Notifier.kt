@@ -36,6 +36,13 @@ object Notifier {
         val manager = context.getSystemService(NotificationManager::class.java)
         ChatAlerts.createChannels(context)
         manager.createNotificationChannel(
+            NotificationChannel(BadgeSync.CHANNEL, context.getString(R.string.channel_unread_count), NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(true)
+            }
+        )
+        manager.createNotificationChannel(
             NotificationChannel(CHANNEL_UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT)
         )
         manager.createNotificationChannel(
@@ -142,8 +149,14 @@ object Notifier {
                 ).setShowsUserInterface(false).build()
             )
         }
+        // Swiping it away moves its count into the quiet "unread messages" total, so the icon stays right.
+        val dismissed = Intent(context, NotificationActionReceiver::class.java).setAction(NotificationActionReceiver.ACTION_BADGE)
+        builder.setDeleteIntent(
+            PendingIntent.getBroadcast(context, id, dismissed, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        )
         builder.addAction(reply).addAction(markRead)
         post(context, id, builder.build())
+        BadgeSync.refresh(context)
         // Read aloud, if turned on; silent chats stay silent.
         if (announce && channel != ChatAlerts.CHANNEL_SILENT) {
             val last = unread.last()
@@ -236,6 +249,7 @@ object Notifier {
 
     fun cancel(context: Context, threadId: Long) {
         NotificationManagerCompat.from(context).cancel(threadId.toInt())
+        BadgeSync.refreshAsync(context)
     }
 
     @Suppress("MissingPermission")

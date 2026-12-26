@@ -17,6 +17,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_REPLY = "com.naanumv.sms.REPLY"
         const val ACTION_MARK_READ = "com.naanumv.sms.MARK_READ"
         const val ACTION_COPY_CODE = "com.naanumv.sms.COPY_CODE"
+        const val ACTION_BADGE = "com.naanumv.sms.BADGE"
         const val EXTRA_CODE = "code"
         const val ACTION_RETRY_MMS = "com.naanumv.sms.RETRY_MMS"
         const val EXTRA_LOCATION = "location"
@@ -34,6 +35,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
         val threadId = intent.getLongExtra(EXTRA_THREAD, -1)
         if (threadId < 0) return
+        if (intent.action == ACTION_BADGE) {
+            BadgeSync.refreshAsync(context)
+            return
+        }
         if (intent.action == ACTION_COPY_CODE) {
             val code = intent.getStringExtra(EXTRA_CODE) ?: return
             MessageActions.copyCode(context, code)

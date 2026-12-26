@@ -47,6 +47,17 @@ class NotificationSettingsActivity : BaseActivity() {
     private fun build() {
         page.clear()
         page.note(getString(R.string.notify_intro))
+        val all = com.naanumv.sms.util.Prefs.badgeAllUnread(this)
+        page.row(
+            getString(R.string.badge_row),
+            getString(if (all) R.string.badge_all else R.string.badge_new_only),
+            getString(R.string.action_change),
+        ) {
+            com.naanumv.sms.util.Prefs.setBadgeAllUnread(this, !all)
+            com.naanumv.sms.notify.BadgeSync.refreshAsync(this)
+            binding.root.announceForAccessibility(getString(if (!all) R.string.badge_all else R.string.badge_new_only))
+            build()
+        }
         ChatAlerts.Type.entries.forEach { type ->
             val typeName = getString(type.title)
             page.heading(typeName)

@@ -40,10 +40,10 @@ Nothing here has been run on a real phone yet.
 | 30 | Select all on the top bar, "N unread messages" | Checked | Selection bar in chats and the list; turns into Unselect all. |
 | 31 | Sent, delivered, failed on chats and messages | Checked; phone test | Icon and colour, spoken first: "You, delivered: ...". |
 | 32 | Retry for each person in a group, or for all | Checked; phone test | Tap a person who didn't get it, or Try again for N people. |
-| 33 | Filters: All, Unread, Groups, Business and services, Unknown numbers | Checked | Counts on each filter; Select all and bulk actions inside a filter. |
+| 33 | Filters: All, Unread, Groups, Business and services, Unknown numbers | Checked; phone test | One "Filter chats" drop-down (changed after his phone test), each choice with its count; Select all and bulk actions inside a filter. |
 | 34 | In-app contact list with ticks, Add button for a typed number | Checked; phone test | `ContactPickerActivity`; keyboard Done also adds. |
 | 35 | Copy code and Open link buttons | Checked; phone test | Under the message and on the chat row; Copy code, Open link and Copy link also in message options. Other apps' code autofill isn't blocked: the app never aborts the incoming SMS broadcast. |
-| 36 | App icon badge with exact unread count | Checked; phone test | Each chat's notification carries its unread count; launchers that show numbers add them up (some show only a dot). |
+| 36 | App icon badge with exact unread count | Checked; phone test | Every unread message counts, old ones included: each chat's notification carries its count, and unread messages with no notification (from before MV SMS, or swiped away) are added up in one quiet "unread messages" notification. Spam and Off chats left out. Notifications > Count on the app icon can switch to only new ones. Some launchers show only a dot. |
 | 37 | Animations | Checked | Screens rise in, chats fade in; skipped when Remove animations is on. |
 | 38 | SIM per person in group sends | Checked; phone test | Each person's message goes from their saved SIM, or pick one SIM for the whole send; the delivery list says which SIM. |
 | 39 | Notification settings, Telegram style | Checked; phone test | Settings > Notifications: Personal chats and Service messages (group chats follow Personal), each with its own sound (phone's own sound screen) and Exceptions (own sound, silent, off; add and remove). |

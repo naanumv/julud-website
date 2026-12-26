@@ -131,6 +131,12 @@ Later the same night: Notifications now has two sections, Personal chats and Ser
 | Install permission | 25 | Pass: explains in words before opening Android's "Install unknown apps" screen, and carries on when you come back |
 | Settings > Updates | 9, 26 | Pass: this version, Check now, and the daily-check switch in one short screen |
 
+## Round 8 (his phone test of 1.0.32)
+| Finding | Fix | Result |
+|---|---|---|
+| Filter chips were read one by one ("not checked, Unread, not checked, Service...") before reaching the list | One "Filter chats" drop-down: TalkBack reads "Filter chats, All, drop-down list, double tap to choose a filter: unread, service messages and more"; each choice says its count; "Showing N chats" spoken after choosing | Fixed |
+| App icon number lower than Google Messages showed | Unread messages that had no notification (from before MV SMS, or swiped away) were not counted. Now added up in one quiet notification, so the icon shows every unread message | Fixed |
+
 ## Needs a real phone
 - Read aloud after a message arrives with the screen locked (Android may close the app before the voice finishes).
 - How the app icon badge shows the number (some launchers show only a dot).

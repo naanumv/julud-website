@@ -19,7 +19,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.naanumv.sms.R
 import com.naanumv.sms.data.Contacts
@@ -48,7 +47,20 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     /** Every conversation; the list shows those that pass the chosen filter. */
     private var allRows: List<ConversationRow> = emptyList()
-    private var filter = R.id.chip_all
+    /** The chosen filter, from the Filter chats drop-down. */
+    private enum class Filter(val label: Int) {
+        ALL(R.string.filter_all),
+        UNREAD(R.string.filter_unread),
+        GROUPS(R.string.filter_groups),
+        BUSINESS(R.string.filter_business),
+        UNKNOWN(R.string.filter_unknown),
+        SPAM(R.string.filter_spam),
+    }
+
+    private var filter = Filter.ALL
+
+    /** The filters shown in the drop-down right now (Spam only when something is in it). */
+    private var shownFilters: List<Filter> = Filter.entries.filter { it != Filter.SPAM }
 
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
@@ -85,14 +97,15 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
         binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
-        binding.filters.setOnCheckedStateChangeListener { _, checked ->
-            filter = checked.firstOrNull() ?: R.id.chip_all
+        binding.filterInput.setOnItemClickListener { _, _, position, _ ->
+            filter = shownFilters.getOrElse(position) { Filter.ALL }
             adapter.selected.clear()
             showRows()
             binding.list.announceForAccessibility(
                 resources.getQuantityString(R.plurals.showing_chats, adapter.itemCount, adapter.itemCount)
             )
         }
+        A11y.setClickLabel(binding.filterInput, getString(R.string.filter_hint))
         onBackPressedDispatcher.addCallback(this, backCallback)
         showNormalToolbar()
 
@@ -106,6 +119,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     override fun onStart() {
         super.onStart()
+        // Brings the app icon's number in line with every unread message, old ones included.
+        com.naanumv.sms.notify.BadgeSync.refreshAsync(this)
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
         contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
         Contacts.clear()
@@ -176,37 +191,43 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     }
 
     /** Spam chats show only in the Spam filter; every other filter leaves them out. */
-    private fun passes(row: ConversationRow): Boolean = if (filter == R.id.chip_spam) row.spam else !row.spam && when (filter) {
-        R.id.chip_unread -> row.conversation.unread > 0
-        R.id.chip_groups -> row.isGroup
-        R.id.chip_business -> row.isBusiness
-        R.id.chip_unknown -> row.isUnknown
+    private fun passes(row: ConversationRow): Boolean = if (filter == Filter.SPAM) row.spam else !row.spam && when (filter) {
+        Filter.UNREAD -> row.conversation.unread > 0
+        Filter.GROUPS -> row.isGroup
+        Filter.BUSINESS -> row.isBusiness
+        Filter.UNKNOWN -> row.isUnknown
         else -> true
     }
 
     /** Shows the conversations that pass the filter, and how many each filter holds. */
     private fun showRows() {
         val spamCount = allRows.count { it.spam }
-        binding.filters.findViewById<Chip>(R.id.chip_spam).visibility = if (spamCount > 0) View.VISIBLE else View.GONE
-        if (spamCount == 0 && filter == R.id.chip_spam) binding.filters.check(R.id.chip_all)
+        if (spamCount == 0 && filter == Filter.SPAM) filter = Filter.ALL
         val rows = allRows.filter { passes(it) }
         val normal = allRows.filter { !it.spam }
         adapter.submit(rows)
-        fun label(id: Int, text: Int, count: Int) {
-            binding.filters.findViewById<Chip>(id).text =
-                if (count > 0 && id != R.id.chip_all) getString(R.string.filter_count, getString(text), count) else getString(text)
+        // Each choice says how many chats it holds: "Unread (5)".
+        val counts = mapOf(
+            Filter.ALL to normal.size,
+            Filter.UNREAD to normal.count { it.conversation.unread > 0 },
+            Filter.GROUPS to normal.count { it.isGroup },
+            Filter.BUSINESS to normal.count { it.isBusiness },
+            Filter.UNKNOWN to normal.count { it.isUnknown },
+            Filter.SPAM to spamCount,
+        )
+        shownFilters = Filter.entries.filter { it != Filter.SPAM || spamCount > 0 }
+        val labels = shownFilters.map { f ->
+            val n = counts[f] ?: 0
+            if (n > 0) getString(R.string.filter_count, getString(f.label), n) else getString(f.label)
         }
-        label(R.id.chip_unread, R.string.filter_unread, normal.count { it.conversation.unread > 0 })
-        label(R.id.chip_groups, R.string.filter_groups, normal.count { it.isGroup })
-        label(R.id.chip_business, R.string.filter_business, normal.count { it.isBusiness })
-        label(R.id.chip_unknown, R.string.filter_unknown, normal.count { it.isUnknown })
-        label(R.id.chip_spam, R.string.filter_spam, spamCount)
+        binding.filterInput.setSimpleItems(labels.toTypedArray())
+        binding.filterInput.setText(labels[shownFilters.indexOf(filter).coerceAtLeast(0)], false)
         val canRead = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
             PackageManager.PERMISSION_GRANTED
         binding.emptyView.setText(
             when {
                 !canRead -> R.string.no_permission
-                filter == R.id.chip_all -> R.string.no_messages
+                filter == Filter.ALL -> R.string.no_messages
                 else -> R.string.no_chats_in_filter
             }
         )
@@ -248,7 +269,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             if (count == adapter.items.size) R.string.unselect_all else R.string.select_all
         )
         binding.toolbar.menu.findItem(R.id.action_spam)?.setTitle(
-            if (filter == R.id.chip_spam) R.string.not_spam else R.string.move_to_spam
+            if (filter == Filter.SPAM) R.string.not_spam else R.string.move_to_spam
         )
         backCallback.isEnabled = true
     }
@@ -285,7 +306,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             R.id.action_delete -> confirmDelete(adapter.selected.toList())
             R.id.action_spam -> {
                 val chosen = adapter.items.filter { it.conversation.threadId in adapter.selected }
-                if (filter == R.id.chip_spam) notSpam(chosen) else confirmSpam(chosen)
+                if (filter == Filter.SPAM) notSpam(chosen) else confirmSpam(chosen)
             }
             else -> return false
         }
