@@ -83,13 +83,23 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { reload() }
 
-    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         updateDefaultCard()
-        // Android held the request back because the app came from a downloaded file: show the way through.
-        if (!DefaultSms.isDefault(this) && DefaultSms.restricted(this)) showRestrictedHelp()
-        else askPermissions()
+        val granted = DefaultSms.granted(this, result.resultCode)
+        // Refused, and the app came from a downloaded file on Android 13+: show the way through once per
+        // try. Never decided from a setting the app cannot read, so it can't send the person round in a loop.
+        if (!granted && DefaultSms.mayBeRestricted(this) && !restrictedHelpShown) {
+            restrictedHelpShown = true
+            showRestrictedHelp()
+        } else {
+            restrictedHelpShown = false
+            askPermissions()
+        }
         reload()
     }
+
+    /** The guide was shown for this try; the next refusal after coming back is a choice, not a block. */
+    private var restrictedHelpShown = false
 
     /** Set while the person is on App info allowing restricted settings; checked when they come back. */
     private var awaitingRestricted = false
@@ -131,7 +141,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         }
         if (animationsOn) binding.list.layoutAnimation = AnimationUtils.loadLayoutAnimation(this, R.anim.list_fade_in)
         binding.fabNew.setOnClickListener { startActivity(Intent(this, ComposeActivity::class.java)) }
-        binding.defaultButton.setOnClickListener { roleLauncher.launch(DefaultSms.requestIntent(this)) }
+        binding.defaultButton.setOnClickListener { restrictedHelpShown = false; roleLauncher.launch(DefaultSms.requestIntent(this)) }
         binding.archivedButton.setOnClickListener { showArchive(true) }
         A11y.setClickLabel(binding.archivedButton, getString(R.string.archived_open))
         binding.filterInput.setOnItemClickListener { _, _, position, _ ->
@@ -199,10 +209,8 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         // Back from App info: once restricted settings are allowed, carry on asking to be the SMS app.
         if (awaitingRestricted) {
             awaitingRestricted = false
-            if (!DefaultSms.isDefault(this)) {
-                if (DefaultSms.restricted(this)) showRestrictedHelp()
-                else roleLauncher.launch(DefaultSms.requestIntent(this))
-            }
+            // Straight to Android's own question: whether it is allowed now, Android knows, the app does not.
+            if (!DefaultSms.isDefault(this)) roleLauncher.launch(DefaultSms.requestIntent(this))
         }
         if (setupAfterWelcome && Prefs.welcomeSeen(this)) {
             setupAfterWelcome = false

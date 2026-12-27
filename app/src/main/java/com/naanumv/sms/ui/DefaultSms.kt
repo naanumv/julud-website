@@ -23,28 +23,28 @@ object DefaultSms {
         }
 
     /**
-     * True when Android 13+ holds back SMS settings for this app because it was installed from a
-     * downloaded file ("restricted settings"), until the person allows them on App info.
+     * True when Android 13+ may hold back the SMS role because the app was installed from a file
+     * ("restricted settings"). Only how it was installed is known: whether the person has already
+     * allowed restricted settings cannot be read by the app (reading it was why the guide kept coming
+     * back after it was allowed), so the guide is shown only after Android has actually refused.
      */
-    fun restricted(context: Context): Boolean {
+    fun mayBeRestricted(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
-        val downloaded = try {
+        return try {
             val source = context.packageManager.getInstallSourceInfo(context.packageName).packageSource
             source == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE ||
                 source == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
         } catch (e: Exception) {
             false
         }
-        if (!downloaded) return false
-        // Android keeps the person's choice as an app-op; when it can't be read, go by how it was installed.
-        return try {
-            val ops = context.getSystemService(android.app.AppOpsManager::class.java)
-            val mode = ops.unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), context.packageName)
-            mode != android.app.AppOpsManager.MODE_ALLOWED
-        } catch (e: Exception) {
-            true
-        }
     }
+
+    /**
+     * Whether a role request ended with MV SMS as the SMS app. Android answers OK when it gave the role;
+     * the default package it reports can lag behind for a moment, so either says yes.
+     */
+    fun granted(context: Context, resultCode: Int): Boolean =
+        resultCode == android.app.Activity.RESULT_OK || isDefault(context)
 
     /** Opens this app's own App info page, where "Allow restricted settings" is. */
     fun openAppInfo(context: Context) {
