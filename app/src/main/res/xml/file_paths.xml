@@ -4,4 +4,8 @@
     <cache-path
         name="mms"
         path="mms/" />
+    <!-- Sounds added from the phone on Android 8 and 9, played by the phone's notification player. -->
+    <files-path
+        name="sounds"
+        path="sounds/" />
 </paths>

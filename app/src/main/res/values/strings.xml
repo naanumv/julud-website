@@ -416,8 +416,7 @@
     <string name="notify_mode_silent">Silent</string>
     <string name="notify_mode_off">Off, no notifications</string>
     <string name="notify_sound_default">Default sound</string>
-    <string name="notify_sound_row">Sound, vibration and pop-up</string>
-    <string name="notify_change_sound">change sound and vibration</string>
+    <string name="notify_change_sound">choose the sound</string>
     <string name="notify_exceptions">Exceptions</string>
     <string name="notify_no_exceptions">None yet</string>
     <plurals name="notify_exception_count">
@@ -430,7 +429,6 @@
     <string name="notify_no_chats">There are no %1$s chats to add yet.</string>
     <string name="notify_remove_exception">Remove exception</string>
     <string name="notify_change_mode">Own sound, silent or off</string>
-    <string name="notify_change_own_sound">Choose this chat\'s sound and vibration</string>
     <string name="notify_own_sound_is">Own sound: %1$s</string>
     <string name="notify_saved">%1$s: %2$s</string>
     <string name="notify_removed">%1$s removed. It follows %2$s again</string>
@@ -679,4 +677,26 @@
     <string name="update_open_text">Version %1$s is ready. See what\'s new and install it?</string>
     <string name="update_open_see">See the update</string>
     <string name="update_open_later">Later</string>
+    <string name="notify_sound">Sound</string>
+    <string name="notify_vibrate">Vibrate</string>
+    <string name="notify_choose_own_sound">Choose this chat\'s sound</string>
+    <string name="notify_more_options">More options</string>
+    <string name="notify_more_options_summary">Pop up on screen, lock screen and badges, in your phone\'s settings</string>
+    <string name="notify_open_phone_settings">open in phone settings</string>
+    <string name="sound_choose">Choose a sound</string>
+    <string name="sound_for">Sound for %1$s</string>
+    <string name="sound_add_from_phone">Add a sound from your phone</string>
+    <string name="sound_picker_help">Tap a sound to hear it. It is kept when you choose Done.</string>
+    <string name="sound_none">No sound</string>
+    <string name="sound_section_app">MV SMS sounds</string>
+    <string name="sound_section_added">Added from your phone</string>
+    <string name="sound_section_phone">Your phone\'s sounds</string>
+    <string name="sound_play_choose">play and choose</string>
+    <string name="sound_remove">Remove sound</string>
+    <string name="sound_remove_ask">Remove %1$s?</string>
+    <string name="sound_remove_note">A chat or kind of chat using it will play no sound until you choose another.</string>
+    <string name="sound_removed">%1$s removed</string>
+    <string name="sound_added">%1$s added and chosen. Choose Done to keep it.</string>
+    <string name="sound_add_failed">That file could not be added. Choose a sound file under 10 MB.</string>
+    <string name="sound_saved">Sound: %1$s</string>
 </resources>

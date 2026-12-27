@@ -17,8 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings > Notifications, Telegram style: Personal chats, Groups and Service messages, each with
- * its own sound and an Exceptions list. An exception is one chat with its own sound, silent or off.
+ * Settings > Notifications, Telegram style: Personal chats and Service messages, each with its sound (chosen in the
+ * app, from one list), vibration (a switch) and an Exceptions list; the phone's own settings only for the rest
+ * (owner, 2026-12-27: the phone's channel page was confusing). An exception is one chat with its own sound, silent or off.
  */
 class NotificationSettingsActivity : BaseActivity() {
     private lateinit var binding: ActivityPageBinding
@@ -51,11 +52,12 @@ class NotificationSettingsActivity : BaseActivity() {
         ChatAlerts.Type.entries.forEach { type ->
             val typeName = getString(type.title)
             page.heading(typeName)
-            page.row(
-                getString(R.string.notify_sound_row),
-                ChatAlerts.soundName(this, type.channel),
-                getString(R.string.notify_change_sound),
-            ) { openChannel(type.channel) }
+            page.row(getString(R.string.notify_sound), ChatAlerts.soundName(this, type.channel), getString(R.string.notify_change_sound)) {
+                startActivity(SoundPickerActivity.intent(this, type.channel, getString(R.string.sound_for, typeName)))
+            }
+            switch(getString(R.string.notify_vibrate), null, ChatAlerts.vibrates(this, type.channel)) { on ->
+                ChatAlerts.setVibrate(this, type.channel, on)
+            }
             val rules = ChatAlerts.of(this, type)
             page.row(
                 getString(R.string.notify_exceptions),
@@ -71,6 +73,10 @@ class NotificationSettingsActivity : BaseActivity() {
                 ) { editRule(rule) }
             }
             page.button(getString(R.string.notify_add_exception), R.drawable.ic_add, tonal = true) { addException(type) }
+            // Pop-up, lock screen and the rest, in the phone's own settings, set apart and named for what is there.
+            page.row(getString(R.string.notify_more_options), getString(R.string.notify_more_options_summary), getString(R.string.notify_open_phone_settings)) {
+                openChannel(type.channel)
+            }
         }
         // Feedback inside the app, both on by default.
         page.heading(getString(R.string.feedback_section))
@@ -83,7 +89,7 @@ class NotificationSettingsActivity : BaseActivity() {
     }
 
     /** A switch row: TalkBack reads its name, "switch" and on or off; the line under it explains it. */
-    private fun switch(title: String, summary: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    private fun switch(title: String, summary: String?, on: Boolean, onChange: (Boolean) -> Unit) {
         val view = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = title
             isChecked = on
@@ -94,7 +100,7 @@ class NotificationSettingsActivity : BaseActivity() {
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
         }
         page.addView(view)
-        page.note(summary)
+        summary?.let { page.note(it) }
     }
 
     private fun openChannel(channel: String) {
@@ -142,7 +148,9 @@ class NotificationSettingsActivity : BaseActivity() {
 
     private fun editRule(rule: ChatAlerts.ChatRule) {
         val options = mutableListOf<Pair<String, () -> Unit>>()
-        if (rule.mode == ChatAlerts.Mode.OWN_SOUND) options.add(getString(R.string.notify_change_own_sound) to { openChannel(rule.ownChannel) })
+        if (rule.mode == ChatAlerts.Mode.OWN_SOUND) options.add(getString(R.string.notify_choose_own_sound) to {
+            startActivity(SoundPickerActivity.intent(this, rule.ownChannel, getString(R.string.sound_for, rule.name)))
+        })
         options.add(getString(R.string.notify_change_mode) to { chooseMode(listOf(rule.addresses to rule.name), rule.mode) })
         options.add(getString(R.string.notify_remove_exception) to { remove(rule) })
         MaterialAlertDialogBuilder(this)
@@ -163,7 +171,8 @@ class NotificationSettingsActivity : BaseActivity() {
                 val mode = modes[which]
                 val saved = chats.map { (people, name) -> ChatAlerts.set(this, people, name, mode) }
                 binding.root.announceForAccessibility(getString(R.string.notify_saved, title, getString(mode.label)))
-                if (mode == ChatAlerts.Mode.OWN_SOUND && saved.size == 1) openChannel(saved[0].ownChannel)
+                if (mode == ChatAlerts.Mode.OWN_SOUND && saved.size == 1)
+                    startActivity(SoundPickerActivity.intent(this, saved[0].ownChannel, getString(R.string.sound_for, saved[0].name)))
                 else build()
             }
             .setNegativeButton(R.string.cancel, null)

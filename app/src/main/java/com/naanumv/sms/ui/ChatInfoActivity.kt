@@ -163,7 +163,9 @@ class ChatInfoActivity : BaseActivity() {
             getString(R.string.action_change),
         ) { chooseNotification(type, rule) }
         rule?.takeIf { it.mode == ChatAlerts.Mode.OWN_SOUND }?.let { own ->
-            page.row(getString(R.string.notify_change_own_sound), null, getString(R.string.notify_change_sound)) { openChannel(own.ownChannel) }
+            page.row(getString(R.string.notify_sound), ChatAlerts.soundName(this, own.ownChannel), getString(R.string.notify_change_sound)) {
+                startActivity(SoundPickerActivity.intent(this, own.ownChannel, getString(R.string.sound_for, own.name)))
+            }
         }
 
         // Quick replies that belong to this chat: shown first when Quick replies is tapped here.
@@ -264,7 +266,8 @@ class ChatInfoActivity : BaseActivity() {
                     rule?.let { ChatAlerts.remove(this, it.key) }
                 } else {
                     val saved = ChatAlerts.set(this, people, name, modes[which - 1])
-                    if (saved.mode == ChatAlerts.Mode.OWN_SOUND) openChannel(saved.ownChannel)
+                    if (saved.mode == ChatAlerts.Mode.OWN_SOUND)
+                        startActivity(SoundPickerActivity.intent(this, saved.ownChannel, getString(R.string.sound_for, saved.name)))
                 }
                 binding.root.announceForAccessibility(getString(R.string.notify_saved, name, labels[which]))
                 build()
@@ -294,7 +297,6 @@ class ChatInfoActivity : BaseActivity() {
             .show()
     }
 
-    private fun openChannel(channel: String) = open(ChatAlerts.settingsIntent(this, channel))
 
     private fun openChat(number: String) {
         val ctx = applicationContext
