@@ -203,6 +203,29 @@ export const store = {
     return 'JuloodhBot';
   },
 
+  // Telegram channels: in the demo, any name is taken as a channel where the bot is an admin.
+  async telegramChannels() {
+    if (role() !== 'owner') throw new Error('not_allowed');
+    db.channels ||= [{ id: uid(), title: "Juloodh's Articles", username: 'juloodh', active: true }];
+    return { bot: 'JuloodhBot', channels: db.channels.map(c => ({ ...c, state: 'ok' })) };
+  },
+  async channelAction(action, { id, chat, title, active } = {}) {
+    if (role() !== 'owner') throw new Error('not_allowed');
+    db.channels ||= [];
+    const c = db.channels.find(x => x.id === id);
+    if (action === 'add') {
+      const name = String(chat || '').trim().replace(/^(?:https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
+      if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(name) && !/^-100\d{5,}$/.test(name)) throw new Error('bad_name');
+      if (db.channels.some(x => x.username === name)) throw new Error('already');
+      db.channels.push({ id: uid(), title: name, username: /^-/.test(name) ? null : name, active: true });
+    } else if (!c) throw new Error('bad_id');
+    else if (action === 'rename') { if (!String(title || '').trim()) throw new Error('bad_title'); c.title = String(title).trim().slice(0, 80); }
+    else if (action === 'switch') c.active = !!active;
+    else if (action === 'remove') db.channels = db.channels.filter(x => x !== c);
+    save();
+    return { ok: true };
+  },
+
   async topWeek(limit = 5) {
     return (await this.listPosts({ order: 'views', limit })).items.filter(p => p.views > 0);
   },

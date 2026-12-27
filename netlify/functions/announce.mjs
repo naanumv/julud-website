@@ -1,10 +1,10 @@
 // Called by the Studio when an article changes:
 //   { id }                    it was just published: post it to the Telegram
-//                             channel and notify readers (each only once);
-//   { id, action: 'update' }  it was saved again: bring its channel post in
+//                             channels and notify readers (each only once);
+//   { id, action: 'update' }  it was saved again: bring its channel posts in
 //                             step (new title or photo, or removed when the
 //                             article is no longer live);
-//   { id, action: 'remove' }  it is about to be deleted: remove its channel post.
+//   { id, action: 'remove' }  it is about to be deleted: remove its channel posts.
 // Only signed-in people who may edit that article can call it.
 import { keyHeaders } from '../shared/db.js';
 import { announceAll } from '../shared/announce.js';

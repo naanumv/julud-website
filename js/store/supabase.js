@@ -186,6 +186,25 @@ export const store = {
     return out.username;
   },
 
+  // ----- Telegram channels (owner only; the server checks) -----
+  // { bot, channels: [{ id, title, username, active, state }] }; state is
+  // 'ok', 'not_admin' or 'missing' (whether the bot can post there now).
+  async telegramChannels() {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/channels', { headers: { Authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) throw new Error(out.error || 'channels');
+    return out;
+  },
+  // action: 'add' { chat }, 'rename' { id, title }, 'switch' { id, active }, 'remove' { id }.
+  async channelAction(action, fields) {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/channels', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...fields }) }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok || !out.ok) throw new Error(out.error || 'channels');
+    return out;
+  },
+
   // ----- Reading activity -----
   // Most read this week: ids from top_week, then those articles in that order.
   async topWeek(limit = 5) {

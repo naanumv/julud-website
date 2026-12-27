@@ -323,6 +323,128 @@ export async function pageEditView(box, id) {
   titleEl.focus();
 }
 
+// ----- Telegram channels (owner only) -----
+// The channels new articles are posted to. Each change is saved at once and
+// its answer appears (and is read out) under the list; the Save settings button is not needed.
+const CHANNEL_ERRORS = {
+  bad_name: 'channel_err_name', missing: 'channel_err_missing', not_admin: 'channel_err_not_admin', not_channel: 'channel_err_not_channel',
+  already: 'channel_err_already', no_table: 'channel_err_setup', bad_title: 'channel_err_title', not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram', not_allowed: 'bot_err_not_allowed',
+};
+const channelError = e => t(CHANNEL_ERRORS[e.message] || 'bot_connect_failed');
+
+function wireChannels(form) {
+  const list = form.querySelector('[data-channels]');
+  const input = form.querySelector('[data-channel-new]');
+  const addBtn = form.querySelector('[data-channel-add]');
+  const result = form.querySelector('[data-channel-result]');
+  const say = (cls, text) => { result.className = 'inline-result ' + cls; result.textContent = text; };
+  const where = c => c.username ? '@' + c.username : t('channel_private');
+  const state = c => t(c.state === 'missing' ? 'channel_state_missing' : c.state === 'not_admin' ? 'channel_state_not_admin' : c.active ? 'channel_state_on' : 'channel_state_off');
+  let channels = [];
+
+  const draw = () => {
+    list.removeAttribute('aria-busy');
+    list.innerHTML = channels.length ? channels.map(c => `
+      <li class="channel ${c.state !== 'ok' ? 'needs-bot' : ''}" data-id="${esc(c.id)}">
+        <div class="channel-text">
+          <strong dir="auto">${esc(c.title)}</strong>
+          <span class="channel-where" dir="ltr">${esc(where(c))}</span>
+          <span class="channel-state ${c.state !== 'ok' ? 'warn' : c.active ? 'on' : ''}">${esc(state(c))}</span>
+        </div>
+        <label class="switch"><input type="checkbox" role="switch" data-act="switch" ${c.active ? 'checked' : ''} aria-label="${esc(t('channel_switch_one', { name: c.title }))}"><span aria-hidden="true">${esc(t('channel_switch'))}</span></label>
+        <div class="row-btns">
+          <button type="button" class="btn ghost" data-act="rename" aria-label="${esc(t('channel_rename_one', { name: c.title }))}">${icon('edit')}<span>${esc(t('channel_rename'))}</span></button>
+          <button type="button" class="btn ghost danger" data-act="remove" aria-label="${esc(t('channel_remove_one', { name: c.title }))}">${icon('trash')}<span>${esc(t('remove'))}</span></button>
+        </div>
+      </li>`).join('') : `<li class="hint">${esc(t('channel_none'))}</li>`;
+  };
+  const load = async () => {
+    const out = await app.store.telegramChannels();
+    channels = out.channels;
+    if (out.bot) form.querySelector('[data-channel-how]').textContent = t('channel_how', { bot: '@' + out.bot });
+    draw();
+  };
+  // After a change, focus goes back to the same control in the redrawn list.
+  const refocus = (id, act) => ([...list.querySelectorAll('[data-id]')].find(li => li.dataset.id === id)?.querySelector(`[data-act="${act}"]`) || input).focus();
+
+  load().catch(e => { list.removeAttribute('aria-busy'); list.innerHTML = ''; say('error', channelError(e)); });
+
+  const add = async () => {
+    const chat = input.value.trim();
+    if (!chat) { say('error', t('channel_err_name')); input.focus(); return; }
+    addBtn.setAttribute('aria-busy', 'true');
+    addBtn.disabled = true;
+    say('', t('channel_adding'));
+    try {
+      const out = await app.store.channelAction('add', { chat });
+      input.value = '';
+      await load();
+      say('ok', t('channel_added', { name: out.title || chat }));
+    } catch (e) { say('error', channelError(e)); }
+    addBtn.disabled = false;
+    addBtn.removeAttribute('aria-busy');
+    input.focus();
+  };
+  addBtn.addEventListener('click', add);
+  // Enter in this box adds the channel; it does not save the whole page.
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+
+  list.addEventListener('change', async e => {
+    const box = e.target.closest('[data-act="switch"]');
+    if (!box) return;
+    const c = channels.find(x => x.id === box.closest('[data-id]').dataset.id);
+    const active = box.checked;
+    box.setAttribute('aria-busy', 'true');
+    try {
+      await app.store.channelAction('switch', { id: c.id, active });
+      c.active = active;
+      draw();
+      say('ok', t(active ? 'channel_now_on' : 'channel_now_off', { name: c.title }));
+    } catch (err) { box.checked = !active; say('error', channelError(err)); }
+    box.removeAttribute('aria-busy');
+    refocus(c.id, 'switch');
+  });
+
+  list.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const c = channels.find(x => x.id === btn.closest('[data-id]').dataset.id);
+    if (btn.dataset.act === 'rename') {
+      const title = await modal({
+        title: t('channel_rename_one', { name: c.title }),
+        body: `<label class="field"><span>${esc(t('channel_name'))}</span><input name="channel_title" value="${esc(c.title)}" maxlength="80" dir="auto" required><small>${esc(t('channel_name_hint'))}</small></label>`,
+        actions: [{ label: t('cancel'), value: null }, {
+          label: t('save'), kind: 'primary', value: dlg => dlg.querySelector('[name="channel_title"]').value.trim(),
+          validate: dlg => !!dlg.querySelector('[name="channel_title"]').value.trim(),
+        }],
+        onOpen: dlg => {
+          const field = dlg.querySelector('[name="channel_title"]');
+          field.select();
+          // Enter saves the new name.
+          field.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); dlg.querySelector('.modal-actions .primary').click(); } });
+        },
+      });
+      if (!title || title === c.title) return;
+      try {
+        await app.store.channelAction('rename', { id: c.id, title });
+        c.title = title;
+        draw();
+        say('ok', t('channel_renamed', { name: title }));
+      } catch (err) { say('error', channelError(err)); }
+      refocus(c.id, 'rename');
+    } else if (btn.dataset.act === 'remove') {
+      if (!(await confirmDialog(t('channel_remove_confirm', { name: c.title }), t('remove'), true))) return;
+      try {
+        await app.store.channelAction('remove', { id: c.id });
+        channels = channels.filter(x => x !== c);
+        draw();
+        say('ok', t('channel_removed', { name: c.title }));
+      } catch (err) { say('error', channelError(err)); }
+      input.focus();
+    }
+  });
+}
+
 // ----- Site settings -----
 export async function siteView(box) {
   setMeta(t('site_settings'));
@@ -366,6 +488,16 @@ export async function siteView(box) {
     <fieldset class="opts"><legend>${esc(t('telegram_channel'))}</legend>
       <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
       <p class="hint">${esc(t('telegram_hint'))}</p>
+      ${isOwner() ? `<section class="channels" aria-labelledby="channels-title">
+        <h2 class="opts-sub" id="channels-title">${esc(t('channels_title'))}</h2>
+        <p class="hint" data-channel-how>${esc(t('channel_how', { bot: t('channel_the_bot') }))}</p>
+        <ul class="channel-list" data-channels aria-busy="true"><li class="hint">${esc(t('channel_loading'))}</li></ul>
+        <div class="channel-add">
+          <label class="field"><span>${esc(t('channel_add_label'))}</span><input data-channel-new dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@" aria-describedby="channel-add-hint"><small id="channel-add-hint">${esc(t('channel_add_hint'))}</small></label>
+          <button type="button" class="btn" data-channel-add>${icon('plus')}<span>${esc(t('channel_add'))}</span></button>
+        </div>
+        <p class="inline-result" role="status" data-channel-result></p>
+      </section>` : ''}
       <p class="opts-sub"><strong>${esc(t('tg_bot'))}</strong></p>
       ${isOwner() ? `<label class="switch"><input type="checkbox" role="switch" data-bot-switch disabled><span>${esc(t('bot_switch'))}</span></label>
       <small class="hint">${esc(t('connect_bot_hint'))}</small>
@@ -422,6 +554,7 @@ export async function siteView(box) {
       botSwitch.removeAttribute('aria-busy');
     });
   }
+  if (isOwner()) wireChannels(form);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }

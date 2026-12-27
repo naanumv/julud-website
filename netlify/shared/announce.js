@@ -1,4 +1,4 @@
-// When an article goes live: post it to the Telegram channel, notify
+// When an article goes live: post it to the Telegram channels, notify
 // readers who turned notifications on, and have it read aloud in the
 // writer's own voice when they set one up. Each happens once per article and
 // does nothing when it is not set up or is switched off in Site settings.

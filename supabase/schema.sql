@@ -98,6 +98,8 @@ alter table public.site_settings add column if not exists logo_url text;
 alter table public.site_settings add column if not exists logo_alt text not null default '';
 alter table public.site_settings add column if not exists telegram_on boolean not null default true;
 alter table public.site_settings add column if not exists push_on boolean not null default true;
+-- Set once the single channel of earlier versions has moved into the channel list.
+alter table public.site_settings add column if not exists channels_moved boolean not null default false;
 alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
 
@@ -158,10 +160,10 @@ create table if not exists public.posts (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
--- When the article was posted to the Telegram channel (set only by the site's server).
+-- When the article was posted to the Telegram channels (set only by the site's server).
 alter table public.posts add column if not exists telegram_sent_at timestamptz;
--- The article's post in the Telegram channel, so title and photo changes can
--- update it and deleting the article can remove it.
+-- Earlier versions posted to one channel and kept the article's post here.
+-- These move once into channel_posts (below) and are not used after that.
 alter table public.posts add column if not exists telegram_message_id bigint;
 alter table public.posts add column if not exists telegram_photo      text;
 alter table public.posts add column if not exists telegram_hash       text;
@@ -202,6 +204,34 @@ create table if not exists public.telegram_sessions (
   prompt_message_id bigint,
   parts             jsonb not null default '[]'::jsonb,
   expires_at        timestamptz not null default now() + interval '1 hour'
+);
+
+-- The Telegram channels the site posts to, set in Site settings by the owner.
+-- chat_id is the channel's number (or @name); username its public @name, for
+-- links. A channel that is off gets no new articles, but its posts still follow
+-- edits and removals. Only the site's server (secret key) reads or writes it.
+create table if not exists public.telegram_channels (
+  id         uuid primary key default gen_random_uuid(),
+  chat_id    text not null unique,
+  username   text,
+  title      text not null default '',
+  active     boolean not null default true,
+  position   int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- Each article's post in each channel, so title and photo changes can update
+-- it and deleting the article can remove it, with the audio sent under it.
+-- Removing a channel from the list forgets its posts (they stay in Telegram).
+create table if not exists public.channel_posts (
+  post_id    uuid not null references public.posts (id) on delete cascade,
+  channel_id uuid not null references public.telegram_channels (id) on delete cascade,
+  message_id bigint,
+  photo      text,
+  hash       text,
+  audio_id   bigint,
+  sent_at    timestamptz not null default now(),
+  primary key (post_id, channel_id)
 );
 
 -- Readers who turned on notifications for new articles (web push). Only the
@@ -454,7 +484,11 @@ alter table public.telegram_accounts enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.push_keys enable row level security;
 alter table public.voices enable row level security;
+alter table public.telegram_channels enable row level security;
+alter table public.channel_posts enable row level security;
 revoke all on public.push_keys from anon, authenticated;
+revoke all on public.telegram_channels from anon, authenticated;
+revoke all on public.channel_posts from anon, authenticated;
 -- Linked Telegram accounts: each writer may see their own (to tell them apart
 -- and unlink one). Linking and refreshing happen only on the site's server.
 revoke insert, update, delete on public.telegram_accounts from anon, authenticated;
