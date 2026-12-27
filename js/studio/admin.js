@@ -323,23 +323,60 @@ export async function pageEditView(box, id) {
   titleEl.focus();
 }
 
-// ----- Telegram channels (owner only) -----
+// ----- Telegram and Viber channel lists (owner only) -----
 // The channels new articles are posted to. Each change is saved at once and
-// its answer appears (and is read out) under the list; the Save settings button is not needed.
+// its answer appears (and is read out) under the list; the Save settings
+// button is not needed. Telegram channels are added by name once the bot is an
+// admin there; Viber channels by the channel's own token, which never comes back.
 const CHANNEL_ERRORS = {
   bad_name: 'channel_err_name', missing: 'channel_err_missing', not_admin: 'channel_err_not_admin', not_channel: 'channel_err_not_channel',
-  already: 'channel_err_already', no_table: 'channel_err_setup', bad_title: 'channel_err_title', not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram', not_allowed: 'bot_err_not_allowed',
+  already: 'channel_err_already', no_table: 'channel_err_setup', bad_title: 'channel_err_title', not_set_up: 'bot_err_not_set_up', telegram: 'bot_err_telegram',
+  not_allowed: 'bot_err_not_allowed', bad_token: 'viber_err_token', token_refused: 'viber_err_refused', no_admin: 'viber_err_no_admin',
 };
 const channelError = e => t(CHANNEL_ERRORS[e.message] || 'bot_connect_failed');
 
-function wireChannels(form) {
-  const list = form.querySelector('[data-channels]');
-  const input = form.querySelector('[data-channel-new]');
-  const addBtn = form.querySelector('[data-channel-add]');
-  const result = form.querySelector('[data-channel-result]');
+const CHANNEL_KINDS = {
+  telegram: {
+    title: 'channels_title', how: 'channel_how', addLabel: 'channel_add_label', addHint: 'channel_add_hint', placeholder: '@', field: 'chat',
+    load: async () => { const out = await app.store.telegramChannels(); return { list: out.channels, bot: out.bot }; },
+    act: (action, fields) => app.store.channelAction(action, fields),
+    where: c => c.username ? '@' + c.username : t('channel_private'),
+    problem: { missing: 'channel_state_missing', not_admin: 'channel_state_not_admin' },
+  },
+  viber: {
+    title: 'viber_channels_title', how: 'viber_how', addLabel: 'viber_add_label', addHint: 'viber_add_hint', placeholder: '', field: 'token',
+    load: async () => ({ list: (await app.store.viberChannels()).channels }),
+    act: (action, fields) => app.store.viberAction(action, fields),
+    where: () => '',
+    problem: { token_refused: 'viber_state_refused', no_admin: 'viber_state_no_admin' },
+    // Which superadmin the channel's posts are sent as.
+    extra: c => c.admins.length ? `<label class="field channel-sender"><span>${esc(t('viber_sender_one', { name: c.title }))}</span>
+      <select data-act="sender">${c.admins.map(a => `<option value="${esc(a.id)}" ${a.id === c.sender ? 'selected' : ''}>${esc(a.name || a.id)}</option>`).join('')}</select></label>` : '',
+  },
+};
+
+function channelSection(kind) {
+  const k = CHANNEL_KINDS[kind];
+  return `<section class="channels" data-channel-kind="${kind}" aria-labelledby="${kind}-channels-title">
+    <h2 class="opts-sub" id="${kind}-channels-title">${esc(t(k.title))}</h2>
+    <p class="hint" data-channel-how>${esc(t(k.how, { bot: t('channel_the_bot') }))}</p>
+    <ul class="channel-list" data-channels aria-busy="true"><li class="hint">${esc(t('channel_loading'))}</li></ul>
+    <div class="channel-add">
+      <label class="field"><span>${esc(t(k.addLabel))}</span><input data-channel-new dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${k.placeholder}" aria-describedby="${kind}-add-hint"><small id="${kind}-add-hint">${esc(t(k.addHint))}</small></label>
+      <button type="button" class="btn" data-channel-add>${icon('plus')}<span>${esc(t('channel_add'))}</span></button>
+    </div>
+    <p class="inline-result" role="status" data-channel-result></p>
+  </section>`;
+}
+
+function wireChannels(section) {
+  const k = CHANNEL_KINDS[section.dataset.channelKind];
+  const list = section.querySelector('[data-channels]');
+  const input = section.querySelector('[data-channel-new]');
+  const addBtn = section.querySelector('[data-channel-add]');
+  const result = section.querySelector('[data-channel-result]');
   const say = (cls, text) => { result.className = 'inline-result ' + cls; result.textContent = text; };
-  const where = c => c.username ? '@' + c.username : t('channel_private');
-  const state = c => t(c.state === 'missing' ? 'channel_state_missing' : c.state === 'not_admin' ? 'channel_state_not_admin' : c.active ? 'channel_state_on' : 'channel_state_off');
+  const state = c => t(k.problem[c.state] || (c.active ? 'channel_state_on' : 'channel_state_off'));
   let channels = [];
 
   const draw = () => {
@@ -348,10 +385,11 @@ function wireChannels(form) {
       <li class="channel ${c.state !== 'ok' ? 'needs-bot' : ''}" data-id="${esc(c.id)}">
         <div class="channel-text">
           <strong dir="auto">${esc(c.title)}</strong>
-          <span class="channel-where" dir="ltr">${esc(where(c))}</span>
+          ${k.where(c) ? `<span class="channel-where" dir="ltr">${esc(k.where(c))}</span>` : ''}
           <span class="channel-state ${c.state !== 'ok' ? 'warn' : c.active ? 'on' : ''}">${esc(state(c))}</span>
         </div>
         <label class="switch"><input type="checkbox" role="switch" data-act="switch" ${c.active ? 'checked' : ''} aria-label="${esc(t('channel_switch_one', { name: c.title }))}"><span aria-hidden="true">${esc(t('channel_switch'))}</span></label>
+        ${k.extra ? k.extra(c) : ''}
         <div class="row-btns">
           <button type="button" class="btn ghost" data-act="rename" aria-label="${esc(t('channel_rename_one', { name: c.title }))}">${icon('edit')}<span>${esc(t('channel_rename'))}</span></button>
           <button type="button" class="btn ghost danger" data-act="remove" aria-label="${esc(t('channel_remove_one', { name: c.title }))}">${icon('trash')}<span>${esc(t('remove'))}</span></button>
@@ -359,27 +397,28 @@ function wireChannels(form) {
       </li>`).join('') : `<li class="hint">${esc(t('channel_none'))}</li>`;
   };
   const load = async () => {
-    const out = await app.store.telegramChannels();
-    channels = out.channels;
-    if (out.bot) form.querySelector('[data-channel-how]').textContent = t('channel_how', { bot: '@' + out.bot });
+    const out = await k.load();
+    channels = out.list;
+    if (out.bot) section.querySelector('[data-channel-how]').textContent = t(k.how, { bot: '@' + out.bot });
     draw();
   };
   // After a change, focus goes back to the same control in the redrawn list.
   const refocus = (id, act) => ([...list.querySelectorAll('[data-id]')].find(li => li.dataset.id === id)?.querySelector(`[data-act="${act}"]`) || input).focus();
+  const find = el => channels.find(x => x.id === el.closest('[data-id]').dataset.id);
 
   load().catch(e => { list.removeAttribute('aria-busy'); list.innerHTML = ''; say('error', channelError(e)); });
 
   const add = async () => {
-    const chat = input.value.trim();
-    if (!chat) { say('error', t('channel_err_name')); input.focus(); return; }
+    const value = input.value.trim();
+    if (!value) { say('error', t(k.field === 'token' ? 'viber_err_token' : 'channel_err_name')); input.focus(); return; }
     addBtn.setAttribute('aria-busy', 'true');
     addBtn.disabled = true;
     say('', t('channel_adding'));
     try {
-      const out = await app.store.channelAction('add', { chat });
+      const out = await k.act('add', { [k.field]: value });
       input.value = '';
       await load();
-      say('ok', t('channel_added', { name: out.title || chat }));
+      say('ok', t('channel_added', { name: out.title || value }));
     } catch (e) { say('error', channelError(e)); }
     addBtn.disabled = false;
     addBtn.removeAttribute('aria-busy');
@@ -390,25 +429,34 @@ function wireChannels(form) {
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
 
   list.addEventListener('change', async e => {
-    const box = e.target.closest('[data-act="switch"]');
-    if (!box) return;
-    const c = channels.find(x => x.id === box.closest('[data-id]').dataset.id);
-    const active = box.checked;
-    box.setAttribute('aria-busy', 'true');
-    try {
-      await app.store.channelAction('switch', { id: c.id, active });
-      c.active = active;
-      draw();
-      say('ok', t(active ? 'channel_now_on' : 'channel_now_off', { name: c.title }));
-    } catch (err) { box.checked = !active; say('error', channelError(err)); }
-    box.removeAttribute('aria-busy');
-    refocus(c.id, 'switch');
+    const el = e.target.closest('[data-act="switch"], [data-act="sender"]');
+    if (!el) return;
+    const c = find(el);
+    el.setAttribute('aria-busy', 'true');
+    if (el.dataset.act === 'switch') {
+      const active = el.checked;
+      try {
+        await k.act('switch', { id: c.id, active });
+        c.active = active;
+        draw();
+        say('ok', t(active ? 'channel_now_on' : 'channel_now_off', { name: c.title }));
+      } catch (err) { el.checked = !active; say('error', channelError(err)); }
+    } else {
+      try {
+        await k.act('sender', { id: c.id, sender: el.value });
+        c.sender = el.value;
+        draw();
+        say('ok', t('viber_sender_saved', { name: c.admins.find(a => a.id === c.sender)?.name || '', channel: c.title }));
+      } catch (err) { el.value = c.sender; say('error', channelError(err)); }
+    }
+    el.removeAttribute('aria-busy');
+    refocus(c.id, el.dataset.act);
   });
 
   list.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
-    const c = channels.find(x => x.id === btn.closest('[data-id]').dataset.id);
+    const c = find(btn);
     if (btn.dataset.act === 'rename') {
       const title = await modal({
         title: t('channel_rename_one', { name: c.title }),
@@ -426,7 +474,7 @@ function wireChannels(form) {
       });
       if (!title || title === c.title) return;
       try {
-        await app.store.channelAction('rename', { id: c.id, title });
+        await k.act('rename', { id: c.id, title });
         c.title = title;
         draw();
         say('ok', t('channel_renamed', { name: title }));
@@ -435,36 +483,13 @@ function wireChannels(form) {
     } else if (btn.dataset.act === 'remove') {
       if (!(await confirmDialog(t('channel_remove_confirm', { name: c.title }), t('remove'), true))) return;
       try {
-        await app.store.channelAction('remove', { id: c.id });
+        await k.act('remove', { id: c.id });
         channels = channels.filter(x => x !== c);
         draw();
         say('ok', t('channel_removed', { name: c.title }));
       } catch (err) { say('error', channelError(err)); }
       input.focus();
     }
-  });
-}
-
-// ----- Viber channel (owner only) -----
-// Shows whether the channel is connected, and lets the owner choose which of
-// its superadmins the posts are sent as. A choice is saved at once.
-function wireViber(form) {
-  const status = form.querySelector('[data-viber-status]');
-  const field = form.querySelector('[data-viber-sender-field]');
-  const select = form.querySelector('[data-viber-sender]');
-  const result = form.querySelector('[data-viber-result]');
-  const say = (el, cls, text) => { el.className = 'inline-result ' + cls; el.textContent = text; };
-  app.store.viberStatus().then(v => {
-    if (!v.admins.length) { say(status, 'error', t('viber_no_admin')); return; }
-    say(status, 'ok', t('viber_connected', { name: v.name }));
-    select.innerHTML = v.admins.map(a => `<option value="${esc(a.id)}" ${a.id === v.sender ? 'selected' : ''}>${esc(a.name || a.id)}</option>`).join('');
-    field.hidden = false;
-  }).catch(e => say(status, 'error', t({ not_set_up: 'viber_not_set_up', viber: 'viber_token_refused', not_allowed: 'bot_err_not_allowed' }[e.message] || 'bot_connect_failed')));
-  select.addEventListener('change', async () => {
-    const name = select.selectedOptions[0].textContent;
-    select.setAttribute('aria-busy', 'true');
-    try { await app.store.setViberSender(select.value); say(result, 'ok', t('viber_sender_saved', { name })); } catch (e) { say(result, 'error', t(e.message === 'no_table' ? 'channel_err_setup' : 'bot_connect_failed')); }
-    select.removeAttribute('aria-busy');
   });
 }
 
@@ -511,16 +536,7 @@ export async function siteView(box) {
     <fieldset class="opts"><legend>${esc(t('telegram_channel'))}</legend>
       <label class="switch"><input type="checkbox" name="telegram_on" ${s.telegram_on !== false ? 'checked' : ''}><span>${esc(t('telegram_toggle'))}</span></label>
       <p class="hint">${esc(t('telegram_hint'))}</p>
-      ${isOwner() ? `<section class="channels" aria-labelledby="channels-title">
-        <h2 class="opts-sub" id="channels-title">${esc(t('channels_title'))}</h2>
-        <p class="hint" data-channel-how>${esc(t('channel_how', { bot: t('channel_the_bot') }))}</p>
-        <ul class="channel-list" data-channels aria-busy="true"><li class="hint">${esc(t('channel_loading'))}</li></ul>
-        <div class="channel-add">
-          <label class="field"><span>${esc(t('channel_add_label'))}</span><input data-channel-new dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@" aria-describedby="channel-add-hint"><small id="channel-add-hint">${esc(t('channel_add_hint'))}</small></label>
-          <button type="button" class="btn" data-channel-add>${icon('plus')}<span>${esc(t('channel_add'))}</span></button>
-        </div>
-        <p class="inline-result" role="status" data-channel-result></p>
-      </section>` : ''}
+      ${isOwner() ? channelSection('telegram') : ''}
       <p class="opts-sub"><strong>${esc(t('tg_bot'))}</strong></p>
       ${isOwner() ? `<label class="switch"><input type="checkbox" role="switch" data-bot-switch disabled><span>${esc(t('bot_switch'))}</span></label>
       <small class="hint">${esc(t('connect_bot_hint'))}</small>
@@ -529,9 +545,7 @@ export async function siteView(box) {
     <fieldset class="opts"><legend>${esc(t('viber_channel'))}</legend>
       <label class="switch"><input type="checkbox" name="viber_on" ${s.viber_on !== false ? 'checked' : ''}><span>${esc(t('viber_toggle'))}</span></label>
       <p class="hint">${esc(t('viber_hint'))}</p>
-      ${isOwner() ? `<p class="inline-result" role="status" data-viber-status>${esc(t('viber_checking'))}</p>
-      <label class="field" data-viber-sender-field hidden><span>${esc(t('viber_sender'))}</span><select data-viber-sender aria-describedby="viber-sender-hint"></select><small id="viber-sender-hint">${esc(t('viber_sender_hint'))}</small></label>
-      <p class="inline-result" role="status" data-viber-result></p>` : ''}
+      ${isOwner() ? channelSection('viber') : ''}
     </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
@@ -584,7 +598,7 @@ export async function siteView(box) {
       botSwitch.removeAttribute('aria-busy');
     });
   }
-  if (isOwner()) { wireChannels(form); wireViber(form); }
+  form.querySelectorAll('[data-channel-kind]').forEach(wireChannels);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }

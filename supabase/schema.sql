@@ -98,8 +98,10 @@ alter table public.site_settings add column if not exists logo_url text;
 alter table public.site_settings add column if not exists logo_alt text not null default '';
 alter table public.site_settings add column if not exists telegram_on boolean not null default true;
 alter table public.site_settings add column if not exists push_on boolean not null default true;
--- Post new articles to the Viber channel too (when VIBER_AUTH_TOKEN is set on Netlify).
+-- Post new articles to the Viber channels too (listed in Site settings).
 alter table public.site_settings add column if not exists viber_on boolean not null default true;
+-- Set once a channel from the VIBER_AUTH_TOKEN setting has moved into the Viber channel list.
+alter table public.site_settings add column if not exists viber_moved boolean not null default false;
 -- Set once the single channel of earlier versions has moved into the channel list.
 alter table public.site_settings add column if not exists channels_moved boolean not null default false;
 alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');
@@ -169,7 +171,7 @@ alter table public.posts add column if not exists telegram_sent_at timestamptz;
 alter table public.posts add column if not exists telegram_message_id bigint;
 alter table public.posts add column if not exists telegram_photo      text;
 alter table public.posts add column if not exists telegram_hash       text;
--- When the article was posted to the Viber channel (set only by the site's
+-- When the article was posted to the Viber channels (set only by the site's
 -- server). Viber can't change or remove a post afterwards, so it is posted once.
 alter table public.posts add column if not exists viber_sent_at timestamptz;
 -- When readers were notified (web push), also set only by the site's server.
@@ -239,12 +241,28 @@ create table if not exists public.channel_posts (
   primary key (post_id, channel_id)
 );
 
--- Which of the Viber channel's superadmins the site's posts are sent as,
--- chosen by the owner in Site settings. Exactly one row (id = 1). Only the
--- site's server (secret key) reads or writes it.
-create table if not exists public.viber_settings (
-  id     int primary key default 1 check (id = 1),
-  sender text
+-- The Viber channels the site posts to, set in Site settings by the owner.
+-- token is the channel's own key from its Developer Tools: it is secret, so
+-- only the site's server (secret key) reads or writes this table, and the
+-- owner's screen never gets it back. sender is the superadmin posts are sent as.
+create table if not exists public.viber_channels (
+  id         uuid primary key default gen_random_uuid(),
+  token      text not null unique,
+  title      text not null default '',
+  sender     text,
+  active     boolean not null default true,
+  position   int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- Which Viber channels each article was posted to, so each gets it once and a
+-- channel that failed is tried again. Only the site's server uses it.
+create table if not exists public.viber_posts (
+  post_id    uuid not null references public.posts (id) on delete cascade,
+  channel_id uuid not null references public.viber_channels (id) on delete cascade,
+  sent       boolean not null default false,
+  sent_at    timestamptz not null default now(),
+  primary key (post_id, channel_id)
 );
 
 -- Readers who turned on notifications for new articles (web push). Only the
@@ -500,11 +518,13 @@ alter table public.push_keys enable row level security;
 alter table public.voices enable row level security;
 alter table public.telegram_channels enable row level security;
 alter table public.channel_posts enable row level security;
-alter table public.viber_settings enable row level security;
+alter table public.viber_channels enable row level security;
+alter table public.viber_posts enable row level security;
 revoke all on public.push_keys from anon, authenticated;
 revoke all on public.telegram_channels from anon, authenticated;
 revoke all on public.channel_posts from anon, authenticated;
-revoke all on public.viber_settings from anon, authenticated;
+revoke all on public.viber_channels from anon, authenticated;
+revoke all on public.viber_posts from anon, authenticated;
 -- Linked Telegram accounts: each writer may see their own (to tell them apart
 -- and unlink one). Linking and refreshing happen only on the site's server.
 revoke insert, update, delete on public.telegram_accounts from anon, authenticated;

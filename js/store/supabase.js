@@ -205,20 +205,23 @@ export const store = {
     return out;
   },
 
-  // ----- Viber channel (owner only; the server checks) -----
-  // { name, admins: [{ id, name }], sender } of the Viber channel.
-  async viberStatus() {
+  // ----- Viber channels (owner only; the server checks) -----
+  // { channels: [{ id, title, active, state, admins: [{ id, name }], sender }] };
+  // state is 'ok', 'token_refused' or 'no_admin'. Tokens never come back.
+  async viberChannels() {
     const { data } = await sb.auth.getSession();
     const res = await fetch('/api/viber/admin', { headers: { Authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
     const out = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) throw new Error(out.error || 'viber');
     return out;
   },
-  async setViberSender(sender) {
+  // action: 'add' { token }, 'rename' { id, title }, 'switch' { id, active }, 'sender' { id, sender }, 'remove' { id }.
+  async viberAction(action, fields) {
     const { data } = await sb.auth.getSession();
-    const res = await fetch('/api/viber/admin', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sender }) }).catch(() => null);
+    const res = await fetch('/api/viber/admin', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...fields }) }).catch(() => null);
     const out = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok || !out.ok) throw new Error(out.error || 'viber');
+    return out;
   },
 
   // ----- Reading activity -----

@@ -203,15 +203,30 @@ export const store = {
     return 'JuloodhBot';
   },
 
-  // Viber channel: in the demo, a channel with two superadmins.
-  async viberStatus() {
+  // Viber channels: in the demo, any token of 10 or more letters and numbers
+  // is taken as a channel with two superadmins.
+  async viberChannels() {
     if (role() !== 'owner') throw new Error('not_allowed');
     const admins = [{ id: 'v-1', name: 'Naanu' }, { id: 'v-2', name: 'Juloodh' }];
-    return { name: "Juloodh's Articles", admins, sender: admins.find(a => a.id === db.viber_sender)?.id || admins[0].id };
+    db.viber ||= [{ id: uid(), token: 'demo-token-1', title: "Juloodh's Articles", active: true, sender: 'v-1' }];
+    return { channels: db.viber.map(({ token, ...c }) => ({ ...c, state: 'ok', admins })) };
   },
-  async setViberSender(sender) {
+  async viberAction(action, { id, token, title, active, sender } = {}) {
     if (role() !== 'owner') throw new Error('not_allowed');
-    db.viber_sender = sender; save();
+    db.viber ||= [];
+    const c = db.viber.find(x => x.id === id);
+    if (action === 'add') {
+      const tok = String(token || '').trim();
+      if (!/^[A-Za-z0-9_-]{10,200}$/.test(tok)) throw new Error('bad_token');
+      if (db.viber.some(x => x.token === tok)) throw new Error('already');
+      db.viber.push({ id: uid(), token: tok, title: 'Viber channel ' + (db.viber.length + 1), active: true, sender: 'v-1' });
+    } else if (!c) throw new Error('bad_id');
+    else if (action === 'rename') { if (!String(title || '').trim()) throw new Error('bad_title'); c.title = String(title).trim().slice(0, 80); }
+    else if (action === 'switch') c.active = !!active;
+    else if (action === 'sender') c.sender = sender;
+    else if (action === 'remove') db.viber = db.viber.filter(x => x !== c);
+    save();
+    return { ok: true, title: db.viber.at(-1)?.title };
   },
 
   // Telegram channels: in the demo, any name is taken as a channel where the bot is an admin.

@@ -685,6 +685,7 @@ h2.opts-sub { font: 700 1rem var(--sans); }
 .channel-state.on { color: var(--ok); }
 .channel-state.warn { color: var(--live); }
 .channel .switch { padding: 0; }
+.channel-sender { flex: 1 1 200px; margin: 0; }
 .channel-add { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
 .channel-add .field { flex: 1 1 260px; margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
