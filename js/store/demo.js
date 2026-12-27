@@ -203,6 +203,17 @@ export const store = {
     return 'JuloodhBot';
   },
 
+  // Viber channel: in the demo, a channel with two superadmins.
+  async viberStatus() {
+    if (role() !== 'owner') throw new Error('not_allowed');
+    const admins = [{ id: 'v-1', name: 'Naanu' }, { id: 'v-2', name: 'Juloodh' }];
+    return { name: "Juloodh's Articles", admins, sender: admins.find(a => a.id === db.viber_sender)?.id || admins[0].id };
+  },
+  async setViberSender(sender) {
+    if (role() !== 'owner') throw new Error('not_allowed');
+    db.viber_sender = sender; save();
+  },
+
   // Telegram channels: in the demo, any name is taken as a channel where the bot is an admin.
   async telegramChannels() {
     if (role() !== 'owner') throw new Error('not_allowed');

@@ -445,6 +445,29 @@ function wireChannels(form) {
   });
 }
 
+// ----- Viber channel (owner only) -----
+// Shows whether the channel is connected, and lets the owner choose which of
+// its superadmins the posts are sent as. A choice is saved at once.
+function wireViber(form) {
+  const status = form.querySelector('[data-viber-status]');
+  const field = form.querySelector('[data-viber-sender-field]');
+  const select = form.querySelector('[data-viber-sender]');
+  const result = form.querySelector('[data-viber-result]');
+  const say = (el, cls, text) => { el.className = 'inline-result ' + cls; el.textContent = text; };
+  app.store.viberStatus().then(v => {
+    if (!v.admins.length) { say(status, 'error', t('viber_no_admin')); return; }
+    say(status, 'ok', t('viber_connected', { name: v.name }));
+    select.innerHTML = v.admins.map(a => `<option value="${esc(a.id)}" ${a.id === v.sender ? 'selected' : ''}>${esc(a.name || a.id)}</option>`).join('');
+    field.hidden = false;
+  }).catch(e => say(status, 'error', t({ not_set_up: 'viber_not_set_up', viber: 'viber_token_refused', not_allowed: 'bot_err_not_allowed' }[e.message] || 'bot_connect_failed')));
+  select.addEventListener('change', async () => {
+    const name = select.selectedOptions[0].textContent;
+    select.setAttribute('aria-busy', 'true');
+    try { await app.store.setViberSender(select.value); say(result, 'ok', t('viber_sender_saved', { name })); } catch (e) { say(result, 'error', t(e.message === 'no_table' ? 'channel_err_setup' : 'bot_connect_failed')); }
+    select.removeAttribute('aria-busy');
+  });
+}
+
 // ----- Site settings -----
 export async function siteView(box) {
   setMeta(t('site_settings'));
@@ -503,6 +526,13 @@ export async function siteView(box) {
       <small class="hint">${esc(t('connect_bot_hint'))}</small>
       <p class="inline-result" role="status" data-bot-result></p>` : ''}
     </fieldset>
+    <fieldset class="opts"><legend>${esc(t('viber_channel'))}</legend>
+      <label class="switch"><input type="checkbox" name="viber_on" ${s.viber_on !== false ? 'checked' : ''}><span>${esc(t('viber_toggle'))}</span></label>
+      <p class="hint">${esc(t('viber_hint'))}</p>
+      ${isOwner() ? `<p class="inline-result" role="status" data-viber-status>${esc(t('viber_checking'))}</p>
+      <label class="field" data-viber-sender-field hidden><span>${esc(t('viber_sender'))}</span><select data-viber-sender aria-describedby="viber-sender-hint"></select><small id="viber-sender-hint">${esc(t('viber_sender_hint'))}</small></label>
+      <p class="inline-result" role="status" data-viber-result></p>` : ''}
+    </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
       <div class="two">${SOCIAL.map(k => `<label class="field"><span>${k === 'x' ? 'X' : k[0].toUpperCase() + k.slice(1)}</span><input name="soc_${k}" type="url" value="${esc(soc[k] || '')}" placeholder="https://" dir="ltr"></label>`).join('')}</div>
@@ -554,7 +584,7 @@ export async function siteView(box) {
       botSwitch.removeAttribute('aria-busy');
     });
   }
-  if (isOwner()) wireChannels(form);
+  if (isOwner()) { wireChannels(form); wireViber(form); }
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.elements.site_name.value.trim()) { toast(t('name_needed'), 'error'); form.elements.site_name.focus(); return; }
@@ -571,7 +601,7 @@ export async function siteView(box) {
         ...(form.elements.logo_alt && (form.elements.logo_alt.value.trim() || form.elements.logo_alt.defaultValue) ? { logo_alt: form.elements.logo_alt.value.trim() } : {}),
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
         about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(), contact_phone: phone,
-        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, push_on: form.elements.push_on.checked,
+        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, viber_on: form.elements.viber_on.checked, push_on: form.elements.push_on.checked,
       });
       await refresh();
       toast(t('settings_saved'));

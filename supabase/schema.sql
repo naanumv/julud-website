@@ -98,6 +98,8 @@ alter table public.site_settings add column if not exists logo_url text;
 alter table public.site_settings add column if not exists logo_alt text not null default '';
 alter table public.site_settings add column if not exists telegram_on boolean not null default true;
 alter table public.site_settings add column if not exists push_on boolean not null default true;
+-- Post new articles to the Viber channel too (when VIBER_AUTH_TOKEN is set on Netlify).
+alter table public.site_settings add column if not exists viber_on boolean not null default true;
 -- Set once the single channel of earlier versions has moved into the channel list.
 alter table public.site_settings add column if not exists channels_moved boolean not null default false;
 alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');
@@ -167,6 +169,9 @@ alter table public.posts add column if not exists telegram_sent_at timestamptz;
 alter table public.posts add column if not exists telegram_message_id bigint;
 alter table public.posts add column if not exists telegram_photo      text;
 alter table public.posts add column if not exists telegram_hash       text;
+-- When the article was posted to the Viber channel (set only by the site's
+-- server). Viber can't change or remove a post afterwards, so it is posted once.
+alter table public.posts add column if not exists viber_sent_at timestamptz;
 -- When readers were notified (web push), also set only by the site's server.
 alter table public.posts add column if not exists push_sent_at timestamptz;
 -- The article read aloud in its writer's own voice (made by the "Read
@@ -232,6 +237,14 @@ create table if not exists public.channel_posts (
   audio_id   bigint,
   sent_at    timestamptz not null default now(),
   primary key (post_id, channel_id)
+);
+
+-- Which of the Viber channel's superadmins the site's posts are sent as,
+-- chosen by the owner in Site settings. Exactly one row (id = 1). Only the
+-- site's server (secret key) reads or writes it.
+create table if not exists public.viber_settings (
+  id     int primary key default 1 check (id = 1),
+  sender text
 );
 
 -- Readers who turned on notifications for new articles (web push). Only the
@@ -375,6 +388,7 @@ begin
     new.telegram_photo := old.telegram_photo;
     new.telegram_hash := old.telegram_hash;
     new.push_sent_at := old.push_sent_at;
+    new.viber_sent_at := old.viber_sent_at;
   end if;
   return new;
 end;
@@ -486,9 +500,11 @@ alter table public.push_keys enable row level security;
 alter table public.voices enable row level security;
 alter table public.telegram_channels enable row level security;
 alter table public.channel_posts enable row level security;
+alter table public.viber_settings enable row level security;
 revoke all on public.push_keys from anon, authenticated;
 revoke all on public.telegram_channels from anon, authenticated;
 revoke all on public.channel_posts from anon, authenticated;
+revoke all on public.viber_settings from anon, authenticated;
 -- Linked Telegram accounts: each writer may see their own (to tell them apart
 -- and unlink one). Linking and refreshing happen only on the site's server.
 revoke insert, update, delete on public.telegram_accounts from anon, authenticated;

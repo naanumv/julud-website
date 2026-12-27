@@ -205,6 +205,22 @@ export const store = {
     return out;
   },
 
+  // ----- Viber channel (owner only; the server checks) -----
+  // { name, admins: [{ id, name }], sender } of the Viber channel.
+  async viberStatus() {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/viber/admin', { headers: { Authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) throw new Error(out.error || 'viber');
+    return out;
+  },
+  async setViberSender(sender) {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/viber/admin', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sender }) }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok || !out.ok) throw new Error(out.error || 'viber');
+  },
+
   // ----- Reading activity -----
   // Most read this week: ids from top_week, then those articles in that order.
   async topWeek(limit = 5) {

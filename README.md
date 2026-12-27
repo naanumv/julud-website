@@ -74,6 +74,7 @@ Three free accounts are needed: GitHub (stores the code), Supabase (sign-in, dat
    - `SUPABASE_ANON_KEY`: the publishable key
    - `SUPABASE_SERVICE_ROLE_KEY`: the secret key (used only on the server, by the owner's People tool and the Telegram poster)
    - `TELEGRAM_BOT_TOKEN` (optional): the bot's token from @BotFather. Without it, nothing is sent to Telegram. The channels articles go to are listed in Site settings > Telegram channels; make the bot an admin of each one first. (A site set up before that list existed had one channel in `TELEGRAM_CHANNEL_ID`; it moves into the list by itself, and the setting can then be removed.)
+   - `VIBER_AUTH_TOKEN` (optional): the Viber channel's token (channel info > Developer Tools, only superadmins see it). New articles are then posted to that channel too. Viber does not let websites change or delete posts, so those stay manual. Site settings shows which superadmin the posts are sent as.
 
    For the writing bot, after the site is deployed with `TELEGRAM_BOT_TOKEN`, the owner signs in and turns on the **Writing bot on** switch in Studio > Site settings, once. That registers the site with Telegram (the address `/api/telegram-bot`, protected by a secret made from the bot token) and sets the bot's menu. Turn it off and on again if the bot token ever changes; turning it off makes the bot stop answering.
    - `GITHUB_TOKEN` (optional, for the writer's own voice): a fine-grained GitHub token for this repository only, with **Actions: Read and write**. It lets the site start the read-aloud workflow.

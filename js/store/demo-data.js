@@ -179,7 +179,7 @@ function words(html) { return html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(
 export function sampleData() {
   return {
     settings: {
-      id: 1, site_name: 'Juloodh', default_lang: 'en', telegram_on: true, push_on: true, logo_url: null, contact_email: 'hello@example.com', contact_phone: '+960 777 1234',
+      id: 1, site_name: 'Juloodh', default_lang: 'en', telegram_on: true, viber_on: true, push_on: true, logo_url: null, contact_email: 'hello@example.com', contact_phone: '+960 777 1234',
       tagline_en: 'Thoughts, knowledge and news from the islands',
       tagline_dv: 'ރަށްތަކުން ފިކުރާއި، މަޢުލޫމާތާއި، ޚަބަރު',
       about_en: 'A personal space where Muhammad Juloodh writes about the environment, faith, ethics, everyday knowledge and the news that matters.',
