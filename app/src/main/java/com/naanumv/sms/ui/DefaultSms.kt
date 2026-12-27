@@ -11,8 +11,26 @@ import com.naanumv.sms.R
 
 /** Being the phone's default SMS app lets this app receive, save and delete messages. */
 object DefaultSms {
-    fun isDefault(context: Context): Boolean =
-        Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    /**
+     * From Android 10 the SMS app is a role, and asking the role is the reliable answer: on some phones
+     * (Android 16 on a Galaxy A06) the older question answers nothing even while Settings shows MV SMS as
+     * the SMS app, which kept the app asking to be set as default. The older question stays for older phones.
+     */
+    fun isDefault(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val held = try {
+                context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_SMS) == true
+            } catch (e: Exception) {
+                false
+            }
+            if (held) return true
+        }
+        return try {
+            Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     fun requestIntent(context: Context): Intent =
         if (Build.VERSION.SDK_INT >= 29) {
