@@ -25,6 +25,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # A throwaway key for this test copy only; phones never get it.
+      - name: Make a test-only signing key
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Test" -noprompt
       - name: Build a test copy
         run: ./gradlew --no-daemon assembleDebug
       - name: Let the emulator use hardware speed
