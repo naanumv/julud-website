@@ -1,0 +1,53 @@
+# Opens a fresh build of MV SMS on emulators of many Android versions (8 to 16), as a new person
+# would: no permissions given, not the default SMS app. Fails if the app crashes on any of them.
+# It only tests; it builds no APK for phones and publishes nothing.
+name: Test MV SMS on Android versions
+
+on:
+  push:
+    branches: [sms-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 29, 31, 33, 34, 35, 36]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build a test copy
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open it on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.api >= 34 && 'google_apis' || 'default' }}
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/launch-test.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-api-${{ matrix.api }}
+          path: |
+            crash.txt
+            runtime.txt
+            monkey.txt
+          if-no-files-found: ignore
