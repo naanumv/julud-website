@@ -15,6 +15,9 @@ android {
         // whether a released version is newer than the one installed.
         versionCode = (System.getenv("MV_VERSION_CODE") ?: "1").toInt()
         versionName = "1.0.$versionCode"
+        // The app's own words are English; libraries' other languages are left out to keep it small.
+        // Messages in any language, Dhivehi included, are shown and sent as always.
+        resourceConfigurations += listOf("en")
     }
 
     signingConfigs {
