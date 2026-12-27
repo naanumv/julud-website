@@ -676,4 +676,7 @@
     <string name="restricted_steps">Android holds back SMS settings for apps installed from a downloaded file. To allow MV SMS:\n\n1. Tap Open App info below.\n2. Tap the three dots at the top right. TalkBack calls it More options.\n3. Tap Allow restricted settings, then confirm with your PIN, pattern or fingerprint.\n4. Come back to MV SMS. It carries on by itself.</string>
     <string name="restricted_open">Open App info</string>
     <string name="restricted_later">Not now</string>
+    <string name="update_open_text">Version %1$s is ready. See what\'s new and install it?</string>
+    <string name="update_open_see">See the update</string>
+    <string name="update_open_later">Later</string>
 </resources>

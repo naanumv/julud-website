@@ -167,16 +167,17 @@ class ConversationAdapter(private val listener: Listener) :
         ui.codeButton.visibility = if (code != null) View.VISIBLE else View.GONE
         ui.codeButton.setOnClickListener { code?.let { listener.onCopyCode(it) } }
 
-        ui.root.contentDescription = buildString {
-            if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
-            if (row.pinned) append(ctx.getString(R.string.pinned)).append(". ")
-            append(row.name).append(". ")
-            if (c.unread > 0) {
-                append(ctx.resources.getQuantityString(R.plurals.unread_count, c.unread, c.unread)).append(". ")
-            }
-            append(spokenSnippet).append(". ").append(time)
-            if (row.scheduledCount > 1) append(". ").append(ctx.resources.getQuantityString(R.plurals.scheduled_count, row.scheduledCount, row.scheduledCount))
-        }
+        // Read in one flow with commas, as Google Messages does (users, 2026-12-27): full stops made TalkBack pause
+        // after the name and around the status.
+        ui.root.contentDescription = listOfNotNull(
+            ctx.getString(R.string.selected).takeIf { isSelected },
+            ctx.getString(R.string.pinned).takeIf { row.pinned },
+            row.name,
+            ctx.resources.getQuantityString(R.plurals.unread_count, c.unread, c.unread).takeIf { c.unread > 0 },
+            spokenSnippet,
+            time,
+            ctx.resources.getQuantityString(R.plurals.scheduled_count, row.scheduledCount, row.scheduledCount).takeIf { row.scheduledCount > 1 }
+        ).joinToString(", ")
 
         ui.root.setOnClickListener { if (selected.isNotEmpty()) listener.onToggle(row) else listener.onOpen(row) }
         ui.root.setOnLongClickListener { listener.onToggle(row); true }

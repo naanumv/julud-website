@@ -101,6 +101,11 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     /** The guide was shown for this try; the next refusal after coming back is a choice, not a block. */
     private var restrictedHelpShown = false
 
+    companion object {
+        /** Looked for an update since the app process started: once per opening, not on every return to the list. */
+        private var updateChecked = false
+    }
+
     /** Set while the person is on App info allowing restricted settings; checked when they come back. */
     private var awaitingRestricted = false
 
@@ -166,6 +171,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     override fun onStart() {
         super.onStart()
+        checkUpdateOnOpen()
         // Brings the app icon's number in line with every unread message, old ones included.
         com.naanumv.sms.notify.BadgeSync.refreshAsync(this)
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
@@ -201,6 +207,28 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
             roleLauncher.launch(DefaultSms.requestIntent(this))
         } else {
             askPermissions()
+        }
+    }
+
+    /**
+     * Looks for a newer version once each time the app is opened, as NGO Manager does (owner, 2026-12-27), so an update
+     * reaches people the day it is published, not only with the daily check. Quiet when offline or nothing is new;
+     * follows the Settings > Updates switch.
+     */
+    private fun checkUpdateOnOpen() {
+        if (updateChecked || !com.naanumv.sms.util.Prefs.autoUpdateCheck(this)) return
+        updateChecked = true
+        lifecycleScope.launch {
+            val release = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.naanumv.sms.update.Updates.newer(this@MainActivity) }.getOrNull()
+            } ?: return@launch
+            if (isFinishing || isDestroyed) return@launch
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.update_available_title)
+                .setMessage(getString(R.string.update_open_text, release.versionName))
+                .setPositiveButton(R.string.update_open_see) { _, _ -> startActivity(android.content.Intent(this@MainActivity, UpdateActivity::class.java)) }
+                .setNegativeButton(R.string.update_open_later, null)
+                .show()
         }
     }
 
