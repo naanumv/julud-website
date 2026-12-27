@@ -16,11 +16,20 @@ class App : Application() {
             override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
             override fun onActivityDestroyed(activity: android.app.Activity) = Unit
         })
-        Notifier.createChannels(this)
-        SoundLibrary.addOnce(this)
-        com.naanumv.sms.update.UpdateJob.schedule(this)
+        // Each start-up step runs on its own: one that a phone refuses never stops MV SMS opening.
+        safely { Notifier.createChannels(this) }
+        safely { SoundLibrary.addOnce(this) }
+        safely { com.naanumv.sms.update.UpdateJob.schedule(this) }
         // Scheduled messages keep their alarm after the app is updated or its process restarts.
-        com.naanumv.sms.send.ScheduledSender.reschedule(this)
+        safely { com.naanumv.sms.send.ScheduledSender.reschedule(this) }
+    }
+
+    private inline fun safely(step: () -> Unit) {
+        try {
+            step()
+        } catch (e: Exception) {
+            android.util.Log.w("MvSms", "Start-up step skipped", e)
+        }
     }
 
     companion object {

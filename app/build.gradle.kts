@@ -25,6 +25,13 @@ android {
     }
 
     buildTypes {
+        // The APK phones get is this build: shrunk (unused code and resources removed), so it is
+        // small and quick, and checked on emulators of every Android version by the test workflow.
+        debug {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         release {
             isMinifyEnabled = false
         }

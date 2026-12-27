@@ -36,13 +36,18 @@ class UpdateJob : JobService() {
                 return
             }
             if (scheduler.getPendingJob(JOB_ID) != null) return
-            scheduler.schedule(
-                JobInfo.Builder(JOB_ID, ComponentName(context, UpdateJob::class.java))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setRequiresBatteryNotLow(true)
-                    .setPeriodic(24L * 60 * 60 * 1000)
-                    .build()
-            )
+            // A phone that refuses the job must never stop the app from opening; Check now still works.
+            try {
+                scheduler.schedule(
+                    JobInfo.Builder(JOB_ID, ComponentName(context, UpdateJob::class.java))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setRequiresBatteryNotLow(true)
+                        .setPeriodic(24L * 60 * 60 * 1000)
+                        .build()
+                )
+            } catch (e: Exception) {
+                android.util.Log.w("MvSms", "Daily update check not scheduled", e)
+            }
         }
     }
 

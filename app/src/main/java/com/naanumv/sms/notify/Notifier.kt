@@ -27,7 +27,7 @@ object Notifier {
     const val CHANNEL_UPDATES = "updates"
     const val KEY_REPLY = "reply_text"
     private const val FAILED_OFFSET = 1_000_000
-    private const val LATE_OFFSET = 3_000_000
+    private const val LATE_OFFSET = 4_000_000
     private const val MMS_ID = 2_000_000
 
     /** SmsManager.MMS_ERROR_DATA_DISABLED, added in Android 11. */
