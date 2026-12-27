@@ -85,8 +85,31 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         updateDefaultCard()
-        askPermissions()
+        // Android held the request back because the app came from a downloaded file: show the way through.
+        if (!DefaultSms.isDefault(this) && DefaultSms.restricted(this)) showRestrictedHelp()
+        else askPermissions()
         reload()
+    }
+
+    /** Set while the person is on App info allowing restricted settings; checked when they come back. */
+    private var awaitingRestricted = false
+
+    /** Short steps, read in order by TalkBack, with a button that opens MV SMS's App info page. */
+    private fun showRestrictedHelp() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.restricted_title)
+            .setMessage(R.string.restricted_steps)
+            .setPositiveButton(R.string.restricted_open) { _, _ ->
+                awaitingRestricted = true
+                try {
+                    DefaultSms.openAppInfo(this)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    awaitingRestricted = false
+                    android.widget.Toast.makeText(this, R.string.no_app_for_this, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.restricted_later, null)
+            .show()
     }
 
     private val backCallback = object : OnBackPressedCallback(false) {
@@ -173,6 +196,14 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
 
     override fun onResume() {
         super.onResume()
+        // Back from App info: once restricted settings are allowed, carry on asking to be the SMS app.
+        if (awaitingRestricted) {
+            awaitingRestricted = false
+            if (!DefaultSms.isDefault(this)) {
+                if (DefaultSms.restricted(this)) showRestrictedHelp()
+                else roleLauncher.launch(DefaultSms.requestIntent(this))
+            }
+        }
         if (setupAfterWelcome && Prefs.welcomeSeen(this)) {
             setupAfterWelcome = false
             firstSetup()

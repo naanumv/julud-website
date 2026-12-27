@@ -33,4 +33,25 @@ if grep -q "$PKG" crash.txt runtime.txt; then
   cat crash.txt runtime.txt | head -120
   exit 1
 fi
+# Android 13+: install again as if from a downloaded file (restricted settings apply) and open it.
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+if [ "$API" -ge 33 ]; then
+  adb uninstall "$PKG" >/dev/null
+  adb push "$APK" /data/local/tmp/mv.apk >/dev/null
+  if adb shell pm install --pkg-source 4 /data/local/tmp/mv.apk 2>&1 | grep -q Success; then
+    adb logcat -c
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 8
+    echo "Running as a downloaded app: $(adb shell pidof $PKG || echo no)"
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --throttle 200 -s 7 -v 150 > monkey2.txt 2>&1 || true
+    adb logcat -d -b crash > crash2.txt || true
+    if grep -q "$PKG" crash2.txt; then
+      echo "::error::MV SMS crashed when installed as a downloaded app"
+      head -80 crash2.txt
+      exit 1
+    fi
+  else
+    echo "This Android version can't mark an install as downloaded; that check is skipped."
+  fi
+fi
 echo "No crash on this Android version."

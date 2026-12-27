@@ -670,4 +670,10 @@
     <string name="pref_in_app_sounds">Sounds in the app</string>
     <string name="pref_in_app_sounds_summary">A soft sound when you send a message, when it is delivered, and when one arrives in the chat you have open. Quiet when the phone is on silent.</string>
     <string name="delivered_to">Delivered to %1$s</string>
+
+    <!-- Android 13+ restricted settings for apps installed from a downloaded file -->
+    <string name="restricted_title">One step to allow MV SMS</string>
+    <string name="restricted_steps">Android holds back SMS settings for apps installed from a downloaded file. To allow MV SMS:\n\n1. Tap Open App info below.\n2. Tap the three dots at the top right. TalkBack calls it More options.\n3. Tap Allow restricted settings, then confirm with your PIN, pattern or fingerprint.\n4. Come back to MV SMS. It carries on by itself.</string>
+    <string name="restricted_open">Open App info</string>
+    <string name="restricted_later">Not now</string>
 </resources>
