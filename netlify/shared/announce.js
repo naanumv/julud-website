@@ -12,7 +12,11 @@ export async function announceAll(postId, siteUrl) {
   return { telegram, viber, push, voice };
 }
 
-// Live articles (scheduled ones whose time has come) not yet announced.
+// Live articles (scheduled ones whose time has come) not yet announced,
+// oldest first, so channels get them in the order they went live and the
+// newest ends up last.
 export async function dueArticles() {
-  return [...new Set([...(await dueTelegram()), ...(await dueViber()), ...(await duePushArticles())])];
+  const rows = [...(await dueTelegram()), ...(await dueViber()), ...(await duePushArticles())];
+  const when = new Map(rows.map(r => [r.id, r.published_at]));
+  return [...when.keys()].sort((a, b) => new Date(when.get(a)) - new Date(when.get(b)));
 }

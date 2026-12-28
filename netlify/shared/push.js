@@ -122,6 +122,6 @@ export async function notifyReaders(postId, siteUrl) {
 
 export async function duePushArticles() {
   const now = new Date();
-  const rows = await db(`posts?status=eq.published&push_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id&limit=20`);
-  return (rows || []).map(r => r.id);
+  const rows = await db(`posts?status=eq.published&push_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id,published_at&order=published_at.asc&limit=20`);
+  return rows || [];
 }

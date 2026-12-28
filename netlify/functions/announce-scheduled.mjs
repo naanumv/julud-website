@@ -1,6 +1,7 @@
 // Every 15 minutes: announces scheduled articles whose time has come, on the
-// Telegram channel and to readers with notifications on (articles published
-// with "Right away" are announced at once).
+// Telegram and Viber channels and to readers with notifications on (articles
+// published with "Right away" are announced at once). One at a time, oldest
+// first, so each channel shows them in the order they went live.
 import { announceAll, dueArticles } from '../shared/announce.js';
 
 export default async () => {

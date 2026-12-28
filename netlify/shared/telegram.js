@@ -225,9 +225,9 @@ export async function removePost(postId) {
   return 'removed';
 }
 
-// Articles whose scheduled time has come and that are not posted yet.
+// Articles whose scheduled time has come and that are not posted yet, oldest first.
 export async function dueArticles() {
   const now = new Date();
-  const rows = await db(`posts?status=eq.published&telegram_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id&limit=20`);
-  return (rows || []).map(r => r.id);
+  const rows = await db(`posts?status=eq.published&telegram_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id,published_at&order=published_at.asc&limit=20`);
+  return rows || [];
 }

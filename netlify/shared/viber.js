@@ -112,10 +112,10 @@ export async function announceViber(postId, siteUrl) {
   return failed ? (sent ? 'partly' : 'failed') : sent ? 'sent' : 'skipped';
 }
 
-// Articles whose time has come and that are not on Viber yet.
+// Articles whose time has come and that are not on Viber yet, oldest first.
 export async function dueViber() {
   if (!viberReady()) return [];
   const now = new Date();
-  const rows = await db(`posts?status=eq.published&viber_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id&limit=20`);
-  return (rows || []).map(r => r.id);
+  const rows = await db(`posts?status=eq.published&viber_sent_at=is.null&published_at=lte.${now.toISOString()}&published_at=gte.${new Date(now - DAY).toISOString()}&select=id,published_at&order=published_at.asc&limit=20`);
+  return rows || [];
 }
