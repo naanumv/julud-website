@@ -102,6 +102,8 @@ alter table public.site_settings add column if not exists push_on boolean not nu
 alter table public.site_settings add column if not exists viber_on boolean not null default true;
 -- Set once a channel from the VIBER_AUTH_TOKEN setting has moved into the Viber channel list.
 alter table public.site_settings add column if not exists viber_moved boolean not null default false;
+-- The name the writing helper in the Telegram bot gives itself (Site settings).
+alter table public.site_settings add column if not exists assistant_name text not null default '' check (char_length(assistant_name) <= 30);
 -- Set once the single channel of earlier versions has moved into the channel list.
 alter table public.site_settings add column if not exists channels_moved boolean not null default false;
 alter table public.site_settings add column if not exists contact_phone text not null default '' check (contact_phone ~ '^[+0-9 ()-]{0,25}$');

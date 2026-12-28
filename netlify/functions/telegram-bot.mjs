@@ -9,13 +9,16 @@
 // Telegram can talk to this address. People who are not linked writers only
 // get a polite note. Only the owner can switch the bot on or off, with the
 // "Writing bot" switch in Site settings.
+// The writing helper (netlify/shared/assistant.js) starts only from its own
+// button (/write) or a voice message, so plain text stays the article itself.
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { keyHeaders } from '../shared/db.js';
 import { db, tg } from '../shared/telegram.js';
-import { announceAll } from '../shared/announce.js';
 import { buildArticle, joinParts } from '../shared/bot-article.js';
 import { B, bt } from '../shared/bot-text.js';
+import { PROFILE, SECTIONS, keyboard, say, sectionLabel, openRow, sessionFor, draftButtons, savedText, publishDraft } from '../shared/bot-draft.js';
+import { helperReady, startHelper, toHelper, isHelper, endHelper } from '../shared/assistant.js';
 
 const env = name => process.env[name] || '';
 const ok = () => new Response('ok');
@@ -24,15 +27,12 @@ const site = req => (env('URL') || new URL(req.url).origin).replace(/\/$/, '');
 const secret = () => createHash('sha256').update('juloodh-telegram-bot:' + env('TELEGRAM_BOT_TOKEN')).digest('hex').slice(0, 48);
 const ready = () => !!(env('TELEGRAM_BOT_TOKEN') && env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
 const isLabel = (text, key) => B[key].includes(text);
-const PROFILE = 'id,display_name,role,can_publish,telegram_lang';
 
 function sameSecret(given) {
   const a = Buffer.from(given || ''), b = Buffer.from(secret());
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-const keyboard = lang => ({ keyboard: [[{ text: bt(lang, 'btn_new') }, { text: bt(lang, 'btn_lang') }]], resize_keyboard: true, is_persistent: true });
-const say = (chat_id, text, reply_markup) => tg('sendMessage', { chat_id, text, ...(reply_markup ? { reply_markup } : {}), link_preview_options: { is_disabled: true } });
 
 const MAX_ACCOUNTS = 5;
 // The Telegram account's own name and @username, as saved for the writer.
@@ -49,11 +49,6 @@ async function writerFor(from) {
     await db(`telegram_accounts?telegram_user_id=eq.${from.id}`, { method: 'PATCH', body: { ...now, last_seen_at: new Date().toISOString() } });
   }
   return row.profile;
-}
-
-async function sessionFor(telegramId) {
-  const rows = await db(`telegram_sessions?telegram_user_id=eq.${telegramId}&expires_at=gt.${new Date().toISOString()}&select=*`);
-  return rows?.[0] || null;
 }
 
 // ----- Linking: the writer sends the one-time code from My profile -----
@@ -125,27 +120,6 @@ async function storePhoto(fileId) {
   return up?.ok ? `${env('SUPABASE_URL')}/storage/v1/object/public/media/${path}` : null;
 }
 
-const canPublish = w => w.role === 'owner' || w.role === 'editor' || w.can_publish;
-
-const SECTIONS = 'sections?select=id,slug,name_en,name_dv,position&order=position';
-const sectionLabel = (lang, sec) => (lang === 'dv' && sec.name_dv) || sec.name_en;
-const openRow = (lang, base, post) => [{ text: bt(lang, 'btn_open'), url: `${base}/article/${post.slug}` }, { text: bt(lang, 'btn_edit'), url: `${base}/studio/write/${post.id}` }];
-
-// Under a saved draft: one button per section, the chosen one ticked (it
-// starts on the section the article was saved in, General knowledge unless
-// the first line named another), then Publish, then Open and Edit.
-function draftButtons(lang, base, post, writer, sections, sectionId) {
-  return { inline_keyboard: [
-    ...sections.map((sec, i) => [{ text: `${sec.id === sectionId ? '✅' : '⬜'} ${sectionLabel(lang, sec)}`, callback_data: `sec:${post.id}:${i}` }]),
-    [canPublish(writer) ? { text: bt(lang, 'btn_publish'), callback_data: 'pub:' + post.id } : { text: bt(lang, 'btn_review'), callback_data: 'rev:' + post.id }],
-    openRow(lang, base, post),
-  ] };
-}
-
-const savedText = (lang, a, sectionName) => bt(lang, 'saved', {
-  title: a.title, section: sectionName, w: a.words, m: a.reading_minutes,
-  cover: a.cover_url ? bt(lang, a.cover_alt ? 'cover_ok' : 'cover_no_alt') : '',
-});
 
 async function finish(from, chatId, writer, base) {
   const lang = writer.telegram_lang;
@@ -234,16 +208,13 @@ async function decide(cb, writer, base, action, postId) {
     await tg('editMessageText', { ...where, text: bt(lang, 'sent_review', { title: post.title }), reply_markup: { inline_keyboard: [openRow(lang, base, post)] } });
     return null;
   }
-  if (!canPublish(writer)) return bt(lang, 'not_allowed');
-  if (!post.title || (post.body_text || '').length < 20 || !post.section_id) return bt(lang, 'need_text');
-  if (post.cover_url && !post.cover_alt.trim()) {
+  const why = await publishDraft(writer, post.id, base);
+  if (why === 'no_alt_alert') {
+    // The writer's next line becomes the photo's description.
     await db(`telegram_sessions?telegram_user_id=eq.${cb.from.id}`, { method: 'DELETE' });
     await db('telegram_sessions', { method: 'POST', body: { telegram_user_id: cb.from.id, profile_id: writer.id, chat_id: cb.message.chat.id, parts: [{ alt_for: post.id }] } });
-    return bt(lang, 'no_alt_alert');
   }
-  const live = await db(`posts?id=eq.${post.id}&status=in.(draft,review)`, { method: 'PATCH', body: { status: 'published', published_at: new Date().toISOString() } });
-  if (!live?.length) return bt(lang, 'error');
-  await announceAll(post.id, base);
+  if (why) return bt(lang, why);
   await tg('editMessageText', { ...where, text: bt(lang, 'published', { title: post.title }), reply_markup: viewButton });
   return null;
 }
@@ -260,6 +231,10 @@ async function onMessage(msg, base) {
   const lang = writer.telegram_lang;
   if (text === '/start' || text === '/help') return say(msg.chat.id, bt(lang, 'hello', { name: writer.display_name }), keyboard(lang));
   if (text === '/new' || isLabel(text, 'btn_new')) return startSession(msg, writer);
+  // The writing helper starts only from its own button or command, or from a
+  // voice message; plain text is still the article itself.
+  if (text === '/write' || isLabel(text, 'btn_helper')) return startHelper(msg, writer, base);
+  if (msg.voice) return toHelper(msg, writer, base);
   if (text === '/language' || isLabel(text, 'btn_lang')) {
     const next = lang === 'dv' ? 'en' : 'dv';
     await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_lang: next } });
@@ -267,6 +242,7 @@ async function onMessage(msg, base) {
   }
   if (text === '/cancel') {
     const session = await sessionFor(msg.from.id);
+    if (isHelper(session)) return endHelper(msg.from.id, msg.chat.id, writer);
     await closePrompt(session);
     await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
     return say(msg.chat.id, bt(lang, 'cancelled'), keyboard(lang));
@@ -275,9 +251,12 @@ async function onMessage(msg, base) {
     const note = await finish(msg.from, msg.chat.id, writer, base);
     return note && say(msg.chat.id, note);
   }
-  if (!msg.text && !msg.photo) return say(msg.chat.id, bt(lang, 'only_text'));
+  if (!msg.text && !msg.photo) return say(msg.chat.id, bt(lang, helperReady() ? 'only_text_helper' : 'only_text'));
   // Waiting for the cover photo's description: a plain text message is it.
   const waiting = await sessionFor(msg.from.id);
+  // Talking to the writing helper: a text message is the next request.
+  if (isHelper(waiting) && msg.text && !msg.text.startsWith('/')) return toHelper(msg, writer, base);
+  if (isHelper(waiting)) await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
   if (waiting?.parts?.[0]?.alt_for) {
     if (msg.text && !msg.text.startsWith('/')) return saveAlt(msg, writer, base, waiting.parts[0].alt_for);
     await db(`telegram_sessions?telegram_user_id=eq.${msg.from.id}`, { method: 'DELETE' });
@@ -290,6 +269,10 @@ async function onCallback(cb, base) {
   let note = null;
   if (!writer) note = B.not_allowed[0];
   else if (cb.data === 'done') note = await finish(cb.from, cb.message.chat.id, writer, base);
+  else if (cb.data === 'hfin') {
+    await tg('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
+    await endHelper(cb.from.id, cb.message.chat.id, writer);
+  }
   else if (cb.data === 'cancel') {
     const session = await sessionFor(cb.from.id);
     await closePrompt(session);
@@ -329,7 +312,7 @@ async function setup(req) {
   for (const [lang, code] of [['en', undefined], ['dv', 'dv']]) {
     const i = lang === 'dv' ? 1 : 0;
     await tg('setMyCommands', { commands: [
-      { command: 'new', description: B.btn_new[i] }, { command: 'done', description: B.btn_done[i] },
+      { command: 'new', description: B.btn_new[i] }, { command: 'write', description: B.btn_helper[i] }, { command: 'done', description: B.btn_done[i] },
       { command: 'cancel', description: B.btn_cancel[i] }, { command: 'language', description: B.btn_lang[i] },
     ], ...(code ? { language_code: code } : {}) });
   }

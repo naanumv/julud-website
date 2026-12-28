@@ -547,6 +547,9 @@ export async function siteView(box) {
       <p class="hint">${esc(t('viber_hint'))}</p>
       ${isOwner() ? channelSection('viber') : ''}
     </fieldset>
+    <fieldset class="opts"><legend>${esc(t('helper_setting'))}</legend>
+      <label class="field"><span>${esc(t('helper_name'))}</span><input name="assistant_name" value="${esc(s.assistant_name || '')}" maxlength="30" dir="auto" aria-describedby="helper-name-hint"><small id="helper-name-hint">${esc(t('helper_name_hint'))}</small></label>
+    </fieldset>
     <fieldset class="opts"><legend>${esc(t('social_links'))}</legend>
       <p class="hint">${esc(t('social_hint'))}</p>
       <div class="two">${SOCIAL.map(k => `<label class="field"><span>${k === 'x' ? 'X' : k[0].toUpperCase() + k.slice(1)}</span><input name="soc_${k}" type="url" value="${esc(soc[k] || '')}" placeholder="https://" dir="ltr"></label>`).join('')}</div>
@@ -615,7 +618,7 @@ export async function siteView(box) {
         ...(form.elements.logo_alt && (form.elements.logo_alt.value.trim() || form.elements.logo_alt.defaultValue) ? { logo_alt: form.elements.logo_alt.value.trim() } : {}),
         site_name: form.elements.site_name.value.trim(), tagline_en: form.elements.tagline_en.value.trim(), tagline_dv: form.elements.tagline_dv.value.trim(),
         about_en: form.elements.about_en.value.trim(), about_dv: form.elements.about_dv.value.trim(), contact_email: form.elements.contact_email.value.trim(), contact_phone: phone,
-        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, viber_on: form.elements.viber_on.checked, push_on: form.elements.push_on.checked,
+        default_lang: form.elements.default_lang.value, social, telegram_on: form.elements.telegram_on.checked, viber_on: form.elements.viber_on.checked, assistant_name: form.elements.assistant_name.value.trim(), push_on: form.elements.push_on.checked,
       });
       await refresh();
       toast(t('settings_saved'));

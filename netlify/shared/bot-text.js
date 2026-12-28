@@ -68,6 +68,32 @@ export const B = {
   only_text: ['I can take text and photos only.', 'ބަލައިގަނެވޭނީ ލިޔުމާއި ފޮޓޯ އެކަނި.'],
   one_photo: ['I already have a cover photo for this article, so I left this one out.', 'މި ލިޔުމަށް ކަވަރު ފޮޓޯއެއް ލިބިފައިވާތީ މި ފޮޓޯ ނުގަނެވުނު.'],
   error: ['Something went wrong. Please try again.', 'މައްސަލައެއް ދިމާވެއްޖެ. އަލުން މަސައްކަތްކޮށްލައްވާ.'],
+  // ----- The writing helper -----
+  btn_helper: ['Writing helper', 'ލިޔުމަށް އެހީ'],
+  btn_helper_done: ['Finish with the helper', 'އެހީތެރިޔާ ނިންމާ'],
+  helper_default_name: ['the writing helper', 'ލިޔުމުގެ އެހީތެރިޔާ'],
+  helper_hello: [
+    'Hi, I\'m {name}. Tell me what to write, by text or voice message, for example: "Write an article in Dhivehi about…". I\'ll save it as a draft, and you can ask me to change it. Nothing is published until you tap Publish or ask me to post it.',
+    'އައްސަލާމު ޢަލައިކުމް، އަހަރެނަކީ {name}. ލިޔަންވީ ކޮންކަމެއްތޯ، މެސެޖަކުން ނުވަތަ އަޑު މެސެޖަކުން ބުނެދެއްވާ. މިސާލަކަށް: "... އާ ބެހޭ ލިޔުމެއް ދިވެހިން ލިޔެދީ". ޑްރާފްޓެއްގެ ގޮތުގައި ރައްކާކޮށްދޭނަން، އަދި ބަދަލުތައް ގެނައުމަށް ބުނެވިދާނެ. ޝާއިޢުކުރޭ އަށް ފިއްތަވަންދެން، ނުވަތަ ޕޯސްޓްކުރުމަށް ބުނެދެއްވަންދެން އެއްވެސް އެއްޗެއް ޝާއިޢެއް ނުކުރާނަން.',
+  ],
+  helper_bye: [
+    'Finished with the helper. Your drafts stay saved. Plain text you send now is taken as an article again.',
+    'އެހީތެރިޔާއާ ވާހަކަ ނިންމައިފި. ޑްރާފްޓުތައް ރައްކާވެފައި ހުންނާނެ. މިހާރު ފޮނުއްވާ ލިޔުން ބަލައިގަނެވޭނީ ލިޔުމެއްގެ ގޮތުގައި.',
+  ],
+  helper_not_set_up: [
+    'The writing helper is not set up yet. The site owner adds its key on Netlify.',
+    'ލިޔުމުގެ އެހީތެރިޔާ އަދި ސެޓަޕްކޮށްފައެއް ނެތް. ވެރިފަރާތުން ނެޓްލިފައިގައި އޭގެ ކީ އަޅުއްވާނެ.',
+  ],
+  helper_too_long: ['That voice message is too long. Please keep it under about 10 minutes.', 'މި އަޑު މެސެޖު ވަރަށް ދިގު. ގާތްގަނޑަކަށް 10 މިނެޓަށްވުރެ ކުރުކޮށް ފޮނުއްވާ.'],
+  helper_listening: ['Listening and writing, please wait…', 'އަޑުއަހައި ލިޔަނީ، މަޑުކޮށްލައްވާ…'],
+  helper_working: ['Writing, please wait…', 'ލިޔަނީ، މަޑުކޮށްލައްވާ…'],
+  helper_busy: ['The helper has had too many requests just now. Please try again in a minute.', 'މިވަގުތު އެހީތެރިޔާއަށް ގިނަ އެދުންތަކެއް އައިސްފި. އެއް މިނެޓުން އަލުން މަސައްކަތްކޮށްލައްވާ.'],
+  helper_bad_key: ['The helper\'s key was not accepted. The site owner can check GEMINI_API_KEY on Netlify.', 'އެހީތެރިޔާގެ ކީ ގަބޫލެއް ނުކުރި. ވެރިފަރާތުން ނެޓްލިފައިގައި GEMINI_API_KEY ޗެކްކުރައްވާނެ.'],
+  helper_failed: ['The helper could not answer that. Please try again, or say it another way.', 'އެހީތެރިޔާއަށް އެއަށް ޖަވާބެއް ނުދެވުނު. އަލުން، ނުވަތަ އެހެން ގޮތަކަށް ބުނެދެއްވާ.'],
+  helper_cant_publish: ['You can\'t publish yet. Tap Send for review under the draft, and an editor will publish it.', 'ތިބޭފުޅާއަށް ޝާއިޢުކުރެވޭކަށް ނެތް. ޑްރާފްޓުގެ ދަށުގައިވާ ރިވިއުއަށް ފޮނުވާ އަށް ފިއްތަވާ، އެޑިޓަރަކު ޝާއިޢުކުރާނެ.'],
+  helper_check: ['Please check these before publishing:', 'ޝާއިޢުކުރުމުގެ ކުރިން މިކަންކަން ޗެކްކޮށްލައްވާ:'],
+  helper_more: ['To change it, just send me what to change, by text or voice.', 'ބަދަލުކުރަން ބޭނުންނަމަ، ބަދަލުކުރަންވީ ކަމެއް މެސެޖަކުން ނުވަތަ އަޑުން ފޮނުއްވާ.'],
+  only_text_helper: ['I can take text and photos as an article. For the writing helper, send a voice message or tap Writing helper.', 'ލިޔުމެއްގެ ގޮތުގައި ބަލައިގަނެވޭނީ ލިޔުމާއި ފޮޓޯ. ލިޔުމަށް އެހީއަށް، އަޑު މެސެޖެއް ފޮނުއްވާ ނުވަތަ ލިޔުމަށް އެހީ އަށް ފިއްތަވާ.'],
 };
 
 export const bt = (lang, key, vars = {}) => (B[key][lang === 'dv' ? 1 : 0] || B[key][0]).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
