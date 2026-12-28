@@ -17,7 +17,7 @@ import { keyHeaders } from '../shared/db.js';
 import { db, tg } from '../shared/telegram.js';
 import { buildArticle, joinParts } from '../shared/bot-article.js';
 import { B, bt } from '../shared/bot-text.js';
-import { PROFILE, SECTIONS, keyboard, say, sectionLabel, openRow, sessionFor, draftButtons, savedText, publishDraft } from '../shared/bot-draft.js';
+import { PROFILE, SECTIONS, keyboard, menu, say, sectionLabel, openRow, sessionFor, draftButtons, savedText, publishDraft } from '../shared/bot-draft.js';
 import { helperReady, startHelper, toHelper, isHelper, endHelper } from '../shared/assistant.js';
 
 const env = name => process.env[name] || '';
@@ -230,16 +230,14 @@ async function onMessage(msg, base) {
   if (!writer) return say(msg.chat.id, `${B.welcome_stranger[0]}\n\n${B.welcome_stranger[1]}`, { remove_keyboard: true });
   const lang = writer.telegram_lang;
   if (text === '/start' || text === '/help') return say(msg.chat.id, bt(lang, 'hello', { name: writer.display_name }), keyboard(lang));
+  if (text === '/menu' || isLabel(text, 'btn_menu')) return say(msg.chat.id, bt(lang, 'menu_title'), menu(lang));
+  // The old bottom buttons still work until the writer's keyboard changes to Menu.
   if (text === '/new' || isLabel(text, 'btn_new')) return startSession(msg, writer);
   // The writing helper starts only from its own button or command, or from a
   // voice message; plain text is still the article itself.
   if (text === '/write' || isLabel(text, 'btn_helper')) return startHelper(msg, writer, base);
   if (msg.voice) return toHelper(msg, writer, base);
-  if (text === '/language' || isLabel(text, 'btn_lang')) {
-    const next = lang === 'dv' ? 'en' : 'dv';
-    await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_lang: next } });
-    return say(msg.chat.id, bt(next, 'lang_set'), keyboard(next));
-  }
+  if (text === '/language' || isLabel(text, 'btn_lang')) return switchLanguage(msg.chat.id, writer);
   if (text === '/cancel') {
     const session = await sessionFor(msg.from.id);
     if (isHelper(session)) return endHelper(msg.from.id, msg.chat.id, writer);
@@ -264,10 +262,30 @@ async function onMessage(msg, base) {
   return addPart(msg, writer);
 }
 
+async function switchLanguage(chatId, writer) {
+  const next = writer.telegram_lang === 'dv' ? 'en' : 'dv';
+  await db(`profiles?id=eq.${writer.id}`, { method: 'PATCH', body: { telegram_lang: next } });
+  await say(chatId, bt(next, 'lang_set'), keyboard(next));
+  return next;
+}
+
+// A choice from the Menu: the same as its command.
+async function fromMenu(cb, writer, base) {
+  const msg = { from: cb.from, chat: cb.message.chat };
+  if (cb.data === 'm:new') return startSession(msg, writer);
+  if (cb.data === 'm:help') return startHelper(msg, writer, base);
+  if (cb.data === 'm:lang') {
+    const next = await switchLanguage(msg.chat.id, writer);
+    return tg('editMessageText', { chat_id: msg.chat.id, message_id: cb.message.message_id, text: bt(next, 'menu_title'), reply_markup: menu(next) });
+  }
+  return null;
+}
+
 async function onCallback(cb, base) {
   const writer = await writerFor(cb.from);
   let note = null;
   if (!writer) note = B.not_allowed[0];
+  else if (String(cb.data).startsWith('m:')) await fromMenu(cb, writer, base);
   else if (cb.data === 'done') note = await finish(cb.from, cb.message.chat.id, writer, base);
   else if (cb.data === 'hfin') {
     await tg('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
@@ -312,7 +330,7 @@ async function setup(req) {
   for (const [lang, code] of [['en', undefined], ['dv', 'dv']]) {
     const i = lang === 'dv' ? 1 : 0;
     await tg('setMyCommands', { commands: [
-      { command: 'new', description: B.btn_new[i] }, { command: 'write', description: B.btn_helper[i] }, { command: 'done', description: B.btn_done[i] },
+      { command: 'menu', description: B.btn_menu[i] }, { command: 'new', description: B.btn_new[i] }, { command: 'write', description: B.btn_helper[i] }, { command: 'done', description: B.btn_done[i] },
       { command: 'cancel', description: B.btn_cancel[i] }, { command: 'language', description: B.btn_lang[i] },
     ], ...(code ? { language_code: code } : {}) });
   }

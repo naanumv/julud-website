@@ -15,12 +15,12 @@ export const B = {
     'މި ލިޔުންތެރިޔާގެ {n} ޓެލެގްރާމް އެކައުންޓް މިހާރުވެސް ގުޅިފައި އެބައޮތް. ފުރަތަމަ ވެބްސައިޓުގައި "އަހަރެންގެ ޕްރޮފައިލް" އިން އެއް އެކައުންޓުގެ ގުޅުން ކަނޑާލައްވާ.',
   ],
   linked: [
-    'Linked! You are {name} on the Juloodh website. Tap New article to write, or just send your article.',
-    'ގުޅިއްޖެ! ޖުލޫދު ވެބްސައިޓުގައި ތިބޭފުޅާއަކީ {name}. ލިޔުމަށް އާ ލިޔުމެއް އަށް ފިއްތަވާ، ނުވަތަ ލިޔުން ފޮނުއްވާ.',
+    'Linked! You are {name} on the Juloodh website. Tap Menu for a new article, the writing helper or the language, or just send your article.',
+    'ގުޅިއްޖެ! ޖުލޫދު ވެބްސައިޓުގައި ތިބޭފުޅާއަކީ {name}. އާ ލިޔުމަކަށް، ލިޔުމަށް އެހީއަށް، ނުވަތަ ބަސް ބަދަލުކުރުމަށް މެނޫ އަށް ފިއްތަވާ. ނުވަތަ ލިޔުން ފޮނުއްވާ.',
   ],
   hello: [
-    'Hello {name}. Tap New article, or just send your article. The first line becomes the title.',
-    'އައްސަލާމު ޢަލައިކުމް {name}. އާ ލިޔުމެއް އަށް ފިއްތަވާ، ނުވަތަ ލިޔުން ފޮނުއްވާ. ފުރަތަމަ ލައިނަކީ ސުރުޚީ.',
+    'Hello {name}. Tap Menu for a new article, the writing helper or the language. Or just send your article: the first line becomes the title.',
+    'އައްސަލާމު ޢަލައިކުމް {name}. އާ ލިޔުމަކަށް، ލިޔުމަށް އެހީއަށް، ނުވަތަ ބަސް ބަދަލުކުރުމަށް މެނޫ އަށް ފިއްތަވާ. ނުވަތަ ލިޔުން ފޮނުއްވާ. ފުރަތަމަ ލައިނަކީ ސުރުޚީ.',
   ],
   new_prompt: [
     'Send your article now.\n\n• The first line is the title, the rest is the article.\n• Long texts can come in several messages; I join them in order.\n• To pick a section, start the first line with its name and a colon, like: Breaking news: Your title\n• For a cover, send one photo, and a line starting with Photo: that describes it.\n\nTap Done when you have sent everything.',
@@ -32,6 +32,9 @@ export const B = {
   ],
   btn_new: ['New article', 'އާ ލިޔުމެއް'],
   btn_lang: ['ދިވެހި', 'English'],
+  btn_menu: ['Menu', 'މެނޫ'],
+  btn_lang_menu: ['Language: change to ދިވެހި', 'ބަސް: English އަށް ބަދަލުކުރޭ'],
+  menu_title: ['What would you like to do?', 'ކޮންކަމެއް ކުރައްވަން ބޭނުންފުޅުތޯ؟'],
   btn_done: ['Done', 'ނިމުނީ'],
   btn_cancel: ['Cancel', 'ކެންސަލް'],
   btn_open: ['Open draft', 'ޑްރާފްޓު ބަލާ'],

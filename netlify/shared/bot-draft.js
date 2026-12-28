@@ -1,5 +1,5 @@
 // What the Telegram writing bot (netlify/functions/telegram-bot.mjs) and its
-// writing helper (netlify/functions/assistant.mjs) share: the reply keyboard,
+// writing helper (netlify/functions/assistant.mjs) share: the Menu button,
 // the buttons under a saved draft, and publishing a draft.
 import { db, tg } from './telegram.js';
 import { announceAll } from './announce.js';
@@ -8,7 +8,14 @@ import { bt } from './bot-text.js';
 export const PROFILE = 'id,display_name,role,can_publish,telegram_lang';
 export const SECTIONS = 'sections?select=id,slug,name_en,name_dv,position&order=position';
 
-export const keyboard = lang => ({ keyboard: [[{ text: bt(lang, 'btn_new') }, { text: bt(lang, 'btn_helper') }], [{ text: bt(lang, 'btn_lang') }]], resize_keyboard: true, is_persistent: true });
+// One Menu button stays at the bottom; it opens the choices as buttons under
+// a message (see menu below).
+export const keyboard = lang => ({ keyboard: [[{ text: bt(lang, 'btn_menu') }]], resize_keyboard: true, is_persistent: true });
+export const menu = lang => ({ inline_keyboard: [
+  [{ text: bt(lang, 'btn_new'), callback_data: 'm:new' }],
+  [{ text: bt(lang, 'btn_helper'), callback_data: 'm:help' }],
+  [{ text: bt(lang, 'btn_lang_menu'), callback_data: 'm:lang' }],
+] });
 export const say = (chat_id, text, reply_markup) => tg('sendMessage', { chat_id, text, ...(reply_markup ? { reply_markup } : {}), link_preview_options: { is_disabled: true } });
 
 export const canPublish = w => w.role === 'owner' || w.role === 'editor' || w.can_publish;
