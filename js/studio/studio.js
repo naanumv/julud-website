@@ -10,11 +10,13 @@ import { peopleView, structureView, siteView, pageEditView } from './admin.js';
 import { profileFieldsHtml, wireProfileFields, readProfileFields, photoWaits } from './profile-form.js';
 import { telegramPanel } from './telegram-link.js';
 import { voicePanel } from './my-voice.js';
+import { helperView } from './helper.js';
 
 // The everyday tabs first; the owner's set-up tabs sit in their own group.
 const TABS = [
   ['', 'home', 'studio_overview', () => true],
   ['write', 'edit', 'write_new', () => true],
+  ['helper', 'mic', 'helper_title', () => true],
   ['posts', 'file', 'articles', () => true],
   ['comments', 'comment', 'comments', isStaff],
   ['profile', 'user', 'my_profile', () => true],
@@ -32,7 +34,7 @@ export async function studioView(main, { tab = '', id }, query) {
   }
   main.innerHTML = shell(def[0], '<div data-studio></div>');
   const box = $('[data-studio]', main);
-  const views = { '': overview, write: writeView, posts: postsView, comments: commentsView, people: peopleView, structure: structureView, site: siteView, profile: profileView, page: pageEditView };
+  const views = { '': overview, write: writeView, posts: postsView, comments: commentsView, people: peopleView, structure: structureView, site: siteView, profile: profileView, page: pageEditView, helper: helperView };
   await views[tab](box, id, query);
 }
 

@@ -203,6 +203,19 @@ export const store = {
     return 'JuloodhBot';
   },
 
+  // Writing helper: in the demo, a short sample draft for any request.
+  async helperSend({ chat, reset, text, audio } = {}) {
+    if (reset) return { ok: true };
+    const id = chat || 'demo-chat';
+    db.helper = { id, status: 'working', request: text || (audio ? 'voice' : '') };
+    return { chat: id };
+  },
+  async helperPoll() {
+    const req = db.helper?.request || '';
+    const post = await this.savePost({ title: 'A day at the harbour', body: '<p>The harbour was busy this morning.</p><p>Boats came in with the day\'s catch.</p>', status: 'draft', lang: 'en', section_id: db.sections[0]?.id || null });
+    return { status: 'done', result: { kind: 'draft', reply: req ? 'Here is a short draft.' : '', post: { id: post.id, slug: post.slug }, title: 'A day at the harbour', body_text: 'The harbour was busy this morning.\nBoats came in with the day\'s catch.', words: 12, reading_minutes: 1, section: 'Environment', check: ['The time the boats came in'] } };
+  },
+
   // Viber channels: in the demo, any token of 10 or more letters and numbers
   // is taken as a channel with two superadmins.
   async viberChannels() {

@@ -205,6 +205,24 @@ export const store = {
     return out;
   },
 
+  // ----- Writing helper (signed-in writers; the server checks) -----
+  // Sends { chat?, text | audio, lang } or { chat, reset: true }; returns { chat }.
+  async helperSend(fields) {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/helper', { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(fields) }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) throw new Error(out.error || 'helper_failed');
+    return out;
+  },
+  // { status: 'working' | 'done', result } of a conversation.
+  async helperPoll(chat) {
+    const { data } = await sb.auth.getSession();
+    const res = await fetch('/api/helper?chat=' + encodeURIComponent(chat), { headers: { Authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
+    const out = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) throw new Error(out.error || 'helper_failed');
+    return out;
+  },
+
   // ----- Viber channels (owner only; the server checks) -----
   // { channels: [{ id, title, active, state, admins: [{ id, name }], sender }] };
   // state is 'ok', 'token_refused' or 'no_admin'. Tokens never come back.

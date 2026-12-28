@@ -267,6 +267,20 @@ create table if not exists public.viber_posts (
   primary key (post_id, channel_id)
 );
 
+-- Writing helper conversations in the Studio: the request waiting to be
+-- answered, what the helper remembers, and its latest answer. Only the site's
+-- server (secret key) reads or writes this table; each writer reaches only
+-- their own conversations through it.
+create table if not exists public.helper_chats (
+  id         uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  status     text not null default 'done' check (status in ('working', 'done')),
+  pending    jsonb,
+  state      jsonb not null default '{"post_id": null, "history": []}'::jsonb,
+  result     jsonb,
+  updated_at timestamptz not null default now()
+);
+
 -- Readers who turned on notifications for new articles (web push). Only the
 -- site's server (secret key) reads or writes this table.
 create table if not exists public.push_subscriptions (
@@ -522,11 +536,13 @@ alter table public.telegram_channels enable row level security;
 alter table public.channel_posts enable row level security;
 alter table public.viber_channels enable row level security;
 alter table public.viber_posts enable row level security;
+alter table public.helper_chats enable row level security;
 revoke all on public.push_keys from anon, authenticated;
 revoke all on public.telegram_channels from anon, authenticated;
 revoke all on public.channel_posts from anon, authenticated;
 revoke all on public.viber_channels from anon, authenticated;
 revoke all on public.viber_posts from anon, authenticated;
+revoke all on public.helper_chats from anon, authenticated;
 -- Linked Telegram accounts: each writer may see their own (to tell them apart
 -- and unlink one). Linking and refreshing happen only on the site's server.
 revoke insert, update, delete on public.telegram_accounts from anon, authenticated;

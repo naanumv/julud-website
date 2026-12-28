@@ -1,14 +1,15 @@
-// The writing helper in the Telegram bot. A writer taps "Writing helper" (or
-// sends /write, or just sends a voice message) and says what to write, by
-// text or voice. The helper writes a title and article and saves it as a
-// draft; each further message changes that draft ("make it shorter", "change
-// the title"). Nothing goes live until the writer taps Publish, or asks the
-// helper to post it. Plain text sent outside the helper is still the article
-// itself, as before (netlify/functions/telegram-bot.mjs).
+// The writing helper, for writers only. In the Telegram bot a writer taps
+// "Writing helper" (or sends /write, or just sends a voice message); in the
+// Studio they open Writing helper (js/studio/helper.js). They say what to
+// write, by text or voice. The helper writes a title and article and saves it
+// as a draft; each further message changes that draft ("make it shorter",
+// "change the title"). Nothing goes live until the writer taps Publish, or
+// asks the helper to post it. Plain text sent to the bot outside the helper is
+// still the article itself, as before (netlify/functions/telegram-bot.mjs).
 // The helper has its own name (Site settings > Writing helper) and never names
 // the AI behind it. Gemini writes, from Google AI Studio (GEMINI_API_KEY on
 // Netlify). Answers can take a while, so the work runs in the background
-// (netlify/functions/assistant.mjs) while the bot answers Telegram at once.
+// (netlify/functions/assistant.mjs) while the bot or the page answers at once.
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { db, tg } from './telegram.js';
@@ -23,8 +24,8 @@ const MAX_VOICE = 5e6;      // bytes; about 10 minutes of a Telegram voice messa
 
 export const helperReady = () => !!env('GEMINI_API_KEY');
 export const isHelper = session => !!session?.parts?.[0]?.helper;
-// Proves to the background function that a job came from the bot.
-export const jobSecret = () => createHash('sha256').update('juloodh-writing-helper:' + env('TELEGRAM_BOT_TOKEN')).digest('hex').slice(0, 48);
+// Proves to the background function that a job came from the site itself.
+export const jobSecret = () => createHash('sha256').update('juloodh-writing-helper:' + env('SUPABASE_SERVICE_ROLE_KEY')).digest('hex').slice(0, 48);
 
 async function helperName() {
   const [s] = (await db('site_settings?id=eq.1&select=assistant_name')) || [];
@@ -74,7 +75,7 @@ export async function toHelper(msg, writer, base) {
 
 // ----- The background part: asking Gemini and saving the draft -----
 
-const SYSTEM = (name, lang, sections) => `You are ${name}, the writing helper of the Juloodh website, a Maldivian article and news website in Dhivehi and English. You help its writers write articles in a Telegram chat.
+const SYSTEM = (name, lang, sections) => `You are ${name}, the writing helper of the Juloodh website, a Maldivian article and news website in Dhivehi and English. You help its writers write articles in a chat, in the site's Telegram bot or in its Studio.
 
 Who you are: your name is ${name}. Introduce yourself by that name. Never name the company, model or service behind you. If someone sincerely asks whether you are a person or an AI, say you are an AI writing helper.
 
@@ -172,7 +173,50 @@ function chunks(text, size = 3500) {
   return out;
 }
 
-// One request, run by netlify/functions/assistant.mjs.
+// One turn with the helper, for the bot and the Studio alike. request is
+// { text } or { audio: { mime, data } } (data in base64). Returns the new
+// conversation state and the result: { kind: 'chat' | 'draft' | 'published'
+// | 'error', reply, error, post, title, body_text, words, reading_minutes,
+// section, check }.
+export async function helperTurn(writer, state, request, base) {
+  const lang = writer.telegram_lang;
+  const sections = (await db(SECTIONS)) || [];
+  const name = nameOr(lang, await helperName());
+  const parts = [];
+  let current = null;
+  if (state.post_id) [current] = (await db(`posts?id=eq.${state.post_id}&select=title,body_text,status`)) || [];
+  if (current && current.status !== 'published') parts.push({ text: `The current article draft:\nTitle: ${current.title}\n\n${current.body_text}` });
+  if (request.audio) parts.push({ text: 'The writer sent this voice message:' }, { inline_data: { mime_type: request.audio.mime, data: request.audio.data } });
+  else parts.push({ text: `The writer says: ${request.text}` });
+
+  const history = (state.history || []).slice(-HISTORY);
+  const { out, error } = await askGemini(SYSTEM(name, lang, sections), history, parts);
+  if (error) return { state, result: { kind: 'error', error: error === 'quota' ? 'helper_busy' : error === 'key' ? 'helper_bad_key' : 'helper_failed' } };
+
+  const reply = clean(out.reply);
+  const next = { post_id: state.post_id || null, history: [...history, { role: 'user', parts: [{ text: clean(out.heard) || request.text || '(voice message)' }] }, { role: 'model', parts: [{ text: reply || out.action }] }].slice(-HISTORY) };
+
+  if (out.action === 'publish' && state.post_id) {
+    if (!canPublish(writer)) return { state: next, result: { kind: 'error', error: 'helper_cant_publish' } };
+    const why = await publishDraft(writer, state.post_id, base);
+    if (why) return { state: next, result: { kind: 'error', error: why } };
+    const [post] = (await db(`posts?id=eq.${state.post_id}&select=id,slug,title`)) || [];
+    return { state: next, result: { kind: 'published', reply, post } };
+  }
+  if (out.action !== 'write') return { state: next, result: { kind: 'chat', reply: reply || bt(lang, 'helper_failed') } };
+  const saved = await saveDraft(writer, state.post_id, out, sections);
+  if (!saved) return { state: next, result: { kind: 'chat', reply: reply || bt(lang, 'helper_failed') } };
+  next.post_id = saved.post.id;
+  const section = sections.find(x => x.id === saved.post.section_id);
+  return { state: next, result: {
+    kind: 'draft', reply, post: saved.post, title: saved.a.title, body_text: saved.a.body_text,
+    words: saved.a.body_text.split(/\s+/).filter(Boolean).length, reading_minutes: saved.a.reading_minutes,
+    section: section ? sectionLabel(lang, section) : '', section_id: saved.post.section_id,
+    check: (Array.isArray(out.check) ? out.check : []).map(clean).filter(Boolean).slice(0, 10),
+  } };
+}
+
+// A request sent in Telegram, run by netlify/functions/assistant.mjs.
 export async function runHelper(job, base) {
   const { telegram_user_id: userId, chat_id: chatId } = job;
   const rows = await db(`telegram_accounts?telegram_user_id=eq.${userId}&select=profile:profiles(id,display_name,role,can_publish,telegram_lang)`);
@@ -181,59 +225,43 @@ export async function runHelper(job, base) {
   const lang = writer.telegram_lang;
   const session = await sessionFor(userId);
   if (!isHelper(session)) return;  // the writer finished or started something else meanwhile
-  const state = session.parts[0].helper;
-  const sections = (await db(SECTIONS)) || [];
-  const name = nameOr(lang, await helperName());
-
-  // What the helper is told: the request, and the current draft when there is one.
-  const parts = [];
-  let current = null;
-  if (state.post_id) [current] = (await db(`posts?id=eq.${state.post_id}&select=title,body_text,status`)) || [];
-  if (current && current.status !== 'published') parts.push({ text: `The current article draft:\nTitle: ${current.title}\n\n${current.body_text}` });
+  let request = { text: job.text };
   if (job.voice) {
-    const audio = await voiceData(job.voice);
-    if (!audio) { await say(chatId, bt(lang, 'helper_too_long')); return; }
-    parts.push({ text: 'The writer sent this voice message:' }, { inline_data: { mime_type: 'audio/ogg', data: audio } });
-  } else parts.push({ text: `The writer says: ${job.text}` });
-
-  const history = (state.history || []).slice(-HISTORY);
-  const { out, error } = await askGemini(SYSTEM(name, lang, sections), history, parts);
-  if (error) { await say(chatId, bt(lang, error === 'quota' ? 'helper_busy' : error === 'key' ? 'helper_bad_key' : 'helper_failed')); return; }
-
-  const reply = clean(out.reply);
-  const nextHistory = [...history, { role: 'user', parts: [{ text: clean(out.heard) || job.text || '(voice message)' }] }, { role: 'model', parts: [{ text: reply || out.action }] }].slice(-HISTORY);
-  const keep = async postId => saveSession(userId, writer, chatId, { post_id: postId, history: nextHistory });
-
-  if (out.action === 'publish' && state.post_id) {
-    await keep(state.post_id);
-    if (!canPublish(writer)) { await say(chatId, bt(lang, 'helper_cant_publish')); return; }
-    const why = await publishDraft(writer, state.post_id, base);
-    const [post] = (await db(`posts?id=eq.${state.post_id}&select=slug,title`)) || [];
-    if (why) { await say(chatId, bt(lang, why)); return; }
-    await say(chatId, bt(lang, 'published', { title: post?.title || '' }), { inline_keyboard: [[{ text: bt(lang, 'btn_view'), url: `${base}/article/${post?.slug}` }]] });
+    const data = await voiceData(job.voice);
+    if (!data) { await say(chatId, bt(lang, 'helper_too_long')); return; }
+    request = { audio: { mime: 'audio/ogg', data } };
+  }
+  const { state, result } = await helperTurn(writer, session.parts[0].helper, request, base);
+  if (result.kind !== 'error' || result.error !== 'helper_busy') await saveSession(userId, writer, chatId, state);
+  if (result.kind === 'error') { await say(chatId, bt(lang, result.error)); return; }
+  if (result.kind === 'published') {
+    await say(chatId, bt(lang, 'published', { title: result.post?.title || '' }), { inline_keyboard: [[{ text: bt(lang, 'btn_view'), url: `${base}/article/${result.post?.slug}` }]] });
     return;
   }
-  if (out.action !== 'write') {
-    await keep(state.post_id);
-    await say(chatId, reply || bt(lang, 'helper_failed'), finishButton(lang));
-    return;
-  }
-  const saved = await saveDraft(writer, state.post_id, out, sections);
-  if (!saved) { await keep(state.post_id); await say(chatId, reply || bt(lang, 'helper_failed'), finishButton(lang)); return; }
-  await keep(saved.post.id);
-
+  if (result.kind === 'chat') { await say(chatId, result.reply, finishButton(lang)); return; }
   // The article itself, then what was done, what to check, and the buttons.
-  for (const piece of chunks(`${saved.a.title}\n\n${saved.a.body_text}`)) await say(chatId, piece);
-  const check = (Array.isArray(out.check) ? out.check : []).map(clean).filter(Boolean).slice(0, 10);
-  const section = sections.find(s => s.id === saved.post.section_id);
-  const words = saved.a.body_text.split(/\s+/).filter(Boolean).length;
+  for (const piece of chunks(`${result.title}\n\n${result.body_text}`)) await say(chatId, piece);
   const text = [
-    reply,
-    savedText(lang, { ...saved.a, words, cover_url: null }, section ? sectionLabel(lang, section) : ''),
-    check.length ? `${bt(lang, 'helper_check')}\n${check.map(c => '• ' + c).join('\n')}` : '',
+    result.reply,
+    savedText(lang, { title: result.title, words: result.words, reading_minutes: result.reading_minutes, cover_url: null }, result.section),
+    result.check.length ? `${bt(lang, 'helper_check')}\n${result.check.map(c => '• ' + c).join('\n')}` : '',
     bt(lang, 'helper_more'),
   ].filter(Boolean).join('\n\n');
-  const buttons = draftButtons(lang, base, saved.post, writer, sections, saved.post.section_id);
+  const sections = (await db(SECTIONS)) || [];
+  const buttons = draftButtons(lang, base, result.post, writer, sections, result.section_id);
   buttons.inline_keyboard.push(finishButton(lang).inline_keyboard[0]);
   await say(chatId, text, buttons);
+}
+
+// A request sent from the Studio (netlify/functions/helper.mjs): the request
+// waits in its conversation row, and the result is saved there for the page.
+export async function runWebHelper(chatId, base) {
+  const [chat] = (await db(`helper_chats?id=eq.${chatId}&select=id,profile_id,state,pending,status`)) || [];
+  if (!chat || chat.status !== 'working' || !chat.pending) return;
+  const [profile] = (await db(`profiles?id=eq.${chat.profile_id}&select=id,display_name,role,can_publish`)) || [];
+  if (!profile) return;
+  // The helper answers in the language the Studio is shown in.
+  const writer = { ...profile, telegram_lang: chat.pending.lang === 'dv' ? 'dv' : 'en' };
+  const { state, result } = await helperTurn(writer, chat.state || { post_id: null, history: [] }, chat.pending.audio ? { audio: chat.pending.audio } : { text: chat.pending.text }, base);
+  await db(`helper_chats?id=eq.${chat.id}`, { method: 'PATCH', body: { state, result, status: 'done', pending: null, updated_at: new Date().toISOString() } });
 }

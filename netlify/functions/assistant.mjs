@@ -1,21 +1,23 @@
 // The writing helper's background work (see netlify/shared/assistant.js). The
-// Telegram bot hands each request here; it can take a minute, so it runs in
-// the background and sends its answer to the writer in Telegram itself.
+// Telegram bot and the Studio hand each request here; it can take a minute,
+// so it runs in the background. Answers go to Telegram, or into the Studio
+// conversation for its page to pick up.
 import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { jobSecret, runHelper } from '../shared/assistant.js';
+import { jobSecret, runHelper, runWebHelper } from '../shared/assistant.js';
 
-function fromBot(req) {
+function fromSite(req) {
   const a = Buffer.from(req.headers.get('x-helper-secret') || ''), b = Buffer.from(jobSecret());
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export default async req => {
-  if (req.method !== 'POST' || !process.env.TELEGRAM_BOT_TOKEN || !fromBot(req)) return;
+  if (req.method !== 'POST' || !process.env.SUPABASE_SERVICE_ROLE_KEY || !fromSite(req)) return;
   const job = await req.json().catch(() => null);
-  if (!job?.telegram_user_id || !job?.chat_id) return;
+  const base = (process.env.URL || new URL(req.url).origin).replace(/\/$/, '');
   try {
-    await runHelper(job, (process.env.URL || new URL(req.url).origin).replace(/\/$/, ''));
+    if (job?.web) await runWebHelper(job.web, base);
+    else if (job?.telegram_user_id && job?.chat_id) await runHelper(job, base);
   } catch (err) {
     console.error('writing helper', err);
   }
