@@ -19,6 +19,7 @@ import { SECTIONS, keyboard, say, sectionLabel, sessionFor, draftButtons, savedT
 
 const env = name => process.env[name] || '';
 const HOUR = 36e5;
+const SLOW_MS = 25e3;       // after this long, the bot says the answer is still coming
 const HISTORY = 8;          // turns the helper remembers in one conversation
 const MAX_VOICE = 5e6;      // bytes; about 10 minutes of a Telegram voice message
 
@@ -108,6 +109,8 @@ async function voiceData(fileId) {
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const gemHeaders = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TRY_MS = 60e3;     // longest wait for one model's answer
+const BUDGET_MS = 150e3; // longest wait for an answer in all; the Studio page gives up after five minutes
 let model = null;  // the model that answered last time, kept while the function stays warm
 
 // The models this key can write with, best first: Flash models newest first,
@@ -122,10 +125,29 @@ async function usableModels() {
   return [...ok.filter(n => !/lite/.test(n)).sort(byNewest), ...ok.filter(n => /lite/.test(n)).sort(byNewest)];
 }
 
-async function generate(name, body) {
-  const res = await fetch(`${API}/models/${name}:generateContent`, { method: 'POST', headers: gemHeaders(), body: JSON.stringify(body) }).catch(() => null);
-  if (!res) return { status: 0, text: 'no connection' };
-  return { status: res.status, ok: res.ok, text: await res.text().catch(() => '') };
+// Newer models think before they answer, which can take minutes; the helper
+// asks for little thinking (the setting's name differs by model version), and
+// asks without it if a model refuses the setting.
+const noThinking = new Set();
+const thinkingFor = name => (/gemini-2/.test(name) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' });
+
+async function generate(name, body, deadline) {
+  if (!noThinking.has(name)) {
+    const r = await post(name, { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: thinkingFor(name) } }, deadline);
+    if (!(r.status === 400 && /thinking/i.test(r.text))) return r;
+    noThinking.add(name);
+  }
+  return post(name, body, deadline);
+}
+
+async function post(name, body, deadline) {
+  const signal = globalThis.AbortSignal.timeout(Math.max(1000, Math.min(TRY_MS, deadline - Date.now())));
+  try {
+    const res = await fetch(`${API}/models/${name}:generateContent`, { method: 'POST', headers: gemHeaders(), body: JSON.stringify(body), signal });
+    return { status: res.status, ok: res.ok, text: await res.text() };
+  } catch (err) {
+    return { status: 0, text: err?.name === 'TimeoutError' || err?.name === 'AbortError' ? 'timeout' : 'no connection' };
+  }
 }
 
 // Busy or briefly down (503 and the like): worth trying again or with another model.
@@ -142,14 +164,18 @@ export async function askGemini(system, history, parts) {
   };
   // The usual model first; when it is busy, gone or out of free requests,
   // one more try after a short wait, then the other models this key can use.
+  // Each try stops when the time for all of them is used up.
+  const deadline = Date.now() + BUDGET_MS;
+  const timeLeft = () => deadline - Date.now() > 15e3;
   let name = model || env('GEMINI_MODEL') || 'gemini-flash-latest';
-  let r = await generate(name, body);
-  if (BUSY.has(r.status) && r.status !== 429) { await sleep(3000); r = await generate(name, body); }
-  if (BUSY.has(r.status) || GONE(r)) {
+  let r = await generate(name, body, deadline);
+  if (BUSY.has(r.status) && r.status !== 429 && r.text !== 'timeout' && timeLeft()) { await sleep(3000); r = await generate(name, body, deadline); }
+  if ((BUSY.has(r.status) || GONE(r)) && timeLeft()) {
     const tried = new Set([name]);
     for (const other of (await usableModels()).filter(n => !tried.has(n)).slice(0, 4)) {
+      if (!timeLeft()) break;
       tried.add(other);
-      const next = await generate(other, body);
+      const next = await generate(other, body, deadline);
       if (next.ok || !(BUSY.has(next.status) || GONE(next))) { name = other; r = next; break; }
       if (!(next.status === 429 && r.status !== 429)) { name = other; r = next; }
       await sleep(1500);
@@ -160,6 +186,7 @@ export async function askGemini(system, history, parts) {
     return { error, detail };
   };
   if (r.status === 429) return fail('quota', '429');
+  if (r.status === 0) return fail('failed', r.text === 'timeout' ? 'timeout' : 'connection');
   if (!r.ok) return fail(/api key|api_key|permission|unauthenticated/i.test(r.text) && r.status !== 404 ? 'key' : 'failed', String(r.status));
   model = name;
   let data = null;
@@ -287,7 +314,13 @@ export async function runHelper(job, base) {
     if (!data) { await say(chatId, bt(lang, 'helper_too_long')); return; }
     request = { audio: { mime: 'audio/ogg', data } };
   }
-  const { state, result } = await helperTurn(writer, session.parts[0].helper, request, base);
+  // A note when the answer is slow, so the writer knows it is still coming.
+  const slow = setTimeout(() => say(chatId, bt(lang, 'helper_slow')).catch(() => null), SLOW_MS);
+  let turn;
+  try { turn = await helperTurn(writer, session.parts[0].helper, request, base); }
+  catch (err) { console.error('writing helper', err); turn = { state: session.parts[0].helper, result: { kind: 'error', error: 'helper_failed', detail: 'crash' } }; }
+  finally { clearTimeout(slow); }
+  const { state, result } = turn;
   if (result.kind !== 'error' || result.error !== 'helper_busy') await saveSession(userId, writer, chatId, state);
   if (result.kind === 'error') { await say(chatId, bt(lang, result.error) + (result.detail && result.error === 'helper_failed' ? ` (${result.detail})` : '')); return; }
   if (result.kind === 'published') {
@@ -318,6 +351,10 @@ export async function runWebHelper(chatId, base) {
   if (!profile) return;
   // The helper answers in the language the Studio is shown in.
   const writer = { ...profile, telegram_lang: chat.pending.lang === 'dv' ? 'dv' : 'en' };
-  const { state, result } = await helperTurn(writer, chat.state || { post_id: null, history: [] }, chat.pending.audio ? { audio: chat.pending.audio } : { text: chat.pending.text }, base);
+  const start = chat.state || { post_id: null, history: [] };
+  let turn;
+  try { turn = await helperTurn(writer, start, chat.pending.audio ? { audio: chat.pending.audio } : { text: chat.pending.text }, base); }
+  catch (err) { console.error('writing helper', err); turn = { state: start, result: { kind: 'error', error: 'helper_failed', detail: 'crash' } }; }
+  const { state, result } = turn;
   await db(`helper_chats?id=eq.${chat.id}`, { method: 'PATCH', body: { state, result, status: 'done', pending: null, updated_at: new Date().toISOString() } });
 }

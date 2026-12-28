@@ -87,6 +87,7 @@ export const B = {
   helper_too_long: ['That voice message is too long. Please keep it under about 10 minutes.', 'މި އަޑު މެސެޖު ވަރަށް ދިގު. ގާތްގަނޑަކަށް 10 މިނެޓަށްވުރެ ކުރުކޮށް ފޮނުއްވާ.'],
   helper_listening: ['Listening and writing, please wait…', 'އަޑުއަހައި ލިޔަނީ، މަޑުކޮށްލައްވާ…'],
   helper_working: ['Writing, please wait…', 'ލިޔަނީ، މަޑުކޮށްލައްވާ…'],
+  helper_slow: ['Still writing. It is taking a little longer than usual, please wait…', 'އަދިވެސް ލިޔަނީ. ކުޑަކޮށް ލަސްވަނީ، މަޑުކޮށްލައްވާ…'],
   helper_busy: ['The helper has had too many requests just now. Please try again in a minute.', 'މިވަގުތު އެހީތެރިޔާއަށް ގިނަ އެދުންތަކެއް އައިސްފި. އެއް މިނެޓުން އަލުން މަސައްކަތްކޮށްލައްވާ.'],
   helper_bad_key: ['The helper\'s key was not accepted. The site owner can check GEMINI_API_KEY on Netlify.', 'އެހީތެރިޔާގެ ކީ ގަބޫލެއް ނުކުރި. ވެރިފަރާތުން ނެޓްލިފައިގައި GEMINI_API_KEY ޗެކްކުރައްވާނެ.'],
   helper_failed: ['The helper could not answer that. Please try again, or say it another way.', 'އެހީތެރިޔާއަށް އެއަށް ޖަވާބެއް ނުދެވުނު. އަލުން، ނުވަތަ އެހެން ގޮތަކަށް ބުނެދެއްވާ.'],
