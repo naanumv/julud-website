@@ -129,7 +129,7 @@ export async function helperView(box) {
   };
   const show = r => {
     if (!r) return add('them', `<p>${esc(t('helper_failed'))}</p>`);
-    if (r.kind === 'error') return add('them error', `<p>${esc(t(ERRORS[r.error] || 'helper_failed'))}</p>`);
+    if (r.kind === 'error') return add('them error', `<p>${esc(t(ERRORS[r.error] || 'helper_failed') + (r.detail && !ERRORS[r.error] ? ` (${r.detail})` : ''))}</p>`);
     if (r.kind === 'published') return add('them', `<p>${esc(t('helper_published', { title: r.post?.title || '' }))}</p><p><a href="${url('/article/' + r.post?.slug)}">${esc(t('view_article'))}</a></p>`);
     if (r.kind === 'draft') return add('them', draftCard(r));
     return add('them', `<p dir="auto">${esc(r.reply)}</p>`);

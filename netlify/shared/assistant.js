@@ -105,30 +105,66 @@ async function voiceData(fileId) {
   return res?.ok ? Buffer.from(await res.arrayBuffer()).toString('base64') : null;
 }
 
-// Asks Gemini. Returns { out } or { error: 'quota' | 'key' | 'failed' }.
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const gemHeaders = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') });
+let model = null;  // the model that answered last time, kept while the function stays warm
+
+// When the chosen model is not offered to this key, picks the newest Flash
+// model the key can use (Google renames and retires models over time).
+async function pickModel() {
+  const res = await fetch(`${API}/models?pageSize=200`, { headers: gemHeaders() }).catch(() => null);
+  const list = res?.ok ? ((await res.json().catch(() => ({}))).models || []) : [];
+  const names = list.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+  const plain = names.filter(n => /flash/.test(n) && !/lite|tts|image|live|audio|embedding|preview|exp/.test(n));
+  const version = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  return plain.includes('gemini-flash-latest') ? 'gemini-flash-latest' : plain.sort((a, b) => version(b) - version(a))[0] || null;
+}
+
+async function generate(name, body) {
+  const res = await fetch(`${API}/models/${name}:generateContent`, { method: 'POST', headers: gemHeaders(), body: JSON.stringify(body) }).catch(() => null);
+  if (!res) return { status: 0, text: 'no connection' };
+  return { status: res.status, ok: res.ok, text: await res.text().catch(() => '') };
+}
+
+// Asks Gemini. Returns { out } or { error: 'quota' | 'key' | 'failed', detail }.
+// Every failure is written to the function's log on Netlify with Google's reason.
 export async function askGemini(system, history, parts) {
-  const model = env('GEMINI_MODEL') || 'gemini-flash-latest';
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [...history, { role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.5 },
-    }),
-  }).catch(() => null);
-  if (!res) return { error: 'failed' };
-  if (res.status === 429) return { error: 'quota' };
-  if (res.status === 400 || res.status === 401 || res.status === 403) {
-    const body = await res.text().catch(() => '');
-    return { error: /api key|api_key|permission|unauthenticated/i.test(body) ? 'key' : 'failed' };
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [...history, { role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json' },
+  };
+  let name = model || env('GEMINI_MODEL') || 'gemini-flash-latest';
+  let r = await generate(name, body);
+  // The model is not offered (any more): find one that is, and try once more.
+  if (r.status === 404 || (r.status === 400 && /not found|not supported|is not available/i.test(r.text))) {
+    const other = await pickModel();
+    if (other && other !== name) { name = other; r = await generate(name, body); }
   }
-  if (!res.ok) return { error: 'failed' };
-  const data = await res.json().catch(() => null);
-  const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-  try {
-    const out = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-    return out && typeof out === 'object' ? { out } : { error: 'failed' };
-  } catch { return { error: 'failed' }; }
+  const fail = (error, detail) => {
+    console.error('writing helper: Gemini', name, r.status, String(r.text).slice(0, 500));
+    return { error, detail };
+  };
+  if (r.status === 429) return fail('quota', '429');
+  if (!r.ok) return fail(/api key|api_key|permission|unauthenticated/i.test(r.text) && r.status !== 404 ? 'key' : 'failed', String(r.status));
+  model = name;
+  let data = null;
+  try { data = JSON.parse(r.text); } catch { return fail('failed', 'reply'); }
+  const cand = data?.candidates?.[0];
+  const text = (cand?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
+  if (!text) return fail('failed', cand?.finishReason || data?.promptFeedback?.blockReason || 'empty');
+  // The answer is one JSON object (sometimes wrapped in a list, or with text
+  // around it, which is left out).
+  let out = null;
+  try { out = JSON.parse(text); } catch {
+    const from = text.indexOf('{'), to = text.lastIndexOf('}');
+    try { out = JSON.parse(text.slice(from, to + 1)); } catch { return fail('failed', 'json'); }
+  }
+  if (Array.isArray(out)) out = out.find(x => x && typeof x === 'object');
+  if (!out || typeof out !== 'object') return fail('failed', 'shape');
+  const action = String(out.action || '').toLowerCase().trim();
+  out.action = ['write', 'publish', 'chat'].includes(action) ? action : Array.isArray(out.paragraphs) && out.paragraphs.length ? 'write' : 'chat';
+  return { out };
 }
 
 const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -190,8 +226,8 @@ export async function helperTurn(writer, state, request, base) {
   else parts.push({ text: `The writer says: ${request.text}` });
 
   const history = (state.history || []).slice(-HISTORY);
-  const { out, error } = await askGemini(SYSTEM(name, lang, sections), history, parts);
-  if (error) return { state, result: { kind: 'error', error: error === 'quota' ? 'helper_busy' : error === 'key' ? 'helper_bad_key' : 'helper_failed' } };
+  const { out, error, detail } = await askGemini(SYSTEM(name, lang, sections), history, parts);
+  if (error) return { state, result: { kind: 'error', error: error === 'quota' ? 'helper_busy' : error === 'key' ? 'helper_bad_key' : 'helper_failed', detail } };
 
   const reply = clean(out.reply);
   const next = { post_id: state.post_id || null, history: [...history, { role: 'user', parts: [{ text: clean(out.heard) || request.text || '(voice message)' }] }, { role: 'model', parts: [{ text: reply || out.action }] }].slice(-HISTORY) };
@@ -203,9 +239,15 @@ export async function helperTurn(writer, state, request, base) {
     const [post] = (await db(`posts?id=eq.${state.post_id}&select=id,slug,title`)) || [];
     return { state: next, result: { kind: 'published', reply, post } };
   }
-  if (out.action !== 'write') return { state: next, result: { kind: 'chat', reply: reply || bt(lang, 'helper_failed') } };
+  if (out.action !== 'write') {
+    if (!reply) console.error('writing helper: answer with nothing to say', JSON.stringify(out).slice(0, 500));
+    return { state: next, result: reply ? { kind: 'chat', reply } : { kind: 'error', error: 'helper_failed', detail: 'no reply' } };
+  }
   const saved = await saveDraft(writer, state.post_id, out, sections);
-  if (!saved) return { state: next, result: { kind: 'chat', reply: reply || bt(lang, 'helper_failed') } };
+  if (!saved) {
+    console.error('writing helper: draft not saved', JSON.stringify(out).slice(0, 500));
+    return { state: next, result: reply ? { kind: 'chat', reply } : { kind: 'error', error: 'helper_failed', detail: 'draft' } };
+  }
   next.post_id = saved.post.id;
   const section = sections.find(x => x.id === saved.post.section_id);
   return { state: next, result: {
@@ -233,7 +275,7 @@ export async function runHelper(job, base) {
   }
   const { state, result } = await helperTurn(writer, session.parts[0].helper, request, base);
   if (result.kind !== 'error' || result.error !== 'helper_busy') await saveSession(userId, writer, chatId, state);
-  if (result.kind === 'error') { await say(chatId, bt(lang, result.error)); return; }
+  if (result.kind === 'error') { await say(chatId, bt(lang, result.error) + (result.detail && result.error === 'helper_failed' ? ` (${result.detail})` : '')); return; }
   if (result.kind === 'published') {
     await say(chatId, bt(lang, 'published', { title: result.post?.title || '' }), { inline_keyboard: [[{ text: bt(lang, 'btn_view'), url: `${base}/article/${result.post?.slug}` }]] });
     return;
