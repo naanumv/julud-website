@@ -109,8 +109,8 @@ async function voiceData(fileId) {
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const gemHeaders = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const TRY_MS = 60e3;     // longest wait for one model's answer
-const BUDGET_MS = 150e3; // longest wait for an answer in all; the Studio page gives up after five minutes
+const TRY_MS = 90e3;     // longest wait for one model's answer
+const BUDGET_MS = 240e3; // longest wait for an answer in all; the Studio page gives up after five minutes
 let model = null;  // the model that answered last time, kept while the function stays warm
 
 // The models this key can write with, best first: Flash models newest first,
