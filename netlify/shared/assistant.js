@@ -107,17 +107,19 @@ async function voiceData(fileId) {
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const gemHeaders = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 let model = null;  // the model that answered last time, kept while the function stays warm
 
-// When the chosen model is not offered to this key, picks the newest Flash
-// model the key can use (Google renames and retires models over time).
-async function pickModel() {
+// The models this key can write with, best first: Flash models newest first,
+// then the lighter Flash-Lite ones (Google renames and retires models over time).
+async function usableModels() {
   const res = await fetch(`${API}/models?pageSize=200`, { headers: gemHeaders() }).catch(() => null);
   const list = res?.ok ? ((await res.json().catch(() => ({}))).models || []) : [];
   const names = list.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
-  const plain = names.filter(n => /flash/.test(n) && !/lite|tts|image|live|audio|embedding|preview|exp/.test(n));
+  const ok = names.filter(n => /flash/.test(n) && !/tts|image|live|audio|embedding|exp|preview/.test(n));
   const version = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  return plain.includes('gemini-flash-latest') ? 'gemini-flash-latest' : plain.sort((a, b) => version(b) - version(a))[0] || null;
+  const byNewest = (a, b) => version(b) - version(a);
+  return [...ok.filter(n => !/lite/.test(n)).sort(byNewest), ...ok.filter(n => /lite/.test(n)).sort(byNewest)];
 }
 
 async function generate(name, body) {
@@ -125,6 +127,10 @@ async function generate(name, body) {
   if (!res) return { status: 0, text: 'no connection' };
   return { status: res.status, ok: res.ok, text: await res.text().catch(() => '') };
 }
+
+// Busy or briefly down (503 and the like): worth trying again or with another model.
+const BUSY = new Set([0, 429, 500, 502, 503, 504]);
+const GONE = r => r.status === 404 || (r.status === 400 && /not found|not supported|is not available/i.test(r.text));
 
 // Asks Gemini. Returns { out } or { error: 'quota' | 'key' | 'failed', detail }.
 // Every failure is written to the function's log on Netlify with Google's reason.
@@ -134,12 +140,20 @@ export async function askGemini(system, history, parts) {
     contents: [...history, { role: 'user', parts }],
     generationConfig: { responseMimeType: 'application/json' },
   };
+  // The usual model first; when it is busy, gone or out of free requests,
+  // one more try after a short wait, then the other models this key can use.
   let name = model || env('GEMINI_MODEL') || 'gemini-flash-latest';
   let r = await generate(name, body);
-  // The model is not offered (any more): find one that is, and try once more.
-  if (r.status === 404 || (r.status === 400 && /not found|not supported|is not available/i.test(r.text))) {
-    const other = await pickModel();
-    if (other && other !== name) { name = other; r = await generate(name, body); }
+  if (BUSY.has(r.status) && r.status !== 429) { await sleep(3000); r = await generate(name, body); }
+  if (BUSY.has(r.status) || GONE(r)) {
+    const tried = new Set([name]);
+    for (const other of (await usableModels()).filter(n => !tried.has(n)).slice(0, 4)) {
+      tried.add(other);
+      const next = await generate(other, body);
+      if (next.ok || !(BUSY.has(next.status) || GONE(next))) { name = other; r = next; break; }
+      if (!(next.status === 429 && r.status !== 429)) { name = other; r = next; }
+      await sleep(1500);
+    }
   }
   const fail = (error, detail) => {
     console.error('writing helper: Gemini', name, r.status, String(r.text).slice(0, 500));
