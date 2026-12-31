@@ -383,6 +383,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
     // ---- Toolbar and selection ----
 
     private fun showNormalToolbar() {
+        binding.selectionBar.visibility = android.view.View.GONE
         binding.toolbar.menu.clear()
         binding.toolbar.inflateMenu(R.menu.main)
         if (showingArchive) {
@@ -451,11 +452,50 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         binding.toolbar.menu.findItem(R.id.action_select_all)?.setTitle(
             if (count == adapter.items.size) R.string.unselect_all else R.string.select_all
         )
-        binding.toolbar.menu.findItem(R.id.action_spam)?.setTitle(
-            if (filter == Filter.SPAM) R.string.not_spam else R.string.move_to_spam
-        )
-        binding.toolbar.menu.findItem(R.id.action_archive)?.setTitle(if (showingArchive) R.string.unarchive else R.string.archive)
+        showSelectionBar()
         backCallback.isEnabled = true
+    }
+
+    /**
+     * The row at the bottom while chats are chosen: each action with its sign and a short word, all at once (a user's
+     * feedback, 2026-12-31: only "Mark as read" showed; pin, archive and delete were hidden under More). Each says what
+     * fits the chosen chats: Read or Unread, Pin or Unpin, Archive or Unarchive, Spam or Not spam. Screen readers hear
+     * the full action ("Mark as read"), in the row's order after the list.
+     */
+    private fun showSelectionBar() {
+        val chosen = adapter.items.filter { it.conversation.threadId in adapter.selected }
+        val anyUnread = chosen.any { it.conversation.unread > 0 }
+        val anyUnpinned = chosen.any { !it.pinned }
+        val actions = listOf(
+            Triple(if (anyUnread) R.string.bar_read else R.string.bar_unread, if (anyUnread) R.string.mark_read else R.string.mark_unread,
+                R.drawable.ic_done_all) to { if (anyUnread) markRead(adapter.selected.toList()) else markUnread(adapter.selected.toList()) },
+            Triple(if (anyUnpinned) R.string.bar_pin else R.string.bar_unpin, if (anyUnpinned) R.string.pin else R.string.unpin,
+                R.drawable.ic_pin) to { pinSelected() },
+            Triple(if (showingArchive) R.string.bar_unarchive else R.string.bar_archive, if (showingArchive) R.string.unarchive else R.string.archive,
+                R.drawable.ic_archive) to { archive(chosen, !showingArchive) },
+            Triple(if (filter == Filter.SPAM) R.string.bar_not_spam else R.string.bar_spam, if (filter == Filter.SPAM) R.string.not_spam else R.string.move_to_spam,
+                R.drawable.ic_block) to { if (filter == Filter.SPAM) notSpam(chosen) else confirmSpam(chosen) },
+            Triple(R.string.bar_delete, R.string.delete, R.drawable.ic_delete) to { confirmDelete(adapter.selected.toList()) })
+        val bar = binding.selectionBar
+        bar.removeAllViews()
+        actions.forEach { (look, act) ->
+            val (word, said, icon) = look
+            bar.addView(com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(word)
+                contentDescription = getString(said)
+                setIconResource(icon)
+                iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TOP
+                iconPadding = 0
+                minHeight = (56 * resources.displayMetrics.density).toInt()
+                setPadding(0, paddingTop, 0, paddingBottom)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setOnClickListener { act() }
+            }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        bar.visibility = android.view.View.VISIBLE
+        // The list's last rows stay above the row.
+        binding.list.setPadding(binding.list.paddingLeft, binding.list.paddingTop, binding.list.paddingRight, (96 * resources.displayMetrics.density).toInt())
     }
 
     private fun clearSelection() {
@@ -469,8 +509,6 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         when (item.itemId) {
             R.id.action_search -> startActivity(Intent(this, SearchActivity::class.java))
             R.id.action_groups -> startActivity(Intent(this, GroupsActivity::class.java))
-            R.id.action_pin -> pinSelected()
-            R.id.action_archive -> archive(adapter.items.filter { it.conversation.threadId in adapter.selected }, !showingArchive)
             R.id.action_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.action_about -> startActivity(Intent(this, AboutActivity::class.java))
             R.id.action_mark_all_read -> markRead(null)
@@ -485,14 +523,7 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
                     binding.list.announceForAccessibility(binding.toolbar.title)
                 }
             }
-            R.id.action_mark_read -> markRead(adapter.selected.toList())
-            R.id.action_mark_unread -> markUnread(adapter.selected.toList())
             R.id.action_select_unread -> selectUnread()
-            R.id.action_delete -> confirmDelete(adapter.selected.toList())
-            R.id.action_spam -> {
-                val chosen = adapter.items.filter { it.conversation.threadId in adapter.selected }
-                if (filter == Filter.SPAM) notSpam(chosen) else confirmSpam(chosen)
-            }
             else -> return false
         }
         return true

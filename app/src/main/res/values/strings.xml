@@ -699,4 +699,14 @@
     <string name="sound_added">%1$s added and chosen. Choose Done to keep it.</string>
     <string name="sound_add_failed">That file could not be added. Choose a sound file under 10 MB.</string>
     <string name="sound_saved">Sound: %1$s</string>
+    <!-- Short words under the signs in the row at the bottom while chats are chosen. -->
+    <string name="bar_read">Read</string>
+    <string name="bar_unread">Unread</string>
+    <string name="bar_pin">Pin</string>
+    <string name="bar_unpin">Unpin</string>
+    <string name="bar_archive">Archive</string>
+    <string name="bar_unarchive">Unarchive</string>
+    <string name="bar_spam">Spam</string>
+    <string name="bar_not_spam">Not spam</string>
+    <string name="bar_delete">Delete</string>
 </resources>

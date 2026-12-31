@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- While chats are chosen: Select all at the top; every action is in the row at the bottom (selection_bar). -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
@@ -6,32 +7,4 @@
         android:icon="@drawable/ic_select_all"
         android:title="@string/select_all"
         app:showAsAction="always" />
-    <item
-        android:id="@+id/action_mark_read"
-        android:icon="@drawable/ic_done_all"
-        android:title="@string/mark_read"
-        app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_mark_unread"
-        android:title="@string/mark_unread"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_pin"
-        android:icon="@drawable/ic_pin"
-        android:title="@string/pin_unpin"
-        app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_archive"
-        android:title="@string/archive"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_spam"
-        android:title="@string/move_to_spam"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_delete"
-        android:icon="@drawable/ic_delete"
-        android:title="@string/delete"
-        app:showAsAction="ifRoom" />
-
 </menu>
