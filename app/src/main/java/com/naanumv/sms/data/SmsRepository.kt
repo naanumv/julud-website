@@ -22,19 +22,37 @@ object SmsRepository {
     private class Latest(val date: Long, val address: String, val snippet: String, val state: MessageState)
 
     fun conversations(context: Context): List<Conversation> {
+        // Every message's text is not read here (users, 2027-01-02: the list took seconds to open, and a message that
+        // had just come in showed late). Only the small columns go through all messages, to find each chat's newest
+        // message and count the unread; the text and sender are then read for those newest messages alone.
+        val newest = HashMap<Long, Long>() // thread -> id of its newest SMS
         val latest = HashMap<Long, Latest>()
         val unread = HashMap<Long, Int>()
-        val projection = arrayOf(Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS)
+        val projection = arrayOf(Sms._ID, Sms.THREAD_ID, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS)
+        val states = HashMap<Long, Pair<Long, MessageState>>() // SMS id -> (date, state)
         query(context, Sms.CONTENT_URI, projection, null, null, "${Sms.DATE} DESC")?.use { c ->
             while (c.moveToNext()) {
-                val thread = c.getLong(0)
-                val type = c.getInt(4)
+                val thread = c.getLong(1)
+                val type = c.getInt(3)
                 if (type == Sms.MESSAGE_TYPE_DRAFT) continue
-                if (type == Sms.MESSAGE_TYPE_INBOX && c.getInt(5) == 0) unread[thread] = (unread[thread] ?: 0) + 1
-                if (!latest.containsKey(thread)) {
-                    latest[thread] = Latest(c.getLong(3), c.getString(1).orEmpty(), c.getString(2).orEmpty(), messageState(type, c.getInt(6)))
+                if (type == Sms.MESSAGE_TYPE_INBOX && c.getInt(4) == 0) unread[thread] = (unread[thread] ?: 0) + 1
+                if (!newest.containsKey(thread)) {
+                    val id = c.getLong(0)
+                    newest[thread] = id
+                    states[id] = c.getLong(2) to messageState(type, c.getInt(5))
                 }
             }
+        }
+        val texts = HashMap<Long, Pair<String, String>>() // SMS id -> (address, body)
+        newest.values.chunked(500).forEach { ids ->
+            query(context, Sms.CONTENT_URI, arrayOf(Sms._ID, Sms.ADDRESS, Sms.BODY), "${Sms._ID} IN (${ids.joinToString(",")})", null, null)?.use { c ->
+                while (c.moveToNext()) texts[c.getLong(0)] = c.getString(1).orEmpty() to c.getString(2).orEmpty()
+            }
+        }
+        for ((thread, id) in newest) {
+            val (date, state) = states.getValue(id)
+            val (address, body) = texts[id] ?: ("" to "")
+            latest[thread] = Latest(date, address, body, state)
         }
         // MMS: newest per conversation, kept when newer than the newest SMS there.
         val mmsLatest = HashMap<Long, Pair<Long, Long>>() // thread -> (mms id, date)
@@ -73,6 +91,20 @@ object SmsRepository {
                 lastState = l.state,
             )
         }
+    }
+
+    /**
+     * When the newest message on the phone came, received or sent (0: none). Only the date column, newest first,
+     * reading the first row, so it is quick even with many messages.
+     */
+    fun newestMessageDate(context: Context): Long {
+        val sms = query(context, Sms.CONTENT_URI, arrayOf(Sms.DATE), "${Sms.TYPE} != ${Sms.MESSAGE_TYPE_DRAFT}", null, "${Sms.DATE} DESC")?.use { c ->
+            if (c.moveToFirst()) c.getLong(0) else 0L
+        } ?: 0L
+        val mms = query(context, MmsStore.CONTENT_URI, arrayOf("date"), null, null, "date DESC")?.use { c ->
+            if (c.moveToFirst()) c.getLong(0) * 1000 else 0L
+        } ?: 0L
+        return maxOf(sms, mms)
     }
 
     /** Everyone in each conversation, from the phone's own list of conversations. */

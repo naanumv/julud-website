@@ -162,10 +162,13 @@ class ConversationAdapter(private val listener: Listener) :
             ui.unreadBadge.visibility = View.GONE
         }
         ui.root.isActivated = isSelected
-        // A one-time code in the newest message gets its own Copy code button, hidden while selecting.
-        val code = if (c.lastIsIncoming && !selecting) TextTools.oneTimeCode(c.snippet) else null
+        // A fresh one-time code in the newest message gets its own Copy code button, hidden while selecting and
+        // once the code is old (CodeButton).
+        val code = if (c.lastIsIncoming && !selecting && com.naanumv.sms.util.CodeButton.shows(ctx, c.threadId, c.date))
+            TextTools.oneTimeCode(c.snippet) else null
+        val copy = { it: String -> com.naanumv.sms.util.CodeButton.copied(ctx, c.threadId, c.date); listener.onCopyCode(it) }
         ui.codeButton.visibility = if (code != null) View.VISIBLE else View.GONE
-        ui.codeButton.setOnClickListener { code?.let { listener.onCopyCode(it) } }
+        ui.codeButton.setOnClickListener { code?.let(copy) }
 
         // Read in one flow with spaces only, as Google Messages does (users, 2026-12-27): full stops and commas made
         // TalkBack pause after the name and around the status. The order stays as it was.
@@ -195,7 +198,7 @@ class ConversationAdapter(private val listener: Listener) :
 
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         if (!selecting) actions.add(ctx.getString(R.string.action_select) to { listener.onToggle(row) })
-        if (code != null) actions.add(ctx.getString(R.string.copy_code_short) to { listener.onCopyCode(code) })
+        if (code != null) actions.add(ctx.getString(R.string.copy_code_short) to { copy(code) })
         if (c.unread > 0) actions.add(ctx.getString(R.string.mark_read) to { listener.onMarkRead(row) })
         else actions.add(ctx.getString(R.string.mark_unread) to { listener.onMarkUnread(row) })
         actions.add(ctx.getString(if (row.pinned) R.string.unpin else R.string.pin) to { listener.onPin(row) })

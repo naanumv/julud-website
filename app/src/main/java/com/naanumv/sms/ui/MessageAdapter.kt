@@ -167,18 +167,15 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
         StatusStyle.apply(h.meta, m.state)
         h.itemView.isActivated = isSelected
 
-        // Who first, with the state for your own messages: "You, delivered. Hello. 10:32".
+        // Who first, with the state for your own messages: "You delivered Hello 10:32". Read in one flow with spaces
+        // only, as the chat list is and as Google Messages does (users, 2027-01-02): full stops made TalkBack pause
+        // after the name and between the parts.
         val who = if (m.isIncoming) senderName(ctx, m) else status?.let { ctx.getString(R.string.you_status, it.lowercase()) } ?: ctx.getString(R.string.you)
-        h.itemView.contentDescription = buildString {
-            if (isSelected) append(ctx.getString(R.string.selected)).append(". ")
-            append(who).append(". ")
-            m.parts.forEach { append(partLabel(ctx, it)).append(". ") }
-            if (m.body.isNotEmpty()) append(m.body).append(". ")
-            append(time)
-            sim?.let {
-                append(". ").append(ctx.getString(if (m.isIncoming) R.string.received_on_sim else R.string.sent_from_sim, it))
-            }
-        }
+        h.itemView.contentDescription = (listOfNotNull(ctx.getString(R.string.selected).takeIf { isSelected }, who) +
+            m.parts.map { partLabel(ctx, it) } +
+            listOfNotNull(m.body.takeIf { it.isNotEmpty() }, time,
+                sim?.let { ctx.getString(if (m.isIncoming) R.string.received_on_sim else R.string.sent_from_sim, it) })
+            ).joinToString(" ")
 
         h.itemView.setOnClickListener { if (selected.isNotEmpty()) listener.onToggleSelect(m) else listener.onMessageClick(m) }
         h.itemView.setOnLongClickListener { listener.onToggleSelect(m); true }
@@ -230,15 +227,21 @@ class MessageAdapter(private val listener: Listener) : RecyclerView.Adapter<Recy
 
     /**
      * Copy code and Open link buttons under the bubble. They sit in the list like any button, so
-     * TalkBack reaches them with a swipe and they never cover the screen.
+     * TalkBack reaches them with a swipe and they never cover the screen. Copy code shows only while the
+     * code is fresh (CodeButton); an older code is still copied from the message's options.
      */
     private fun bindQuickActions(h: MessageHolder, m: Message, selecting: Boolean) {
         h.quick.removeAllViews()
-        val code = if (selecting) null else TextTools.oneTimeCode(m.body)
+        val ctx = h.itemView.context
+        val code = if (selecting || !com.naanumv.sms.util.CodeButton.shows(ctx, m.threadId, m.date)) null else TextTools.oneTimeCode(m.body)
         val links = if (selecting) emptyList() else TextTools.links(m.body)
         h.quick.visibility = if (code == null && links.isEmpty()) View.GONE else View.VISIBLE
-        val ctx = h.itemView.context
-        code?.let { c -> h.quick.addView(quickButton(h.quick, ctx.getString(R.string.copy_code_short), R.drawable.ic_copy) { listener.onCopyCode(c) }) }
+        code?.let { c ->
+            h.quick.addView(quickButton(h.quick, ctx.getString(R.string.copy_code_short), R.drawable.ic_copy) {
+                com.naanumv.sms.util.CodeButton.copied(ctx, m.threadId, m.date)
+                listener.onCopyCode(c)
+            })
+        }
         links.forEach { link ->
             h.quick.addView(
                 quickButton(h.quick, ctx.getString(R.string.open_link_button, TextTools.linkHost(link)), R.drawable.ic_link) { listener.onOpenLink(link) }

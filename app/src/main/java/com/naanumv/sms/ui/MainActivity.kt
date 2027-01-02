@@ -176,7 +176,6 @@ class MainActivity : BaseActivity(), ConversationAdapter.Listener {
         com.naanumv.sms.notify.BadgeSync.refreshAsync(this)
         contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
         contentResolver.registerContentObserver(MmsStore.CONTENT_URI, true, observer)
-        Contacts.clear()
         updateDefaultCard()
         reload()
     }

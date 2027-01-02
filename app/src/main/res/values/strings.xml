@@ -31,7 +31,7 @@
     <string name="set_default">Set as default</string>
     <string name="you">You</string>
     <string name="you_prefix">You: %1$s</string>
-    <string name="you_status">You, %1$s</string>
+    <string name="you_status">You %1$s</string>
     <string name="you_status_snippet">You, %1$s: %2$s</string>
     <string name="unknown_sender">Unknown</string>
 

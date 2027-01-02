@@ -12,18 +12,21 @@ import java.io.File
 
 /**
  * A small copy of the chat list, kept in the app's private storage, so the list shows at once when
- * MV SMS opens. The fresh read from the phone's messages always replaces it a moment later, and new
- * messages update the list as they arrive, so nobody is left looking at old chats.
+ * MV SMS opens. It is shown only while it is up to date: when a message came or was sent after it was
+ * saved (users, 2027-01-02: the newest message appeared seconds after opening), the fresh read from the
+ * phone's messages is shown instead, so the list never opens without a message that is already there.
  */
 object ChatListCache {
-    private const val FILE = "chat_list_v1.json"
+    private const val FILE = "chat_list_v2.json"
 
     fun load(context: Context): List<ConversationRow>? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return null
         val file = File(context.filesDir, FILE)
         if (!file.exists()) return null
         return try {
-            val array = JSONArray(file.readText())
+            val saved = JSONObject(file.readText())
+            if (com.naanumv.sms.data.SmsRepository.newestMessageDate(context) > saved.getLong("newest")) return null
+            val array = saved.getJSONArray("rows")
             (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 val people = o.getJSONArray("addresses").let { a -> (0 until a.length()).map { a.getString(it) } }
@@ -72,8 +75,11 @@ object ChatListCache {
         }
         try {
             val tmp = File(context.filesDir, "$FILE.tmp")
-            tmp.writeText(array.toString())
+            val newest = rows.maxOfOrNull { it.conversation.date } ?: 0L
+            tmp.writeText(JSONObject().put("newest", newest).put("rows", array).toString())
             tmp.renameTo(File(context.filesDir, FILE))
+            // The copy kept before it recorded its date is never read again.
+            File(context.filesDir, "chat_list_v1.json").delete()
         } catch (e: Exception) {
             // Only a speed-up: the list still loads from the phone's messages.
         }
